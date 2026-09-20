@@ -1152,24 +1152,12 @@
 
             if (isAdminUnlocked) {
                 updateAdminCharts(doctorsCount);
-                renderRefusalTable(doctorsCount, doctorsDoctorRefusedCount); 
                 renderCombinedTable(doctorsCount, doctorsRejectedCount, doctorsNotSentCount, doctorsFailedCount); 
                 updateAdvancedAdminCharts(serviceTimingCounts, missingToolsCounts);
             }
         };
 
-        function renderRefusalTable(doctorsTotal, doctorsDoctorRefused) {
-            const tbody = document.getElementById('doctorsRefusalBody');
-            const docList = Object.keys(doctorsTotal);
-            if (docList.length === 0) { tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-4">لا توجد بيانات متاحة في هذه الفترة</td></tr>'; return; }
-            docList.sort((a, b) => (doctorsDoctorRefused[b] || 0) - (doctorsDoctorRefused[a] || 0));
-            tbody.innerHTML = docList.map(docName => {
-                const total = doctorsTotal[docName] || 0; const refused = doctorsDoctorRefused[docName] || 0; const ratio = total ? Math.round((refused / total) * 100) : 0;
-                let badgeColor = ratio > 50 ? 'bg-danger' : ratio > 20 ? 'bg-warning text-dark' : 'bg-success';
-                return `<tr><td class="px-4"><strong>د. ${escapeHTML(docName)}</strong></td><td class="text-center text-danger fw-bold">${refused}</td><td class="text-center">${total}</td><td class="text-center"><span class="badge ${badgeColor} px-2 py-1 rounded-pill">${ratio}%</span></td></tr>`;
-            }).join('');
-        }
-
+    
         function renderCombinedTable(doctorsTotal, doctorsRejected, doctorsNotSent, doctorsFailed) {
             const tbody = document.getElementById('doctorsCombinedBody');
             const docList = Object.keys(doctorsTotal);
