@@ -1,0 +1,65 @@
+rules_version = '2';
+
+// MeroTrak — Firestore Security Rules
+// Roles live in /roles/{uid} = { role: "lab" | "admin" } and are created ONLY from the Firebase Console.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function roleDoc() { return /databases/$(database)/documents/roles/$(request.auth.uid); }
+    function role() { return exists(roleDoc()) ? get(roleDoc()).data.role : ''; }
+    function isAdmin() { return signedIn() && role() == 'admin'; }
+    function isLab() { return signedIn() && role() in ['lab', 'admin']; }
+
+    // Each user may only read their own role. Nobody can write roles from the app.
+    match /roles/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // Wards list: readable by everyone, editable by admin only.
+    match /settings/lab_config {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /meropenem_orders/{orderId} {
+      function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+      // Pharmacist (anonymous session) edits own order within 24h, before the lab acts on it.
+      function isOwnerEdit() {
+        return signedIn()
+          && resource.data.get('submitterUid', '') == request.auth.uid
+          && resource.data.status in ['pending', 'not_sent']
+          && request.time < resource.data.createdAt + duration.value(24, 'h')
+          && changed().hasOnly(['patientName', 'doctorName', 'ward', 'orderDate', 'status',
+                                'sampleTiming', 'notSentReason', 'notSentDetails', 'isDeleted'])
+          && request.resource.data.status in ['pending', 'not_sent'];
+      }
+
+      // Lab staff (or admin) update the sample status only.
+      function isLabUpdate() {
+        return isLab()
+          && changed().hasOnly(['status', 'updatedAt', 'labBy', 'labAt'])
+          && request.resource.data.status in ['pending', 'confirmed', 'rejected', 'failed_draw', 'failed_culture'];
+      }
+
+      // Admin archives records (hidden from lists, still counted in statistics).
+      function isAdminArchive() {
+        return isAdmin() && changed().hasOnly(['isArchived', 'archivedAt']);
+      }
+
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.resource.data.submitterUid == request.auth.uid
+        && request.resource.data.status in ['pending', 'not_sent']
+        && request.resource.data.isDeleted == false
+        && request.resource.data.isArchived == false
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if isOwnerEdit() || isLabUpdate() || isAdminArchive();
+      allow delete: if false;
+    }
+  }
+}
