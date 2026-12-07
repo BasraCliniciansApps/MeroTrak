@@ -54,9 +54,9 @@ function fitScroll(id, count, px, focus = count - 1) {
 const showAll = {};
 function drawChart(id, cfg, table, hasData) {
   if (charts[id]) { charts[id].destroy(); delete charts[id]; }
-  const box = $(id).parentElement; box.querySelector('.no-data')?.remove();
+  const card = $(id).closest('.chart-card'); card.querySelector('.no-data')?.remove(); card.classList.toggle('is-empty', !hasData);
   if (hasData) charts[id] = new Chart($(id).getContext('2d'), cfg);
-  else { const d = document.createElement('div'); d.className = 'no-data'; d.textContent = 'No data for this selection'; box.appendChild(d); }
+  else { const d = document.createElement('div'); d.className = 'no-data'; d.textContent = 'No data for this selection'; card.querySelector('.chart-head').after(d); }
   const wrap = $(id).closest('.chart-scroll'); if (wrap) requestAnimationFrame(() => { wrap.scrollLeft = Math.max(0, (Number(wrap.dataset.focus) + 1) * Number(wrap.dataset.px) + 40 - wrap.clientWidth); });
   const host = $(id).closest('.chart-card').querySelector('.chart-table > div');
   host.innerHTML = table ? `<table><thead><tr>${table[0].map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${table.slice(1).map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '';

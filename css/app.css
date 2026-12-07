@@ -175,7 +175,7 @@ button, .btn, select, input { touch-action: manipulation; }
 .chart-head .def { margin: 2px 0 10px; font-size: .75rem; color: var(--slate-500); }
 .chart-box { position: relative; height: 240px; }
 .chart-box.tall { height: 280px; }
-.chart-box .no-data { position: absolute; inset: 0; display: grid; place-items: center; color: var(--slate-400); font-size: .875rem; background: rgba(255, 255, 255, .9); }
+.chart-box .no-data-old { position: absolute; inset: 0; display: grid; place-items: center; color: var(--slate-400); font-size: .875rem; background: rgba(255, 255, 255, .9); }
 .chart-table { margin-top: 8px; font-size: .75rem; }
 .chart-table summary { cursor: pointer; color: var(--teal-700); font-weight: 600; }
 .chart-table table { width: 100%; margin-top: 6px; border-collapse: collapse; }
@@ -370,3 +370,8 @@ button, .btn, select, input { touch-action: manipulation; }
 .chart-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 8px; font-size: .75rem; color: var(--slate-600); }
 .chart-legend .lg { display: inline-flex; align-items: center; gap: 6px; }
 .chart-legend .lg i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+/* a chart without data collapses to its title and a one-line note */
+.chart-card .no-data { padding: 2px 0 4px; color: var(--slate-400); font-size: .8125rem; }
+.chart-card.is-empty .chart-box, .chart-card.is-empty .chart-scroll, .chart-card.is-empty .chart-legend, .chart-card.is-empty .show-all, .chart-card.is-empty .chart-table { display: none; }
+.chart-card.is-empty .chart-head .def { margin-bottom: 4px; }
