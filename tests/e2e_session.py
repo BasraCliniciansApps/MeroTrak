@@ -46,7 +46,7 @@ with sync_playwright() as p:
     page.evaluate("window.__store.failRoleCode = 'unavailable'; 0")
     page.click('#btnSettings'); page.wait_for_timeout(400); page.click('#logoutBtn'); page.wait_for_timeout(300); page.click('#dlgOk'); page.wait_for_timeout(700)
     login(page, 'admin')
-    check(not page.is_visible('#appLogin') and page.locator('.nav-btn:visible').count() == 3, 'weak connection at sign-in keeps the person in using remembered permissions')
+    check(not page.is_visible('#appLogin') and page.locator('.nav-btn:visible').count() == 4, 'weak connection at sign-in keeps the person in using remembered permissions')
     page.click('#btnSettings'); page.wait_for_timeout(300); page.click('#logoutBtn'); page.wait_for_timeout(300); page.click('#dlgOk'); page.wait_for_timeout(700)
     login(page, 'ph1')
     check(page.is_visible('#appLogin') and 'Cannot reach the server' in page.inner_text('#appLoginError') and page.evaluate("!!window.__store.current"), 'no cache and no connection: clear message, account stays signed in')
