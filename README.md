@@ -1,64 +1,48 @@
-# 💊 MeroTrak - Antimicrobial Stewardship & Meropenem Tracking System
+# MeroTrak
 
-**MeroTrak** is a lightweight, real-time Progressive Web Application (PWA) that bridges the communication gap between hospital pharmacies and the Microbiology Laboratory. It tracks **Meropenem** requests, follows up whether a culture sample was sent (and whether it was sent before or after starting antibiotics), and provides monthly/yearly analytics for Antimicrobial Stewardship Programs (ASP).
+Meropenem stewardship tracker: pharmacists record each meropenem request and whether a culture sample was sent; the microbiology laboratory confirms sample receipt; stewardship staff review statistics and reports.
 
----
+Live app: https://basracliniciansapps.github.io/MeroTrak/ (served from `main`).
 
-## 🌟 Key Features
+## Features
+- Sign-in screen for everyone; one administrator creates users and chooses what each can access.
+- Request form: patient, physician (managed list), ward, date, culture-sample status and reason when not sent.
+- Duplicate-request warning (same patient within a configurable number of days).
+- Register with search and multi-select filters; requests editable or deletable by their author for 24 hours.
+- Laboratory worklist (oldest first) with confirmed status updates that record who and when.
+- Statistics: month / year / custom period, ward, status and physician filters, comparison with the previous period, KPI cards, trend, compliance, laboratory outcomes, reasons not sent, ward and physician volumes, service-gap timing, response time and pending-age charts, each with a data table and on-screen definitions.
+- Print layout and CSV export with a date-range picker.
+- English, left-to-right interface. Arabic appears only in patient and physician names, which must be written in Arabic letters.
+- Installable PWA. All libraries, fonts and icons are bundled in `vendor/`; the service worker caches the app shell for offline opening.
 
-- **Request Entry:** patient name, treating physician, ward, order date, and culture-sample status (sent before / after antibiotics / unknown timing / not sent).
-- **Not-Sent Reasons:** physician refusal, missing collection tools (with sample type), culture service unavailable (working hours / after hours / holiday + time), or other.
-- **Microbiology Lab Inbox:** lab staff sign in with their own account and mark each sample as received, not received, failed draw, or failed culture. Every update asks for confirmation and records **who** updated it and **when**.
-- **Own-Order Editing:** the submitting device can edit or delete its own order within 24 hours, before the lab acts on it.
-- **Archiving:** admins can archive displayed records; archived records leave the lists but **stay counted in statistics**.
-- **Analytics (Statistics tab):** KPI cards, status/reasons/timing/ward charts (public), plus an admin-only section (physician charts, service-gap timing, missing tools, physician non-compliance table). Printable.
-- **CSV Export** and **ward list management** (admin only).
-- **Mobile-first PWA** with home-screen installation.
+## Access model
+| Permission | Grants |
+|---|---|
+| `orders` | Submit requests, view the register |
+| `lab` | Laboratory worklist and status updates |
+| `stats` | Statistics |
+| `adminStats` | Physician-level statistics |
+| `export` | CSV export |
+| `wards` | Manage wards, physicians and preferences |
+| `archive` | Archive records |
 
----
+Administrators have every permission and manage users in Settings. Permissions are enforced in the interface and again in `firestore.rules`.
 
-## 🔐 Access Control
+## First-time setup
+1. Firebase Console > Authentication: enable Email/Password and create one user (the administrator).
+2. Firestore: create the document `roles/<administrator UID>` (collection name is lowercase) with `role: "admin"`, `name`, `active: true`.
+3. Publish `firestore.rules` (Firestore > Rules > Publish).
+4. Open the app, sign in, and create other users from Settings.
 
-Everyone signs in on the first screen (no anonymous access). **One admin** sees everything and creates every other user from **Settings → User management**, choosing exactly which sections each user can open.
+## Data model
+- `meropenem_orders/{id}`: `patientName`, `doctorName`, `ward`, `orderDate` (YYYY-MM-DD), `status` (`pending`, `confirmed`, `rejected`, `failed_draw`, `failed_culture`, `not_sent`; legacy `doctor_refused` is read as `not_sent`), `sampleTiming` (`before`, `after`, `unknown`), `notSentReason`, `notSentDetails`, `isDeleted`, `isArchived`, `createdAt`, `submitterUid`, `labBy`, `labAt`, `updatedAt`.
+- `roles/{uid}`: `role` (`admin` or `user`), `perms`, `name`, `username`, `active`.
+- `settings/lab_config`: `wards`, `physicians`, `dupDays`.
 
-| Permission | Gives access to |
-|-----------|-----------------|
-| `orders` | Submit requests and view the log (edit own order within 24h) |
-| `lab` | Lab list and updating sample status |
-| `stats` | Statistics tab |
-| `adminStats` | Admin-only statistics section |
-| `export` / `wards` / `archive` | CSV export / ward list / archiving |
+Stored values are never renamed. Legacy values (Arabic ward names, service-gap labels) are mapped to English only for display in `js/legacy.js`.
 
-Permissions are enforced on the server by `firestore.rules`, not only in the UI.
-
-### First-time setup (Firebase Console, project `merotrak`)
-
-Only **one** Firebase user is needed: the main admin. All other users are created from the app.
-
-1. **Authentication → Sign-in method:** enable **Email/Password** (**Anonymous** can now be disabled).
-2. **Authentication → Users:** add the admin's email and password. Copy the **UID**.
-3. **Firestore → Data:** create collection `roles`; add a document whose ID is the admin UID with `role` = `admin` (and optionally `name`).
-4. **Firestore → Rules:** paste the contents of `firestore.rules` and publish.
-5. In the app: **Settings → User management** to add users (username + password) and choose exactly which sections each one can access (editable later with the pencil icon). They sign in with the plain username; internally it maps to `username@merotrak.app`.
-
-Notes: a disabled user loses access immediately. Deleting a user removes the role (access) but the sign-in account stays in Firebase Authentication. Users change their own password from the app.
-
----
-
-## 🛠️ Tech Stack
-
-- **Frontend:** HTML5, CSS3, JavaScript (ES Modules), Bootstrap 5.3 (RTL), Bootstrap Icons, Chart.js
-- **Backend:** Google Firebase (Firestore + Authentication)
-- **Hosting:** GitHub Pages
-
----
-
-## 📁 Repository Structure
-
-```text
-├── index.html        # Application (orders, lab inbox, statistics, settings)
-├── firestore.rules   # Firestore security rules
-├── manifest.json     # PWA manifest
-├── icon.png          # Application icon
-└── README.md         # Documentation
-```
+## Development
+- `js/analytics.js` holds the pure statistics logic; run `node tests/unit.test.mjs`.
+- `python3 tests/e2e.py` runs a headless-browser smoke test against an in-memory Firebase stub (needs Playwright and Chrome).
+- Bump `VERSION` in `sw.js` on each release so devices refresh their cache.
+- Known limits: the administrator cannot reset another user's password or delete their sign-in account from the app (this needs a Cloud Function); deleting a user removes access, and deactivating is the recommended alternative.

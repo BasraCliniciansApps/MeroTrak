@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import { isValidName, NAME_RE, NAME_STRIP_RE } from '../js/config.js';
+import { normalize, computeMetrics, buildTrend, previousRange, monthRange, toCsv, applyFilters, daysBetween } from '../js/analytics.js';
+import { buildServiceDetails, parseServiceDetails } from '../js/legacy.js';
+
+// Arabic-only names
+for (const ok of ['محمد علي', 'سَعد الحمادي', 'پ چ ژ گ']) assert.ok(isValidName(ok), ok);
+for (const bad of ['Ali', 'محمد Ali', 'محمد 5', '٥٥٥', 'محمد-علي', 'a', '', ' ', 'محمد@', '١']) assert.ok(!isValidName(bad), bad);
+assert.equal('محمدAli12 علي!'.replace(NAME_STRIP_RE, ''), 'محمد علي');
+
+// service details round trip
+const d = buildServiceDetails('بعد الدوام الرسمي', '14:30');
+const p = parseServiceDetails(d); assert.equal(p.timing.key, 'after'); assert.equal(p.hour, 14);
+assert.equal(parseServiceDetails('عطلة').timing.key, 'holiday');
+
+// metrics
+const t = (ms) => ({ toMillis: () => ms });
+const base = Date.UTC(2026, 0, 10, 8);
+const orders = [
+  { id: 1, status: 'confirmed', sampleTiming: 'before', ward: 'W1', doctorName: 'أ', orderDate: '2026-01-10', createdAt: t(base), labAt: t(base + 2 * 3600e3) },
+  { id: 2, status: 'rejected', sampleTiming: 'after', ward: 'W1', doctorName: 'ب', orderDate: '2026-01-11', createdAt: t(base), labAt: t(base + 30 * 3600e3) },
+  { id: 3, status: 'doctor_refused', ward: 'W2', doctorName: 'أ', orderDate: '2026-01-12' },
+  { id: 4, status: 'not_sent', notSentReason: 'no_service', notSentDetails: d, ward: 'W2', doctorName: 'أ', orderDate: '2026-01-12' },
+  { id: 5, status: 'pending', sampleTiming: 'unknown', ward: 'W2', doctorName: 'ب', orderDate: '2026-01-12', createdAt: t(base) },
+  { id: 6, status: 'not_sent', notSentReason: 'no_tools', notSentDetails: 'Blood', ward: 'W1', doctorName: 'ب', orderDate: '2026-01-13' },
+  { id: 7, status: 'confirmed', ward: 'W1', doctorName: 'ب', orderDate: '2026-01-13' }
+].map(normalize);
+const m = computeMetrics(orders, { nowMs: base + 100 * 3600e3, overdueHours: 48 });
+assert.equal(m.total, 7); assert.equal(m.sent, 4); assert.equal(m.notSent, 3);
+assert.equal(m.timing.before, 1); assert.equal(m.timing.after, 1); assert.equal(m.timing.unknown, 2); assert.equal(m.timing.not_sent, 3);
+assert.equal(m.reasons.doctor_refused, 1); assert.equal(m.reasons.no_service, 1); assert.equal(m.reasons.no_tools, 1);
+assert.equal(m.serviceTiming.after, 1); assert.equal(m.serviceHours[14], 1);
+assert.equal(m.rates.sentRate, 4 / 7); assert.equal(m.rates.receiptRate, 2 / 4);
+assert.equal(m.response.n, 2); assert.equal(m.response.median, 16);
+assert.equal(m.pending.n, 1); assert.equal(m.pending.overdue, 1);
+assert.equal(m.wards[0].name, 'W1'); assert.equal(m.wards[0].total, 4);
+assert.equal(applyFilters(orders, { wards: new Set(['W2']) }).length, 3);
+const tr = buildTrend(orders, '2026-01-01', '2026-01-31'); assert.equal(tr.keys.length, 31); assert.equal(tr.series[11].total, 3);
+const trY = buildTrend(orders, '2026-01-01', '2026-12-31'); assert.equal(trY.keys.length, 12); assert.equal(trY.series[0].total, 7);
+
+// ranges
+assert.deepEqual(monthRange('2026-02'), { start: '2026-02-01', end: '2026-02-28' });
+assert.deepEqual(previousRange('month', '2026-01-01', '2026-01-31'), { start: '2025-12-01', end: '2025-12-31' });
+assert.deepEqual(previousRange('year', '2026-01-01', '2026-12-31'), { start: '2025-01-01', end: '2025-12-31' });
+assert.deepEqual(previousRange('custom', '2026-03-10', '2026-03-19'), { start: '2026-02-28', end: '2026-03-09' });
+assert.equal(daysBetween('2026-03-01', '2026-03-01'), 1);
+
+// csv
+assert.equal(toCsv(['a', 'b'], [['x,y', 'he said "hi"'], ['l1\nl2', '=cmd']]), '﻿a,b\r\n"x,y","he said ""hi"""\r\n"l1\nl2",\'=cmd\r\n');
+console.log('unit tests passed');

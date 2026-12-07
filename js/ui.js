@@ -1,0 +1,140 @@
+import { NAME_STRIP_RE, NAME_ERROR, isValidName, cleanName, NAME_MIN_LETTERS, esc } from './config.js';
+
+const $ = (id) => document.getElementById(id);
+export { $ };
+
+// ---------- progress ----------
+let busy = 0;
+export function progress(on) { busy = Math.max(0, busy + (on ? 1 : -1)); $('progress').classList.toggle('on', busy > 0); }
+export async function withProgress(fn) { progress(true); try { return await fn(); } finally { progress(false); } }
+export function setBusy(btn, on, label) {
+  if (!btn) return;
+  if (on) { btn.dataset.html = btn.innerHTML; btn.classList.add('is-busy'); btn.disabled = true; btn.innerHTML = `<span class="spinner-border" aria-hidden="true"></span>${esc(label || 'Please wait')}`; }
+  else { btn.classList.remove('is-busy'); btn.disabled = false; if (btn.dataset.html) btn.innerHTML = btn.dataset.html; }
+}
+
+// ---------- toast ----------
+export function toast(text, ok = true) {
+  const el = document.createElement('div'); el.className = `toast-ui ${ok ? 'ok' : 'err'}`;
+  el.innerHTML = `<i class="bi ${ok ? 'bi-check-circle-fill' : 'bi-exclamation-circle-fill'}"></i><span>${esc(text)}</span>`;
+  $('toastHost').appendChild(el); setTimeout(() => el.remove(), 3200);
+}
+
+// ---------- modals ----------
+export const modal = (id) => bootstrap.Modal.getOrCreateInstance($(id));
+export function hideModal(id) {
+  return new Promise(resolve => {
+    const el = $(id);
+    if (!el.classList.contains('show')) return resolve();
+    el.addEventListener('hidden.bs.modal', () => resolve(), { once: true });
+    modal(id).hide();
+  });
+}
+export function showModal(id) { return new Promise(resolve => { const el = $(id); if (el.classList.contains('show')) return resolve(); el.addEventListener('shown.bs.modal', () => resolve(), { once: true }); modal(id).show(); }); }
+// Run fn while another modal is temporarily hidden (avoids stacked-modal glitches), then reopen it.
+export async function over(modalId, fn) { await hideModal(modalId); try { return await fn(); } finally { await showModal(modalId); } }
+
+// ---------- dialogs ----------
+let queue = Promise.resolve();
+function dialog(opts) {
+  const run = () => new Promise(async (resolve) => {
+    const o = { icon: 'bi-info-circle-fill', tone: 'text-primary', okText: 'OK', cancelText: 'Cancel', cancel: true, input: null, okClass: 'btn-primary', ...opts };
+    $('dlgIcon').innerHTML = `<i class="bi ${o.icon} ${o.tone}"></i>`;
+    $('dlgTitle').textContent = o.title; $('dlgText').textContent = o.text || '';
+    const inp = $('dlgInput'); inp.classList.toggle('d-none', !o.input); inp.type = o.input || 'text'; inp.value = '';
+    const ok = $('dlgOk'), cancel = $('dlgCancel');
+    ok.textContent = o.okText; ok.className = `btn flex-fill ${o.okClass}`; cancel.textContent = o.cancelText; cancel.classList.toggle('d-none', !o.cancel);
+    const finish = async (val) => { ok.onclick = cancel.onclick = inp.onkeydown = null; await hideModal('dlg'); resolve(val); };
+    ok.onclick = () => finish({ ok: true, value: inp.value }); cancel.onclick = () => finish({ ok: false, value: null });
+    inp.onkeydown = (e) => { if (e.key === 'Enter') ok.click(); };
+    await showModal('dlg'); if (o.input) inp.focus(); else ok.focus();
+  });
+  const p = queue.then(run); queue = p.catch(() => {}); return p;
+}
+export const alertBox = (title, text, ok = true) => dialog({ title, text, cancel: false, icon: ok ? 'bi-check-circle-fill' : 'bi-x-circle-fill', tone: ok ? 'text-success' : 'text-danger', okClass: ok ? 'btn-primary' : 'btn-danger' });
+export const confirmBox = async (title, text, { danger = false, okText = 'Confirm' } = {}) => (await dialog({ title, text, okText, icon: 'bi-question-circle-fill', tone: danger ? 'text-danger' : 'text-primary', okClass: danger ? 'btn-danger' : 'btn-primary' })).ok;
+export const promptBox = async (title, text, type = 'password') => { const r = await dialog({ title, text, input: type, icon: 'bi-shield-lock-fill', okText: 'Continue' }); return r.ok ? r.value : null; };
+
+// ---------- Arabic-only name fields ----------
+export function setFieldError(inputOrId, msg) {
+  const id = typeof inputOrId === 'string' ? inputOrId : inputOrId.id;
+  const el = document.querySelector(`[data-error-for="${id}"]`); const inp = $(id);
+  if (el) el.textContent = msg || '';
+  if (inp) { inp.classList.toggle('is-invalid', !!msg); if (msg) inp.setAttribute('aria-invalid', 'true'); else inp.removeAttribute('aria-invalid'); }
+}
+export function wireNameField(input) {
+  if (input.dataset.wired) return; input.dataset.wired = '1';
+  input.addEventListener('input', () => {
+    const raw = input.value; const caret = input.selectionStart;
+    let v = raw.replace(NAME_STRIP_RE, '').replace(/ {2,}/g, ' ');
+    if (v !== raw) { const removed = raw.length - v.length; input.value = v; try { input.setSelectionRange(Math.max(0, caret - removed), Math.max(0, caret - removed)); } catch (e) {} setFieldError(input, NAME_ERROR); }
+    else setFieldError(input, '');
+  });
+}
+export function validateName(input, { required = true, label = 'Name' } = {}) {
+  const v = cleanName(input.value); input.value = v;
+  if (!v) { if (!required) { setFieldError(input, ''); return true; } setFieldError(input, `${label} is required.`); return false; }
+  if (!isValidName(v)) { setFieldError(input, v.length < NAME_MIN_LETTERS ? `${label} is too short.` : NAME_ERROR); return false; }
+  setFieldError(input, ''); return true;
+}
+
+// ---------- combobox (searchable single select) ----------
+export function createCombo(input, listEl, { getItems, canAdd = null }) {
+  let hl = -1; let shown = [];
+  const close = () => { listEl.classList.add('d-none'); input.setAttribute('aria-expanded', 'false'); hl = -1; };
+  const render = () => {
+    const items = getItems(); if (!items.length) return close();
+    const q = cleanName(input.value);
+    shown = items.filter(n => !q || n.includes(q));
+    listEl.innerHTML = shown.length ? shown.map((n, i) => `<button type="button" class="combo-item" role="option" data-i="${i}">${esc(n)}</button>`).join('') : '<div class="combo-empty">No matching physician. Ask an administrator to add it.</div>';
+    listEl.classList.remove('d-none'); input.setAttribute('aria-expanded', 'true');
+  };
+  const pick = (name) => { input.value = name; input.dispatchEvent(new Event('input', { bubbles: true })); close(); input.dispatchEvent(new Event('change', { bubbles: true })); };
+  input.addEventListener('focus', render); input.addEventListener('input', render);
+  input.addEventListener('keydown', (e) => {
+    const btns = [...listEl.querySelectorAll('.combo-item')];
+    if (e.key === 'Escape') close();
+    else if (e.key === 'ArrowDown' && btns.length) { e.preventDefault(); hl = (hl + 1) % btns.length; }
+    else if (e.key === 'ArrowUp' && btns.length) { e.preventDefault(); hl = (hl - 1 + btns.length) % btns.length; }
+    else if (e.key === 'Enter' && hl >= 0 && btns[hl]) { e.preventDefault(); pick(shown[hl]); return; }
+    btns.forEach((b, i) => b.classList.toggle('hl', i === hl));
+  });
+  listEl.addEventListener('mousedown', (e) => { const b = e.target.closest('.combo-item'); if (b) { e.preventDefault(); pick(shown[+b.dataset.i]); } });
+  document.addEventListener('click', (e) => { if (!listEl.parentElement.contains(e.target)) close(); });
+  return { close };
+}
+
+// ---------- multi-select dropdown with a checkbox per item ----------
+export function createMultiSelect(host, { noun = 'items', searchable = true, onChange = () => {} } = {}) {
+  let items = []; let sel = new Set(); const uid = 'ms' + Math.random().toString(36).slice(2, 7);
+  host.classList.add('ms');
+  host.innerHTML = `<button type="button" class="ms-btn" aria-haspopup="listbox" aria-expanded="false"><span></span><i class="bi bi-chevron-down"></i></button><div class="ms-panel d-none" role="listbox" aria-multiselectable="true"></div>`;
+  const btn = host.querySelector('.ms-btn'), panel = host.querySelector('.ms-panel'); let q = '';
+  const label = () => { const n = sel.size; if (!n) return `All ${noun}`; if (n === 1) return (items.find(i => i.value === [...sel][0]) || {}).label || '1 selected'; return `${n} selected`; };
+  const paint = () => btn.firstElementChild.textContent = label();
+  const renderPanel = () => {
+    const shown = items.filter(i => !q || i.label.toLowerCase().includes(q));
+    panel.innerHTML = `<div class="ms-tools">${searchable ? '<input type="search" class="form-control" placeholder="Search" aria-label="Search">' : ''}<button type="button" data-a="all">Select all</button><button type="button" data-a="none">Clear</button></div>` +
+      (shown.map((i, k) => `<label class="ms-opt"><input type="checkbox" value="${esc(i.value)}" ${sel.has(i.value) ? 'checked' : ''}><span>${esc(i.label)}</span></label>`).join('') || '<div class="combo-empty">Nothing to select.</div>');
+    const s = panel.querySelector('input[type=search]'); if (s) { s.value = q; s.oninput = () => { q = s.value.toLowerCase(); const pos = s.selectionStart; renderPanel(); const ns = panel.querySelector('input[type=search]'); ns.focus(); ns.setSelectionRange(pos, pos); }; }
+  };
+  const toggle = (open) => { host.classList.toggle('open', open); panel.classList.toggle('d-none', !open); btn.setAttribute('aria-expanded', String(open)); if (open) { q = ''; renderPanel(); } };
+  btn.onclick = () => toggle(panel.classList.contains('d-none'));
+  panel.addEventListener('change', (e) => { const c = e.target; if (c.type !== 'checkbox') return; c.checked ? sel.add(c.value) : sel.delete(c.value); paint(); onChange(new Set(sel)); });
+  panel.addEventListener('click', (e) => { const a = e.target.dataset && e.target.dataset.a; if (!a) return; sel = a === 'all' ? new Set(items.filter(i => !q || i.label.toLowerCase().includes(q)).map(i => i.value)) : new Set(); renderPanel(); paint(); onChange(new Set(sel)); });
+  document.addEventListener('click', (e) => { if (!host.contains(e.target)) toggle(false); });
+  host.addEventListener('keydown', (e) => { if (e.key === 'Escape') { toggle(false); btn.focus(); } });
+  paint();
+  return {
+    setItems(list) { items = list; sel = new Set([...sel].filter(v => list.some(i => i.value === v))); paint(); if (!panel.classList.contains('d-none')) renderPanel(); },
+    getSelected: () => new Set(sel), clear() { sel = new Set(); paint(); }, setSelected(vals) { sel = new Set(vals); paint(); }
+  };
+}
+
+// ---------- misc ----------
+export function skeletons(n, cls = 'skeleton-card') { return Array.from({ length: n }, () => `<div class="skeleton ${cls}"></div>`).join(''); }
+export const emptyState = (icon, text) => `<div class="empty-state"><i class="bi ${icon}"></i><p>${esc(text)}</p></div>`;
+export function download(filename, text, mime = 'text/csv;charset=utf-8;') {
+  const url = URL.createObjectURL(new Blob([text], { type: mime }));
+  const a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+}

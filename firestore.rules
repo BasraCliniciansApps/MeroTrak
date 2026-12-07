@@ -22,6 +22,12 @@ service cloud.firestore {
     // Everything requires a real account with an active role (anonymous sessions get nothing).
     function member() { return signedIn() && role() != ''; }
 
+    // Patient and physician names: Arabic letters, Arabic diacritics and spaces only (mirrors NAME_ALLOWED in js/config.js).
+    function validName(v) {
+      return v is string && v.size() >= 2 && v.size() <= 60
+        && v.matches('^[\\x{0621}-\\x{063A}\\x{0641}-\\x{064A}\\x{064B}-\\x{0652}\\x{0670}\\x{0671}-\\x{06D3} ]+$');
+    }
+
     // Users read their own role; admins read and manage all roles (but never their own,
     // so an admin cannot lock themselves out). The first admin is created from the Console.
     match /roles/{uid} {
@@ -31,7 +37,7 @@ service cloud.firestore {
       allow delete: if isAdmin() && request.auth.uid != uid;
     }
 
-    // Wards list: readable by everyone, editable by admin only.
+    // Wards, physicians and preferences: readable by every member, editable with the 'wards' permission.
     match /settings/lab_config {
       allow read: if member();
       allow write: if can('wards');
@@ -48,7 +54,10 @@ service cloud.firestore {
           && request.time < resource.data.createdAt + duration.value(24, 'h')
           && changed().hasOnly(['patientName', 'doctorName', 'ward', 'orderDate', 'status',
                                 'sampleTiming', 'notSentReason', 'notSentDetails', 'isDeleted'])
-          && request.resource.data.status in ['pending', 'not_sent'];
+          && request.resource.data.status in ['pending', 'not_sent']
+          // Names must be Arabic, but legacy records may keep their stored name when it is unchanged.
+          && (request.resource.data.patientName == resource.data.patientName || validName(request.resource.data.patientName))
+          && (request.resource.data.doctorName == resource.data.doctorName || validName(request.resource.data.doctorName));
       }
 
       // Lab staff (or admin) update the sample status only.
@@ -68,6 +77,8 @@ service cloud.firestore {
       allow create: if can('orders')
         && request.resource.data.submitterUid == request.auth.uid
         && request.resource.data.status in ['pending', 'not_sent']
+        && validName(request.resource.data.patientName)
+        && validName(request.resource.data.doctorName)
         && request.resource.data.isDeleted == false
         && request.resource.data.isArchived == false
         && request.resource.data.createdAt == request.time;

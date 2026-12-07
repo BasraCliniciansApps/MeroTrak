@@ -1,1518 +1,381 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr" translate="no">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    
-    <title>MeroTrak</title>
-    <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#2563eb">
-    
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="MeroTrak">
-    <link rel="apple-touch-icon" href="icon.png">
+  <meta charset="UTF-8">
+  <meta name="google" content="notranslate">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>MeroTrak – Meropenem Stewardship Tracker</title>
+  <meta name="description" content="Meropenem request tracking and culture-sample follow-up with the microbiology laboratory.">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0d9488">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="MeroTrak">
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="apple-touch-icon" href="icon.png">
 
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
-    <style>
-        :root { --primary: #2563eb; --bg: #f8fafc; --text: #1e293b; }
-        html, body { overflow-x: hidden !important; max-width: 100vw !important; }
-        body { font-family: 'Cairo', sans-serif; background-color: var(--bg); color: var(--text); padding-bottom: 20px; }
-        
-        .app-header { background: linear-gradient(135deg, #1e40af, #3b82f6); color: white; padding: 15px 20px; border-radius: 0 0 25px 25px; box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3); display: flex; justify-content: space-between; align-items: center; }
-        .app-header h5 { margin: 0; font-weight: 800; font-size: 1.2rem; }
-        
-        .top-nav { background: white; border-radius: 16px; padding: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.03); display: flex; gap: 8px; margin-bottom: 20px; }
-        .nav-item { flex: 1; text-align: center; padding: 10px 5px; color: #64748b; font-weight: 700; font-size: 0.85rem; border-radius: 12px; text-decoration: none; transition: 0.3s; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-        .nav-item.active { background: #eff6ff; color: var(--primary); }
-
-        .card { border-radius: 20px; border: none; box-shadow: 0 4px 15px rgba(0,0,0,0.03); background: #ffffff; margin-bottom: 20px; max-width: 100%; }
-        .form-control, .form-select { border-radius: 12px; border: 1px solid #cbd5e1; padding: 10px 15px; font-size: 0.9rem; font-weight: 600; background-color: #f8fafc; }
-        .form-control:focus, .form-select:focus { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.1); background-color: #fff; }
-        .form-label { font-size: 0.8rem; font-weight: 700; color: #475569; margin-bottom: 6px; }
-        
-        .tab-content { display: none; animation: fadeIn 0.3s ease; }
-        .tab-content.active { display: block; }
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-
-        .order-card-compact { background: white; border-radius: 12px; padding: 12px; margin-bottom: 12px; border: 1px solid #e2e8f0; border-right: 5px solid #94a3b8; box-shadow: 0 2px 8px rgba(0,0,0,0.02); }
-        .order-card-compact.border-success-custom { border-right-color: #10b981; }
-        .order-card-compact.border-danger-custom { border-right-color: #f43f5e; }
-        .order-card-compact.border-warning-custom { border-right-color: #f59e0b; }
-        .order-card-compact.border-info-custom { border-right-color: #0ea5e9; }
-        .order-card-compact.border-secondary-custom { border-right-color: #64748b; }
-        
-        .icon-btn { cursor: pointer; transition: 0.2s; font-size: 1.1rem; padding: 4px; }
-        .icon-btn:hover { transform: scale(1.1); }
-        .modal-content { border-radius: 24px; border: none; }
-
-        .collapsible-header { cursor: pointer; user-select: none; transition: background-color 0.2s; border-radius: 20px; }
-        .collapsible-header:hover { background-color: #f8fafc !important; }
-        .chevron-icon { transition: transform 0.3s ease; color: #94a3b8; font-size: 1.2rem; }
-        .chevron-icon.rotated { transform: rotate(180deg); }
-        .collapse-content { transition: all 0.3s ease; }
-        
-        .kpi-card { background: white; border-radius: 16px; padding: 18px 10px; text-align: center; border: 1px solid #f1f5f9; border-top: 5px solid #3b82f6; height: 100%; box-shadow: 0 4px 10px rgba(0,0,0,0.02); }
-        .kpi-value { font-size: 1.5rem; font-weight: 800; color: #0f172a; margin-top: 8px; }
-        .kpi-label { font-size: 0.8rem; color: #64748b; font-weight: 700; }
-        
-        .table th { background-color: #f8fafc; color: #475569; font-weight: 700; font-size: 0.85rem; border-bottom: 2px solid #e2e8f0; }
-        .table td { vertical-align: middle; font-size: 0.85rem; color: #334155; font-weight: 600; }
-        
-        .locked-overlay { background: #f8fafc; border: 2px dashed #cbd5e1; border-radius: 16px; padding: 40px 20px; text-align: center; cursor: pointer; transition: 0.3s; }
-        .locked-overlay:hover { background: #e2e8f0; border-color: #94a3b8; }
-        
-        .action-buttons { display: flex; gap: 10px; align-items: center; }
-        
-        ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 10px; }
-        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
-        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
-        
-        @media print { .no-print { display: none !important; } .collapse-content { display: block !important; } .locked-overlay { display: none !important; } }
-    </style>
+  <link rel="stylesheet" href="vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="vendor/bootstrap-icons.css">
+  <link rel="stylesheet" href="vendor/inter.css">
+  <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-    <div id="appLogin" style="position:fixed;inset:0;z-index:1045;background:#f4f6fb;display:flex;align-items:center;justify-content:center;padding:20px;">
-        <form id="appLoginForm" class="card border-0 shadow p-4 text-center" style="width:100%;max-width:340px;" autocomplete="on">
-            <div class="text-primary mb-2" style="font-size:3rem;"><i class="bi bi-shield-plus"></i></div>
-            <h5 class="fw-bold mb-1">MeroTrak</h5>
-            <div class="text-muted fs-7 mb-3">تسجيل الدخول</div>
-            <input type="text" id="appLoginUser" class="form-control text-center fw-bold mb-2" dir="ltr" placeholder="اسم المستخدم" autocapitalize="none" autocomplete="username">
-            <input type="password" id="appLoginPass" class="form-control text-center fw-bold mb-3" dir="ltr" placeholder="كلمة المرور" autocomplete="current-password">
-            <div id="appLoginError" class="text-danger fs-7 fw-bold mb-2 d-none"></div>
-            <button type="submit" id="appLoginBtn" class="btn btn-primary fw-bold w-100"><i class="bi bi-box-arrow-in-right me-1"></i> دخول</button>
+  <div id="progress" class="progress-line" aria-hidden="true"><span></span></div>
+  <div id="offlineBanner" class="offline-banner d-none" role="status"><i class="bi bi-wifi-off me-1"></i> You are offline. Changes cannot be saved until the connection returns.</div>
+
+  <!-- ===== Login ===== -->
+  <div id="appLogin" class="login-screen" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+    <form id="appLoginForm" class="login-card" autocomplete="on" novalidate>
+      <div class="login-logo"><i class="bi bi-shield-plus"></i></div>
+      <h1 id="loginTitle" class="login-title">MeroTrak</h1>
+      <p class="login-sub">Meropenem Stewardship Tracker</p>
+      <label class="form-label" for="appLoginUser">Username</label>
+      <input type="text" id="appLoginUser" class="form-control mb-3" placeholder="Username" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username">
+      <label class="form-label" for="appLoginPass">Password</label>
+      <div class="input-group mb-3">
+        <input type="password" id="appLoginPass" class="form-control" placeholder="Password" autocomplete="current-password">
+        <button type="button" class="btn btn-outline-secondary" id="togglePass" aria-label="Show password"><i class="bi bi-eye"></i></button>
+      </div>
+      <div id="appLoginError" class="login-error d-none" role="alert"></div>
+      <button type="submit" id="appLoginBtn" class="btn btn-primary w-100"><i class="bi bi-box-arrow-in-right me-2"></i>Sign in</button>
+    </form>
+  </div>
+
+  <!-- ===== Header ===== -->
+  <header class="app-header no-print">
+    <div class="app-header-inner">
+      <div class="brand">
+        <span class="brand-icon"><i class="bi bi-shield-plus"></i></span>
+        <div class="brand-text"><h1>MeroTrak</h1><p>Meropenem Stewardship</p></div>
+      </div>
+      <div class="header-actions">
+        <span id="netPill" class="net-pill" title="Connection status"><span class="dot"></span><span class="net-text">Online</span></span>
+        <button class="icon-action" id="btnInfo" aria-label="About"><i class="bi bi-info-circle"></i></button>
+        <button class="icon-action" id="btnInstall" aria-label="Install app"><i class="bi bi-download"></i></button>
+        <button class="icon-action" id="btnSettings" aria-label="Settings"><i class="bi bi-gear"></i></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <!-- ===== Register ===== -->
+    <section id="view-orders" class="view active no-print" aria-labelledby="ordersHeading">
+      <div class="panel" data-perm="orders">
+        <div class="panel-head"><h2 id="ordersHeading"><i class="bi bi-plus-circle me-2"></i>New meropenem request</h2></div>
+        <form id="orderForm" class="panel-body" novalidate>
+          <div class="form-grid">
+            <div class="field">
+              <label class="form-label" for="f_patient">Patient name</label>
+              <input type="text" id="f_patient" class="form-control name-input" dir="rtl" maxlength="60" autocomplete="off" placeholder="Arabic letters only" data-name-field>
+              <div class="field-error" data-error-for="f_patient"></div>
+            </div>
+            <div class="field">
+              <label class="form-label" for="f_doctor">Physician</label>
+              <div class="combo" id="doctorCombo">
+                <input type="text" id="f_doctor" class="form-control name-input" dir="rtl" maxlength="60" autocomplete="off" placeholder="Search or select physician" data-name-field role="combobox" aria-expanded="false" aria-controls="doctorComboList">
+                <i class="bi bi-chevron-down combo-caret"></i>
+                <div class="combo-list d-none" id="doctorComboList" role="listbox"></div>
+              </div>
+              <div class="field-error" data-error-for="f_doctor"></div>
+              <div class="field-hint d-none" id="doctorHint"></div>
+            </div>
+            <div class="field">
+              <label class="form-label" for="f_ward">Ward</label>
+              <select id="f_ward" class="form-select"></select>
+              <div class="field-error" data-error-for="f_ward"></div>
+            </div>
+            <div class="field">
+              <label class="form-label" for="f_date">Request date</label>
+              <input type="date" id="f_date" class="form-control">
+              <div class="field-error" data-error-for="f_date"></div>
+            </div>
+          </div>
+          <div id="orderSampleBlock" class="sample-block"></div>
+          <div id="dupWarn" class="alert-box warn d-none" role="alert"></div>
+          <button type="submit" class="btn btn-primary w-100 mt-3" id="orderSubmit"><i class="bi bi-send me-2"></i>Submit request</button>
         </form>
-    </div>
-    <header class="app-header">
-        <div class="d-flex align-items-center gap-2">
-            <i class="bi bi-shield-plus fs-3"></i>
-            <div><h5 class="mb-0">MeroTrak</h5></div>
+      </div>
+
+      <div class="panel" data-perm="orders">
+        <button class="panel-head panel-toggle" id="filterToggle" type="button" aria-expanded="false" aria-controls="filterBody">
+          <h2><i class="bi bi-funnel me-2"></i>Search and filters</h2><i class="bi bi-chevron-down chev"></i>
+        </button>
+        <div id="filterBody" class="panel-body d-none">
+          <div class="form-grid">
+            <div class="field"><label class="form-label" for="searchInput">Search</label><input type="search" id="searchInput" class="form-control" placeholder="Patient or physician" autocomplete="off"></div>
+            <div class="field"><label class="form-label">Ward</label><div id="msOrderWard"></div></div>
+            <div class="field"><label class="form-label">Status</label><div id="msOrderStatus"></div></div>
+            <div class="field"><label class="form-label" for="fromDate">From</label><input type="date" id="fromDate" class="form-control"></div>
+            <div class="field"><label class="form-label" for="toDate">To</label><input type="date" id="toDate" class="form-control"></div>
+            <div class="field align-end"><button type="button" class="btn btn-outline-secondary w-100" id="resetFilters"><i class="bi bi-x-circle me-2"></i>Clear filters</button></div>
+          </div>
+          <ul class="hint-list">
+            <li>Without a date filter, only today's requests are shown.</li>
+            <li>Choose a date range to review earlier requests.</li>
+          </ul>
         </div>
+      </div>
+
+      <div class="section-title" data-perm="orders"><h2 id="listTitle">Today's requests</h2><span class="count-pill" id="listCount">0</span></div>
+      <div id="ordersList" data-perm="orders"></div>
+      <div class="text-center mt-2" data-perm="orders"><button class="btn btn-outline-secondary d-none" id="loadMore" type="button">Show more</button></div>
+    </section>
+
+    <!-- ===== Laboratory ===== -->
+    <section id="view-lab" class="view no-print" aria-labelledby="labHeading">
+      <div class="section-title"><h2 id="labHeading">Laboratory worklist</h2><span class="count-pill" id="labCount">0</span></div>
+      <ul class="hint-list mb-3">
+        <li>Only requests with a sample on the way appear here.</li>
+        <li>Requests recorded as "Not sent" need no laboratory action.</li>
+        <li>Each status change asks for confirmation and records your name and the time.</li>
+      </ul>
+      <div id="labList"></div>
+    </section>
+
+    <!-- ===== Statistics ===== -->
+    <section id="view-stats" class="view" aria-labelledby="statsHeading">
+      <div class="section-title no-print"><h2 id="statsHeading">Statistics</h2>
         <div class="d-flex gap-2">
-            <i class="bi bi-info-circle-fill fs-4 icon-btn text-white" onclick="window.showAppInfo()" title="عن النظام"></i>
-            <i class="bi bi-gear-fill fs-4 icon-btn text-white" onclick="window.openSettings()" title="الإعدادات"></i>
-            <i class="bi bi-cloud-arrow-down-fill fs-4 icon-btn text-white" onclick="window.showInstallInstructions()" title="تثبيت التطبيق"></i>
+          <button class="btn btn-outline-secondary btn-sm" id="btnPrint"><i class="bi bi-printer me-1"></i>Print</button>
+          <button class="btn btn-outline-secondary btn-sm" id="btnExportStats" data-perm="export"><i class="bi bi-filetype-csv me-1"></i>Export</button>
         </div>
-    </header>
-    <div class="container mt-3">
-        <nav class="top-nav no-print">
-            <a href="javascript:void(0)" class="nav-item active" data-tab="tab-main" data-perm="orders" onclick="window.switchTab('tab-main', this)"><i class="bi bi-ui-checks"></i><span>الطلبات والسجل</span></a>
-            <a href="javascript:void(0)" class="nav-item" data-tab="tab-lab" data-perm="lab" onclick="window.switchTab('tab-lab', this)"><i class="bi bi-virus"></i><span>قائمة المختبر</span></a>
-            <a href="javascript:void(0)" class="nav-item" data-tab="tab-stats" data-perm="stats" onclick="window.switchTab('tab-stats', this)"><i class="bi bi-bar-chart-fill"></i><span>الإحصائيات</span></a>
-        </nav>
-        
-        <div id="tab-main" class="tab-content active no-print">
-            <div class="card p-4 border-top border-primary border-4">
-                <h6 class="text-primary mb-3 fw-bold"><i class="bi bi-plus-circle-fill me-1"></i> تقديم طلب ميروبينيم</h6>
-                <form id="legacyForm" class="row g-3">
-                    <div class="col-12 col-md-4"><label class="form-label">اسم المريض</label><input type="text" id="l_patientName" class="form-control" required></div>
-                    <div class="col-12 col-md-4"><label class="form-label">الطبيب المسؤول</label><input type="text" id="l_doctorName" class="form-control" required></div>
-                 
-                    <div class="col-6 col-md-2">
-                        <label class="form-label">الردهة / القسم</label>
-                        <select id="l_ward" class="form-select" required></select>
-                    </div>
-                    <div class="col-6 col-md-2"><label class="form-label">تاريخ الطلب</label><input type="date" id="l_orderDate" class="form-control" required></div>
-                    
-                    <div class="col-12">
-                        <div class="bg-light p-3 rounded-3 border mt-2">
-                            <label class="form-label fw-bold text-dark mb-2"><i class="bi bi-droplet-half text-primary me-1"></i> حالة إرسال عينة الزرع:</label>
-                            <select id="l_sampleStatus" class="form-select border-primary" onchange="window.toggleAddSampleStatus()" required>
-                                <option value="" disabled selected>اختر حالة العينة...</option>
-                                <option value="sent_before">أُرسلت العينة (قبل) البدء بالمضادات الحيوية</option>
-                                <option value="sent_after">أُرسلت العينة (بعد) البدء بالمضادات الحيوية</option>
-                                <option value="sent_unknown">أُرسلت العينة لكن لا أعلم إن كان قبل أو بعد البدء بالمضادات</option>
-                                <option value="not_sent">لم يتم إرسال عينة زرع</option>
-                            </select>
-                            
-                            <div id="addReasonsBlock" class="d-none mt-3 p-3 bg-white rounded border border-danger">
-                                <label class="form-label fw-bold text-danger fs-7">لم يتم ارسال عينة للزرع للاسباب التالية:</label>
-                                <select id="l_noSampleReason" class="form-select" onchange="window.toggleAddReasonDetails()">
-                                    <option value="" disabled selected>اختر السبب...</option>
-                                    <option value="doctor_refused">رفض الطبيب ارسال عينة زرع</option>
-                                    <option value="no_tools">عدم توفر الادوات اللازمة لجمع او زرع العينة</option>
-                                    <option value="no_service">عدم توفر خدمة زرع العينات</option>
-                                    <option value="other">أخرى...</option>
-                                </select>
-                                 
-                                <div id="addToolsBlock" class="d-none mt-3">
-                                    <label class="form-label fs-7 fw-bold text-muted">نوع العينة (اكتب النوع المفقود):</label>
-                                    <input type="text" id="l_sampleType" class="form-control" placeholder="مثل: مسحة جرح، إدرار، دم...">
-                                </div>
-                                 
-                                <div id="addServiceBlock" class="d-none mt-3">
-                                    <div class="row g-2">
-                                        <div class="col-12 col-md-6">
-                                            <label class="form-label fs-7 fw-bold text-muted">الخدمة غير متوفرة خلال:</label>
-                                            <select id="l_serviceTiming" class="form-select">
-                                                <option value="خلال الدوام الرسمي">خلال الدوام الرسمي</option>
-                                                <option value="بعد الدوام الرسمي">بعد الدوام الرسمي</option>
-                                                <option value="عطلة">عطلة</option>
-                                            </select>
-                                        </div>
-                                        <div class="col-12 col-md-6">
-                                            <label class="form-label fs-7 fw-bold text-muted">حدد وقت طلب عمل الزرع (بالساعات):</label>
-                                            <input type="time" id="l_serviceTime" class="form-control">
-                                        </div>
-                                    </div>
-                                </div>
+      </div>
 
-                                <div id="addOtherBlock" class="d-none mt-3">
-                                    <label class="form-label fs-7 fw-bold text-muted">السبب (يرجى التوضيح):</label>
-                                    <input type="text" id="l_otherReason" class="form-control" placeholder="اكتب سبب عدم إرسال العينة هنا...">
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="col-12 mt-3"><button type="submit" class="btn btn-primary w-100 fw-bold py-2"><i class="bi bi-send-fill me-1"></i> إرسال الطلب</button></div>
-                </form>
+      <div class="panel no-print">
+        <div class="panel-body">
+          <div class="form-grid">
+            <div class="field span-all">
+              <label class="form-label">Period</label>
+              <div class="seg" role="tablist" id="periodSeg">
+                <button type="button" data-kind="month" class="active">Month</button>
+                <button type="button" data-kind="year">Year</button>
+                <button type="button" data-kind="custom">Custom</button>
+              </div>
             </div>
-            
-            <div class="card p-3 mb-4 bg-light border">
-                <div class="d-flex justify-content-between align-items-center collapsible-header m-0 p-0" onclick="window.toggleSection('filterCollapseContent', 'filterChevron')">
-                    <h6 class="text-secondary mb-0 fw-bold fs-7"><i class="bi bi-search me-1"></i> أدوات البحث والتصفية المتقدمة</h6>
-                    <i class="bi bi-chevron-down chevron-icon rotated" id="filterChevron"></i>
-                </div>
-                <div id="filterCollapseContent" class="collapse-content d-none mt-3 pt-3 border-top">
-                    <div class="row g-2">
-                        <div class="col-12 col-md-6"><input type="text" id="searchInput" class="form-control form-control-sm" placeholder="ابحث بالاسم أو الطبيب..."></div>
-                        <div class="col-12 col-md-6">
-                            <select id="wardFilter" class="form-select form-select-sm"></select>
-                        </div>
-                        <div class="col-6"><input type="date" id="startDateFilter" class="form-control form-control-sm"></div>
-                        <div class="col-6"><input type="date" id="endDateFilter" class="form-control form-control-sm"></div>
-                        <div class="col-12 text-end"><button class="btn btn-outline-secondary btn-sm fw-bold w-100 bg-white" onclick="window.resetFilters()">مسح الفلاتر</button></div>
-                    </div>
-                </div>
+            <div class="field" id="pf_month"><label class="form-label" for="s_month">Month</label><input type="month" id="s_month" class="form-control"></div>
+            <div class="field d-none" id="pf_year"><label class="form-label" for="s_year">Year</label><select id="s_year" class="form-select"></select></div>
+            <div class="field d-none" id="pf_from"><label class="form-label" for="s_from">From</label><input type="date" id="s_from" class="form-control"></div>
+            <div class="field d-none" id="pf_to"><label class="form-label" for="s_to">To</label><input type="date" id="s_to" class="form-control"></div>
+            <div class="field"><label class="form-label">Ward</label><div id="msStatWard"></div></div>
+            <div class="field"><label class="form-label">Status</label><div id="msStatStatus"></div></div>
+            <div class="field" data-perm="adminStats"><label class="form-label">Physician</label><div id="msStatDoctor"></div></div>
+            <div class="field"><label class="form-label" for="s_overdue">Overdue after</label>
+              <select id="s_overdue" class="form-select"><option value="24">24 hours</option><option value="48" selected>48 hours</option><option value="72">72 hours</option><option value="168">7 days</option></select>
             </div>
-            
-            <h6 class="fw-bold text-dark mb-3"><i class="bi bi-card-list me-1"></i> السجل الشامل (تظهر طلبات اليوم الحالي)</h6>
-            <div id="ordersContainer"><div class="text-center text-muted py-4">جاري التحميل...</div></div>
+            <div class="field switch-field">
+              <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="s_compare" checked><label class="form-check-label" for="s_compare">Compare with previous period</label></div>
+            </div>
+            <div class="field align-end"><button type="button" class="btn btn-primary w-100" id="btnRefreshStats"><i class="bi bi-arrow-clockwise me-2"></i>Refresh</button></div>
+          </div>
         </div>
-        
-        <div id="tab-lab" class="tab-content no-print">
-            <div id="lab-login-section" class="text-center mt-5 d-none">
-                <i class="bi bi-shield-lock text-primary" style="font-size: 4rem;"></i>
-                <h5 class="fw-bold mt-3 mb-4">تسجيل دخول المختبر</h5>
-                <button class="btn btn-primary fw-bold px-5 py-2 rounded-pill" onclick="window.loginLab()"><i class="bi bi-box-arrow-in-right me-1"></i> دخول</button>
-            </div>
-            <div id="lab-dashboard-section" class="d-none">
-                <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 card p-3 border shadow-sm gap-2">
-                    <h5 class="fw-bold text-dark mb-0"><i class="bi bi-virus text-primary me-1"></i> قائمة المختبر</h5>
-                    <div class="action-buttons">
-                        <button class="btn btn-light border text-dark fw-bold rounded-pill shadow-sm" onclick="window.changeMyPassword()"><i class="bi bi-key-fill text-warning"></i> كلمة المرور</button>
-                        <button class="btn btn-danger fw-bold rounded-pill shadow-sm" onclick="window.logoutLab()"><i class="bi bi-box-arrow-left"></i> خروج</button>
-                    </div>
-                </div>
-                <div class="alert alert-info py-2 fs-7 fw-bold">
-                    <i class="bi bi-info-circle-fill me-1"></i> ملاحظة: الطلبات المُسجلة كـ (لم يتم إرسال عينة) تم تحويلها للسجل مباشرة ولن تظهر في هذه القائمة لعدم الحاجة لإجراء مختبري عليها.
-                </div>
-                <div id="labInboxContainer"></div>
-            </div>
+      </div>
+
+      <div class="print-header" id="printHeader"></div>
+      <div id="statsLoading" class="d-none"></div>
+      <div id="statsBody" class="d-none">
+        <div class="kpi-grid" id="kpiGrid"></div>
+
+        <div class="chart-grid">
+          <div class="chart-card span-2"><div class="chart-head"><h3>Requests over time</h3><p class="def">Requests per day or month, split by culture-sample status.</p></div><div class="chart-box tall"><canvas id="ch_trend"></canvas></div><details class="chart-table"><summary>View data table</summary><div></div></details></div>
+          <div class="chart-card"><div class="chart-head"><h3>Culture-sample compliance</h3><p class="def">Share of requests by sample timing relative to antibiotic start.</p></div><div class="chart-box"><canvas id="ch_compliance"></canvas></div><details class="chart-table"><summary>View data table</summary><div></div></details></div>
+          <div class="chart-card"><div class="chart-head"><h3>Laboratory outcomes</h3><p class="def">Outcome of samples that were sent.</p></div><div class="chart-box"><canvas id="ch_outcomes"></canvas></div><details class="chart-table"><summary>View data table</summary><div></div></details></div>
+          <div class="chart-card"><div class="chart-head"><h3>Reasons samples were not sent</h3><p class="def">Recorded reason for requests with no culture sample.</p></div><div class="chart-box"><canvas id="ch_reasons"></canvas></div><details class="chart-table"><summary>View data table</summary><div></div></details></div>
+          <div class="chart-card"><div class="chart-head"><h3>Requests by ward</h3><p class="def">Number of requests per ward, with sample-sent rate in the tooltip.</p></div><div class="chart-box" id="box_wards"><canvas id="ch_wards"></canvas></div><details class="chart-table"><summary>View data table</summary><div></div></details></div>
+          <div class="chart-card" data-perm="adminStats"><div class="chart-head"><h3>Requests by physician</h3><p class="def">Number of requests per physician, with sample-sent rate in the tooltip.</p></div><div class="chart-box" id="box_doctors"><canvas id="ch_doctors"></canvas></div><details class="chart-table"><summary>View data table</summary><div></div></details></div>
+          <div class="chart-card"><div class="chart-head"><h3>Service gap: time of day type</h3><p class="def">When the culture service was unavailable (official hours, after hours, holiday).</p></div><div class="chart-box"><canvas id="ch_svcTiming"></canvas></div><details class="chart-table"><summary>View data table</summary><div></div></details></div>
+          <div class="chart-card"><div class="chart-head"><h3>Service gap: hour of request</h3><p class="def">Hour of day when a request met an unavailable culture service.</p></div><div class="chart-box"><canvas id="ch_svcHours"></canvas></div><details class="chart-table"><summary>View data table</summary><div></div></details></div>
+          <div class="chart-card"><div class="chart-head"><h3>Missing supplies by sample type</h3><p class="def">Sample types that could not be collected because supplies were unavailable.</p></div><div class="chart-box"><canvas id="ch_tools"></canvas></div><details class="chart-table"><summary>View data table</summary><div></div></details></div>
+          <div class="chart-card"><div class="chart-head"><h3>Laboratory response time</h3><p class="def">Time from request submission to the laboratory status update.</p></div><div class="chart-box"><canvas id="ch_response"></canvas></div><details class="chart-table"><summary>View data table</summary><div></div></details></div>
+          <div class="chart-card"><div class="chart-head"><h3>Pending requests by age</h3><p class="def">Requests still awaiting a laboratory update, grouped by how long they have waited.</p></div><div class="chart-box"><canvas id="ch_aging"></canvas></div><details class="chart-table"><summary>View data table</summary><div></div></details></div>
         </div>
 
-        <div id="tab-stats" class="tab-content">
-            <div class="d-flex justify-content-between align-items-center mb-3 no-print">
-                <h5 class="fw-bold text-primary mb-0"><i class="bi bi-bar-chart-fill me-2"></i>الإحصائيات الشاملة</h5>
-                <button class="btn btn-success btn-sm shadow-sm fw-bold" onclick="window.print()">
-                    <i class="bi bi-printer-fill me-1"></i> طباعة التقرير
-                </button>
-            </div>
+        <div class="panel mt-3" id="tblWardsPanel"><div class="panel-head"><h2><i class="bi bi-hospital me-2"></i>Ward summary</h2></div><div class="panel-body p-0"><table class="data-table" id="tblWards"></table></div></div>
+        <div class="panel" id="tblDoctorsPanel" data-perm="adminStats"><div class="panel-head"><h2><i class="bi bi-person-lines-fill me-2"></i>Physician summary</h2></div><div class="panel-body p-0"><table class="data-table" id="tblDoctors"></table></div></div>
 
-            <div class="card p-3 mb-4 no-print border-top border-primary border-4">
-                <div class="row g-2 align-items-end">
-                    <div class="col-12 col-md-4">
-                        <label class="form-label fs-7 fw-bold text-muted mb-1">نوع التقرير:</label>
-                        <select id="reportType" class="form-select" onchange="window.toggleReportInputs()">
-                            <option value="monthly">شهري 📅</option>
-                            <option value="yearly">سنوي 📆</option>
-                        </select>
-                    </div>
-                    <div class="col-12 col-md-5" id="monthlyInputContainer">
-                        <label class="form-label fs-7 fw-bold text-muted mb-1">اختر الشهر والسنة:</label>
-                        <input type="month" id="reportMonth" class="form-control" onchange="window.loadAnalytics()">
-                    </div>
-                    <div class="col-12 col-md-5 d-none" id="yearlyInputContainer">
-                        <label class="form-label fs-7 fw-bold text-muted mb-1">اختر السنة:</label>
-                        <select id="reportYear" class="form-select" onchange="window.loadAnalytics()"></select>
-                    </div>
-                    <div class="col-12 col-md-3">
-                        <button class="btn btn-primary w-100 py-2" onclick="window.loadAnalytics()"><i class="bi bi-arrow-clockwise me-1"></i> تحديث</button>
-                    </div>
-                </div>
-            </div>
-
-            <div class="card">
-                <div class="card-header bg-white p-3 d-flex justify-content-between align-items-center collapsible-header" onclick="window.toggleSection('summaryContent', 'summaryChevron')">
-                    <h6 class="mb-0 text-primary fw-bold fs-6"><i class="bi bi-speedometer2 me-2"></i> ملخص الإحصائيات العامة (متاح للجميع)</h6>
-                    <i class="bi bi-chevron-down chevron-icon" id="summaryChevron"></i>
-                </div>
-                <div id="summaryContent" class="collapse-content card-body p-3 border-top border-light">
-                    <div class="row g-2 mb-4">
-                        <div class="col-6 col-md">
-                            <div class="kpi-card" style="border-top-color: #3b82f6;">
-                                <div class="kpi-label">إجمالي الطلبات</div>
-                                <div class="kpi-value text-primary" id="totalOrders">0</div>
-                            </div>
-                        </div>
-                        <div class="col-6 col-md">
-                            <div class="kpi-card" style="border-top-color: #10b981;">
-                                <div class="kpi-label">إستُلمت العينة ✅</div>
-                                <div class="kpi-value text-success" id="confirmedCount">0 <span class="fs-7 text-muted"></span></div>
-                            </div>
-                        </div>
-                        <div class="col-6 col-md">
-                            <div class="kpi-card" style="border-top-color: #f43f5e;">
-                                <div class="kpi-label">لم تُستلم العينة ❌</div>
-                                <div class="kpi-value text-danger" id="rejectedCount">0 <span class="fs-7 text-muted"></span></div>
-                            </div>
-                        </div>
-                        <div class="col-6 col-md">
-                            <div class="kpi-card" style="border-top-color: #0ea5e9;">
-                                <div class="kpi-label">تعذر السحب 💉</div>
-                                <div class="kpi-value text-info" id="failedDrawCount">0 <span class="fs-7 text-muted"></span></div>
-                            </div>
-                        </div>
-                        <div class="col-6 col-md">
-                            <div class="kpi-card" style="border-top-color: #64748b;">
-                                <div class="kpi-label">تعذر الزرع 🧫</div>
-                                <div class="kpi-value text-secondary" id="failedCultureCount">0 <span class="fs-7 text-muted"></span></div>
-                            </div>
-                        </div>
-                        <div class="col-6 col-md">
-                            <div class="kpi-card" style="border-top-color: #f59e0b;">
-                                <div class="kpi-label">بانتظار الوصول ⏳</div>
-                                <div class="kpi-value text-warning" id="pendingCount">0 <span class="fs-7 text-muted"></span></div>
-                            </div>
-                        </div>
-                        <div class="col-12 col-md">
-                            <div class="kpi-card" style="border-top-color: #64748b;">
-                                <div class="kpi-label">لم ترسل العينة 🚫</div>
-                                <div class="kpi-value text-secondary" id="docRefusedCount">0 <span class="fs-7 text-muted"></span></div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="row g-3">
-                        <div class="col-12 col-md-6">
-                            <div class="card p-3 text-center h-100 border shadow-sm">
-                                <h6 class="text-muted fw-bold mb-3 fs-7">توزيع نسب استلام العينات</h6>
-                                <div style="height: 250px; display: flex; justify-content: center;">
-                                    <canvas id="statusPieChart"></canvas>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-12 col-md-6">
-                            <div class="card p-3 text-center h-100 border shadow-sm">
-                                <h6 class="text-muted fw-bold mb-3 fs-7">أسباب عدم إرسال العينة 🚫</h6>
-                                <div style="height: 250px; display: flex; justify-content: center;">
-                                    <canvas id="reasonsPieChart"></canvas>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-12 col-md-6">
-                            <div class="card p-3 text-center h-100 border shadow-sm">
-                                <h6 class="text-muted fw-bold mb-3 fs-7">توقيت إرسال العينات (مقارنة) ⏱️</h6>
-                                <div style="height: 250px; display: flex; justify-content: center;">
-                                    <canvas id="timingPieChart"></canvas>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-12 col-md-6">
-                            <div class="card p-3 text-center h-100 border shadow-sm">
-                                <h6 class="text-muted fw-bold mb-3 fs-7">الطلبات حسب الردهات</h6>
-                                <div style="height: 250px; overflow-y: auto; overflow-x: hidden; padding-left: 5px;" dir="ltr">
-                                    <div id="wardsChartWrapper" dir="rtl" style="height: 250px; position: relative;">
-                                        <canvas id="wardsBarChart"></canvas>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div id="adminLockedView" class="locked-overlay no-print">
-                <i class="bi bi-shield-lock-fill text-secondary" style="font-size: 3rem;"></i>
-                <h5 class="fw-bold mt-3 text-dark">إحصائيات خاصة بالإدارة</h5>
-                <p class="text-muted fs-7">هذا القسم متاح للمخوّلين فقط.</p>
-            </div>
-
-            <div id="adminUnlockedView" class="d-none">
-                <div class="card border-danger border-2 mt-4 shadow-sm">
-                    <div class="card-header bg-danger bg-opacity-10 p-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                        <h6 class="mb-0 text-danger fw-bold fs-5"><i class="bi bi-unlock-fill me-2"></i> قسم الإدارة (سري)</h6>
-                        <div class="action-buttons">
-                            <button class="btn btn-light border text-dark fw-bold rounded-pill shadow-sm" onclick="window.changeMyPassword()"><i class="bi bi-key-fill text-secondary"></i> تغيير كلمة المرور</button>
-                        </div>
-                    </div>
-                    <div class="card-body p-3">
-                        <div class="card p-3 text-center border shadow-sm mb-4">
-                            <h6 class="text-muted fw-bold mb-3 fs-7">الأطباء الأكثر طلباً للميروبينيم</h6>
-                            <div style="height: 300px; overflow-y: auto; overflow-x: hidden; padding-left: 5px;" dir="ltr">
-                                <div id="docsChartWrapper" dir="rtl" style="height: 300px; position: relative;">
-                                    <canvas id="doctorsBarChart"></canvas>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="row g-3 mb-4">
-                            <div class="col-12 col-md-6">
-                                <div class="card p-3 text-center h-100 border shadow-sm">
-                                    <h6 class="text-danger fw-bold mb-3 fs-7">تحليل أوقات انقطاع/عدم توفر خدمة الزرع ⏱️</h6>
-                                    <div style="height: 250px; display: flex; justify-content: center;">
-                                        <canvas id="serviceTimingChart"></canvas>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-12 col-md-6">
-                                <div class="card p-3 text-center h-100 border shadow-sm">
-                                    <h6 class="text-danger fw-bold mb-3 fs-7">تحليل أنواع الأدوات والعيّنات المفقودة 🧪</h6>
-                                    <div style="height: 250px; display: flex; justify-content: center;">
-                                        <canvas id="missingToolsChart"></canvas>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        
-                        <div class="card border shadow-sm">
-                            <div class="card-header bg-white p-3">
-                                <h6 class="mb-0 text-dark fw-bold fs-6"><i class="bi bi-journal-x me-2"></i> نسبة الغياب الكلي للارسال 📊</h6>
-                            </div>
-                            <div class="card-body p-0">
-                                <div class="table-responsive">
-                                    <table class="table table-hover align-middle mb-0">
-                                        <thead class="table-light fs-7">
-                                            <tr>
-                                                <th class="px-4 py-2">اسم الطبيب</th>
-                                                <th class="text-center py-2">لم تُستلم ❌</th>
-                                                <th class="text-center py-2">لم تُرسل 🚫</th>
-                                                <th class="text-center py-2">تعذر سحب/زرع ⚠️</th>
-                                                <th class="text-center py-2">المجموع</th>
-                                                <th class="text-center py-2">الإجمالي</th>
-                                                <th class="text-center py-2">النسبة الكلية 📊</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody id="doctorsCombinedBody" class="fs-7"></tbody>
-                                    </table>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+        <div class="panel no-print">
+          <button class="panel-head panel-toggle" id="defToggle" type="button" aria-expanded="false" aria-controls="defBody"><h2><i class="bi bi-book me-2"></i>Metric definitions</h2><i class="bi bi-chevron-down chev"></i></button>
+          <div id="defBody" class="panel-body d-none"><ul class="hint-list" id="defList"></ul></div>
         </div>
-    </div>
-    
-    <div class="modal fade" id="customPromptModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static"><div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content border-0 shadow-lg"><div class="modal-body text-center p-4"><div class="mb-3 text-primary fs-1"><i class="bi bi-shield-lock"></i></div><h6 id="promptTitle" class="fw-bold mb-2"></h6><p id="promptText" class="text-muted fs-7 mb-3"></p><input type="password" id="promptInput" class="form-control text-center mb-3 fw-bold" dir="auto"><div class="d-flex gap-2"><button class="btn btn-light w-50 fw-bold border" id="promptCancelBtn">إلغاء</button><button class="btn btn-primary w-50 fw-bold" id="promptConfirmBtn">تأكيد</button></div></div></div></div></div>
-    
-    <div class="modal fade" id="permsModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static"><div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content border-0 shadow-lg"><div class="modal-body p-4"><h6 class="fw-bold mb-1 text-center">صلاحيات المستخدم</h6><div id="permsModalName" class="text-center text-muted fs-7 mb-3"></div><div id="permsModalBody" class="mb-3"></div><div class="d-flex gap-2"><button class="btn btn-light w-50 fw-bold border" id="permsCancelBtn">إلغاء</button><button class="btn btn-primary w-50 fw-bold" id="permsSaveBtn">حفظ</button></div></div></div></div></div>
+      </div>
+      <div id="statsLocked" class="empty-state d-none"><i class="bi bi-lock"></i><p>You do not have access to statistics.</p></div>
+    </section>
+  </main>
 
+  <nav class="bottom-nav no-print" aria-label="Main navigation">
+    <button class="nav-btn active" data-tab="orders" data-perm="orders"><i class="bi bi-card-checklist"></i><span>Register</span></button>
+    <button class="nav-btn" data-tab="lab" data-perm="lab"><i class="bi bi-virus"></i><span>Laboratory</span><b class="nav-badge d-none" id="labBadge">0</b></button>
+    <button class="nav-btn" data-tab="stats" data-perm="stats"><i class="bi bi-bar-chart-line"></i><span>Statistics</span></button>
+  </nav>
 
-    <div class="modal fade" id="customAlertModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content border-0 shadow-lg"><div class="modal-body text-center p-4"><div id="alertIcon" class="mb-3 fs-1"></div><h6 id="alertTitle" class="fw-bold mb-2"></h6><p id="alertText" class="text-muted fs-7 mb-4"></p><button class="btn w-100 fw-bold" id="alertOkBtn" data-bs-dismiss="modal">موافق</button></div></div></div></div>
-    
-    <div class="modal fade" id="customConfirmModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content border-0 shadow-lg"><div class="modal-body text-center p-4"><div class="mb-3 fs-1 text-danger"><i class="bi bi-exclamation-triangle-fill"></i></div><h6 id="confirmTitle" class="fw-bold mb-2"></h6><p id="confirmText" class="text-muted fs-7 mb-4"></p><div class="d-flex gap-2"><button class="btn btn-light w-50 fw-bold border" id="confirmCancelBtn" data-bs-dismiss="modal">إلغاء</button><button class="btn btn-danger w-50 fw-bold" id="confirmOkBtn">نعم</button></div></div></div></div></div>
+  <!-- ===== Dialog (alert / confirm / prompt) ===== -->
+  <div class="modal fade" id="dlg" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content">
+      <div class="modal-body text-center">
+        <div id="dlgIcon" class="dlg-icon"></div>
+        <h2 id="dlgTitle" class="dlg-title"></h2>
+        <p id="dlgText" class="dlg-text"></p>
+        <input type="password" id="dlgInput" class="form-control mb-3 d-none">
+        <div class="d-flex gap-2"><button class="btn btn-outline-secondary flex-fill" id="dlgCancel">Cancel</button><button class="btn btn-primary flex-fill" id="dlgOk">OK</button></div>
+      </div>
+    </div></div>
+  </div>
 
-    <div class="modal fade" id="infoModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-sm">
-            <div class="modal-content border-0 shadow-lg">
-                <div class="modal-header border-0 pb-0 bg-light rounded-top-4 pt-3">
-                    <h6 class="modal-title fw-bold text-primary"><i class="bi bi-info-circle-fill me-1"></i> عن النظام (MeroTrak)</h6>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body text-center p-4">
-                    <div class="mb-3 fs-1 text-primary"><i class="bi bi-shield-plus"></i></div>
-                    <p class="text-muted fs-7 mb-3 lh-lg text-end">نظام إلكتروني صُمم بشكل أساسي لتتبع ومراقبة حالة <strong>إرسال عينات الزرع المصاحب لصرف</strong> مضاد الميروبينيم (Meropenem)، لضمان تطبيق البروتوكولات الطبية الصحيحة والحد من الاستخدام العشوائي للمضادات الحيوية، بالإضافة إلى توفير قاعدة إحصائية دقيقة <strong>لمتابعة تطبيق</strong> البروتوكولات ودعم القرار الطبي.</p>
-                    <div class="bg-light p-3 rounded-4 border text-center mt-3">
-    <span class="fs-8 text-muted d-block mb-1">إعداد وتصميم</span>
-    <h6 class="fw-bold text-dark fs-7 mb-0">الصيدلاني السريري / سعد الحمادي</h6>
-    <span class="fs-8 text-secondary d-block mt-1">عضو لجنة المضادات الحيوية</span>
-    <span class="fs-8 text-dark fw-bold d-block mt-2">بالتعاون مع وحدة الـ AMR ومختبر المايكوروبيولوجي</span>
-    <span class="fs-8 text-primary fw-bold d-block mt-1">مستشفى الموانئ التعليمي</span>
-</div>
-                </div>
-            </div>
+  <!-- ===== Lab status ===== -->
+  <div class="modal fade" id="labModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content">
+      <div class="modal-header"><h2 class="modal-title">Update sample status</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body" id="labModalBody"></div>
+    </div></div>
+  </div>
+
+  <!-- ===== Edit request ===== -->
+  <div class="modal fade" id="editModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+      <div class="modal-header"><h2 class="modal-title">Edit request</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <form id="editForm" novalidate>
+        <div class="modal-body">
+          <input type="hidden" id="e_id">
+          <div class="form-grid one-col">
+            <div class="field"><label class="form-label" for="e_patient">Patient name</label><input type="text" id="e_patient" class="form-control name-input" dir="rtl" maxlength="60" autocomplete="off" data-name-field><div class="field-error" data-error-for="e_patient"></div></div>
+            <div class="field"><label class="form-label" for="e_doctor">Physician</label>
+              <div class="combo" id="editDoctorCombo"><input type="text" id="e_doctor" class="form-control name-input" dir="rtl" maxlength="60" autocomplete="off" data-name-field role="combobox" aria-expanded="false"><i class="bi bi-chevron-down combo-caret"></i><div class="combo-list d-none" id="editDoctorComboList" role="listbox"></div></div>
+              <div class="field-error" data-error-for="e_doctor"></div></div>
+            <div class="field"><label class="form-label" for="e_ward">Ward</label><select id="e_ward" class="form-select"></select></div>
+            <div class="field"><label class="form-label" for="e_date">Request date</label><input type="date" id="e_date" class="form-control"></div>
+          </div>
+          <div id="editSampleBlock" class="sample-block mt-3"></div>
+          <ul class="hint-list mt-3"><li>Requests can be edited for 24 hours, until the laboratory acts on them.</li></ul>
         </div>
-    </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" id="editCancel">Cancel</button><button type="submit" class="btn btn-primary" id="editSave">Save changes</button></div>
+      </form>
+    </div></div>
+  </div>
 
-    <div class="modal fade" id="installModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow-lg">
-                <div class="modal-header border-0 pb-0 bg-light rounded-top-4 pt-3">
-                    <h6 class="modal-title fw-bold text-primary"><i class="bi bi-phone-vibrate me-1"></i> تثبيت النظام كـ تطبيق</h6>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body text-end p-4">
-                    <p class="text-muted fs-7 mb-4 text-center">أضف <strong>MeroTrak</strong> إلى شاشتك الرئيسية للوصول السريع والعمل كبرنامج مستقل.</p>
-                    
-                    <div class="card border-0 bg-light mb-3 p-3 shadow-sm rounded-4">
-                        <h6 class="fw-bold text-dark fs-7 mb-3"><i class="bi bi-apple fs-5 me-1"></i> أجهزة الآيفون (Safari):</h6>
-                        <ul class="list-unstyled mb-0 fs-7 text-muted lh-lg">
-                            <li><span class="badge bg-secondary rounded-circle me-1">1</span> اضغط على زر المشاركة <i class="bi bi-box-arrow-up text-primary fs-5"></i> أسفل الشاشة.</li>
-                            <li><span class="badge bg-secondary rounded-circle me-1">2</span> اسحب للأسفل واختر <strong>"إضافة للشاشة الرئيسية"</strong> <i class="bi bi-plus-square text-primary"></i>.</li>
-                        </ul>
-                    </div>
-
-                    <div class="card border-0 bg-light p-3 shadow-sm rounded-4">
-                        <h6 class="fw-bold text-dark fs-7 mb-3"><i class="bi bi-android2 text-success fs-5 me-1"></i> أجهزة الأندرويد (Chrome):</h6>
-                        <ul class="list-unstyled mb-0 fs-7 text-muted lh-lg">
-                            <li><span class="badge bg-secondary rounded-circle me-1">1</span> اضغط على خيارات القائمة <i class="bi bi-three-dots-vertical text-dark fs-5"></i> أعلى الشاشة.</li>
-                            <li><span class="badge bg-secondary rounded-circle me-1">2</span> اختر <strong>"تثبيت التطبيق" (Install app)</strong>.</li>
-                        </ul>
-                    </div>
-
-                    <button class="btn btn-primary w-100 fw-bold mt-4" data-bs-dismiss="modal">فهمت ذلك، إغلاق</button>
-                </div>
-            </div>
+  <!-- ===== Export ===== -->
+  <div class="modal fade" id="exportModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content">
+      <div class="modal-header"><h2 class="modal-title">Export to CSV</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body">
+        <div class="form-grid one-col">
+          <div class="field"><label class="form-label" for="x_from">From</label><input type="date" id="x_from" class="form-control"></div>
+          <div class="field"><label class="form-label" for="x_to">To</label><input type="date" id="x_to" class="form-control"></div>
+          <div class="field switch-field"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="x_archived" checked><label class="form-check-label" for="x_archived">Include archived records</label></div></div>
         </div>
-    </div>
+        <ul class="hint-list mt-2"><li>Deleted requests are never exported.</li><li>The file opens directly in Excel.</li></ul>
+        <div class="field-error" id="exportError"></div>
+        <button class="btn btn-primary w-100 mt-2" id="exportGo"><i class="bi bi-download me-2"></i>Download CSV</button>
+      </div>
+    </div></div>
+  </div>
 
-    <div class="modal fade" id="settingsModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow-lg">
-                <div class="modal-header border-0 pb-0 bg-light rounded-top-4 pt-3">
-                    <h6 class="modal-title fw-bold text-dark"><i class="bi bi-gear-fill text-primary me-1"></i> إعدادات النظام</h6>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body p-4">
-                    <div class="mb-4" data-perm="export">
-                        <h6 class="fw-bold fs-7 text-secondary mb-2"><i class="bi bi-file-earmark-excel-fill text-success me-1"></i> تصدير البيانات (Excel/CSV)</h6>
-                        <button class="btn btn-outline-success w-100 fw-bold btn-sm py-2" onclick="window.exportToExcel()">
-                            <i class="bi bi-download me-1"></i> تصدير جميع السجلات النشطة
-                        </button>
-                    </div>
-                    
-                    <hr class="text-muted opacity-25">
+  <!-- ===== Permissions ===== -->
+  <div class="modal fade" id="permsModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content"><div class="modal-body">
+      <h2 class="dlg-title text-center">User access</h2><div id="permsName" class="text-center text-muted small mb-3"></div>
+      <div id="permsBody" class="mb-3"></div>
+      <div class="d-flex gap-2"><button class="btn btn-outline-secondary flex-fill" id="permsCancel">Cancel</button><button class="btn btn-primary flex-fill" id="permsSave">Save</button></div>
+    </div></div></div>
+  </div>
 
-                    <div class="mb-4" data-perm="wards">
-                        <h6 class="fw-bold fs-7 text-secondary mb-2"><i class="bi bi-hospital-fill text-info me-1"></i> إدارة قائمة الردهات</h6>
-                        <div class="d-flex gap-2 mb-2">
-                            <input type="text" id="newWardInput" class="form-control form-control-sm" placeholder="اسم الردهة الجديدة...">
-                            <button class="btn btn-primary btn-sm fw-bold px-3" onclick="window.addNewWard()">إضافة</button>
-                        </div>
-                        <ul class="list-group list-group-flush border rounded-3 fs-7" id="settingsWardsList" style="max-height: 150px; overflow-y: auto;"></ul>
-                    </div>
-
-                    <hr class="text-muted opacity-25">
-
-                    <div class="mb-4" data-perm="users">
-                        <h6 class="fw-bold fs-7 text-secondary mb-2"><i class="bi bi-people-fill text-primary me-1"></i> إدارة المستخدمين</h6>
-                        <div class="row g-2 mb-2">
-                            <div class="col-6"><input type="text" id="newUserName" class="form-control form-control-sm" placeholder="الاسم الظاهر"></div>
-                            <div class="col-6"><input type="text" id="newUserLogin" class="form-control form-control-sm" dir="ltr" placeholder="username" autocapitalize="none" autocomplete="off"></div>
-                            <div class="col-6"><input type="text" id="newUserPass" class="form-control form-control-sm" dir="ltr" placeholder="كلمة المرور" autocomplete="off"></div>
-                            <div class="col-6">
-                                <select id="newUserRole" class="form-select form-select-sm" onchange="window.onNewRoleChange()">
-                                    <option value="user">مستخدم بصلاحيات محددة</option>
-                                    <option value="admin">إدارة كاملة</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div id="newUserPerms" class="border rounded-3 p-2 mb-2"></div>
-                        <button class="btn btn-primary btn-sm fw-bold w-100 mb-2" onclick="window.addUser()"><i class="bi bi-person-plus-fill me-1"></i> إضافة مستخدم</button>
-                        <ul class="list-group list-group-flush border rounded-3 fs-7" id="usersList" style="max-height: 200px; overflow-y: auto;"></ul>
-                        <span class="fs-8 text-muted d-block mt-1">كلمة المرور 6 أحرف على الأقل.</span>
-                        <span class="fs-8 text-muted d-block">يغيّر مستخدم المختبر كلمة مروره بنفسه من لوحة المختبر.</span>
-                        <span class="fs-8 text-muted d-block">التعطيل يمنع الدخول فوراً دون حذف الحساب.</span>
-                    </div>
-
-                    <hr class="text-muted opacity-25">
-
-                    <div class="mb-4">
-                        <h6 class="fw-bold fs-7 text-secondary mb-2"><i class="bi bi-key-fill text-warning me-1"></i> الحماية والأمان</h6>
-                        <div class="d-flex gap-2">
-                            <button class="btn btn-light border w-50 fw-bold btn-sm py-2 text-dark" onclick="window.changeMyPassword()">تغيير كلمة المرور</button>
-                            <button class="btn btn-outline-danger w-50 fw-bold btn-sm py-2" onclick="window.logoutAll()">تسجيل الخروج</button>
-                        </div>
-                    </div>
-
-                    <hr class="text-muted opacity-25">
-
-                    <div class="mb-2" data-perm="archive">
-                        <h6 class="fw-bold fs-7 text-danger mb-2"><i class="bi bi-trash3-fill me-1"></i> إدارة السجلات (خطر)</h6>
-                        <button class="btn btn-danger w-100 fw-bold btn-sm py-2" onclick="window.archiveAllRecords()">أرشفة جميع السجلات المعروضة</button>
-                        <span class="fs-8 text-muted d-block text-center mt-1">تختفي من السجل وقائمة المختبر فقط.</span>
-                        <span class="fs-8 text-muted d-block text-center">تبقى محسوبة ضمن الإحصائيات والتقارير.</span>
-                    </div>
-
-                </div>
-            </div>
+  <!-- ===== About ===== -->
+  <div class="modal fade" id="infoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content">
+      <div class="modal-header"><h2 class="modal-title">About MeroTrak</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body">
+        <p class="mb-3">MeroTrak tracks meropenem requests and the culture samples that should accompany them, so that stewardship protocols are applied and antibiotic use stays appropriate.</p>
+        <p class="mb-3">It gives clinical teams and the microbiology laboratory one shared view of each request, and it produces the statistics that support protocol follow-up and clinical decisions.</p>
+        <div class="credit-box">
+          <span class="muted">Designed and developed by</span>
+          <strong>Saad Al-Hamadi, Clinical Pharmacist</strong>
+          <span>Member of the Antibiotic Committee</span>
+          <span>Al-Mawani Teaching Hospital</span>
         </div>
-    </div>
-
-    <div class="modal fade" id="legacyEditModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header border-0 py-3 bg-light rounded-top-4">
-                    <h6 class="modal-title fw-bold text-primary"><i class="bi bi-pencil-square me-1"></i> تعديل بيانات الطلب</h6>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body py-3">
-                    <form id="legacyEditForm" class="row g-3">
-                        <input type="hidden" id="edit_l_id">
-                        <div class="col-12"><label class="form-label">اسم المريض</label><input type="text" id="edit_l_patient" class="form-control" required></div>
-                        <div class="col-12"><label class="form-label">الطبيب المسؤول</label><input type="text" id="edit_l_doctor" class="form-control" required></div>
-                        <div class="col-6">
-                            <label class="form-label">الردهة</label>
-                            <select id="edit_l_ward" class="form-select" required></select>
-                        </div>
-                        <div class="col-6"><label class="form-label">التاريخ</label><input type="date" id="edit_l_date" class="form-control" required></div>
-                        
-                        <div class="col-12">
-                            <div class="bg-light p-3 rounded-3 border mt-2">
-                                <label class="form-label fw-bold text-dark mb-2"><i class="bi bi-droplet-half text-primary me-1"></i> حالة إرسال عينة الزرع:</label>
-                                <select id="edit_l_sampleStatus" class="form-select border-primary" onchange="window.toggleEditSampleStatus()" required>
-                                    <option value="" disabled selected>اختر حالة العينة...</option>
-                                    <option value="sent_before">أُرسلت العينة (قبل) البدء بالمضادات الحيوية</option>
-                                    <option value="sent_after">أُرسلت العينة (بعد) البدء بالمضادات الحيوية</option>
-                                    <option value="sent_unknown">أُرسلت العينة لكن لا أعلم إن كان قبل أو بعد البدء بالمضادات</option>
-                                    <option value="not_sent">لم يتم إرسال عينة زرع</option>
-                                </select>
-                                
-                                <div id="editReasonsBlock" class="d-none mt-3 p-3 bg-white rounded border border-danger">
-                                    <label class="form-label fw-bold text-danger fs-7">السبب:</label>
-                                    <select id="edit_l_noSampleReason" class="form-select" onchange="window.toggleEditReasonDetails()">
-                                        <option value="" disabled selected>اختر السبب...</option>
-                                        <option value="doctor_refused">رفض الطبيب ارسال عينة زرع</option>
-                                        <option value="no_tools">عدم توفر الادوات اللازمة لجمع او زرع العينة</option>
-                                        <option value="no_service">عدم توفر خدمة زرع العينات</option>
-                                        <option value="other">أخرى...</option>
-                                    </select>
-                                    
-                                    <div id="editToolsBlock" class="d-none mt-3">
-                                        <label class="form-label fs-7 fw-bold text-muted">نوع العينة (اكتب النوع المفقود):</label>
-                                        <input type="text" id="edit_l_sampleType" class="form-control" placeholder="مثل: مسحة جرح، إدرار، دم...">
-                                    </div>
-                                    
-                                    <div id="editServiceBlock" class="d-none mt-3">
-                                        <div class="row g-2">
-                                            <div class="col-12 col-md-6">
-                                                <label class="form-label fs-7 fw-bold text-muted">الخدمة غير متوفرة خلال:</label>
-                                                <select id="edit_l_serviceTiming" class="form-select">
-                                                    <option value="خلال الدوام الرسمي">خلال الدوام الرسمي</option>
-                                                    <option value="بعد الدوام الرسمي">بعد الدوام الرسمي</option>
-                                                    <option value="عطلة">عطلة</option>
-                                                </select>
-                                            </div>
-                                            <div class="col-12 col-md-6">
-                                                <label class="form-label fs-7 fw-bold text-muted">الوقت (بالساعات):</label>
-                                                <input type="time" id="edit_l_serviceTime" class="form-control">
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div id="editOtherBlock" class="d-none mt-3">
-                                        <label class="form-label fs-7 fw-bold text-muted">السبب (يرجى التوضيح):</label>
-                                        <input type="text" id="edit_l_otherReason" class="form-control" placeholder="اكتب سبب عدم إرسال العينة هنا...">
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="col-12 mt-4 text-end"><button type="button" class="btn btn-light border fw-bold me-2" data-bs-dismiss="modal">إلغاء</button><button type="submit" class="btn btn-primary fw-bold px-4">حفظ</button></div>
-                    </form>
-                </div>
-            </div>
-        </div>
-    </div>
-    
-    <div class="modal fade" id="labStatusModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-sm">
-            <div class="modal-content">
-                <div class="modal-header border-0 pb-0">
-                    <h6 class="modal-title fw-bold text-primary">حالة وصول العينة</h6>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body pb-4 pt-3">
-                    <button class="btn btn-success w-100 fw-bold mb-2 py-2" onclick="window.applyLabStatus('confirmed')">إستُلمت العينة ✅</button>
-                    <button class="btn btn-danger w-100 fw-bold py-2 mb-2" onclick="window.applyLabStatus('rejected')">لم تُستلم العينة ❌</button>
-                    <button class="btn btn-info text-white w-100 fw-bold py-2 mb-2" onclick="window.applyLabStatus('failed_draw')">تعذر سحب العينة 💉</button>
-                    <button class="btn btn-secondary w-100 fw-bold py-2 mb-2" onclick="window.applyLabStatus('failed_culture')">تعذر الزرع 🧫</button>
-                    <button class="btn btn-warning text-dark w-100 fw-bold py-2" onclick="window.applyLabStatus('pending')">بانتظار الوصول ⏳</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getFirestore, collection, addDoc, onSnapshot, doc, getDoc, deleteDoc, updateDoc, query, orderBy, serverTimestamp, setDoc, writeBatch, deleteField } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
-        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, updatePassword, EmailAuthProvider, reauthenticateWithCredential } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-        
-        const firebaseConfig = {
-            apiKey: "AIzaSyAgDh0aZ-mht93lBo_i5sN0j-rDgBcFj70",
-            authDomain: "merotrak.firebaseapp.com",
-            projectId: "merotrak",
-            storageBucket: "merotrak.firebasestorage.app",
-            messagingSenderId: "1073305094310",
-            appId: "1:1073305094310:web:c103679183ced7a1988c67",
-            measurementId: "G-DBLN15LFRX"
-        };
-        const app = initializeApp(firebaseConfig); 
-        const db = getFirestore(app); 
-        const auth = getAuth(app);
-
-        function getOrCreateDeviceId() {
-            let deviceId = localStorage.getItem('merotrak_device_id');
-            if (!deviceId) {
-                deviceId = 'dev_' + Math.random().toString(36).substr(2, 9) + '_' + Date.now();
-                localStorage.setItem('merotrak_device_id', deviceId);
-            }
-            return deviceId;
-        }
-        const currentDeviceId = getOrCreateDeviceId();
-        
-        const ordersRef = collection(db, "meropenem_orders");
-        const settingsRef = doc(db, "settings", "lab_config");
-        
-        // الصلاحيات تُدار عبر Firebase Auth + مجموعة roles/{uid} = { role: 'lab' | 'admin' }
-        let roleLoadInfo = ''; let currentRole = null; let currentUserEmail = null; let currentUserName = null; let currentPerms = {};
-        // الصلاحيات: الإدارة الكاملة تملك كل شيء، والمستخدم العادي يملك ما تحدده له الإدارة فقط
-        const PERMS = [['orders', 'تقديم الطلبات والسجل'], ['lab', 'قائمة المختبر وتحديث الحالة'], ['stats', 'الإحصائيات'], ['adminStats', 'الإحصائيات الإدارية (السرية)'], ['export', 'تصدير البيانات'], ['wards', 'إدارة الردهات'], ['archive', 'أرشفة السجلات']];
-        const hasPerm = (k) => currentRole === 'admin' || (currentRole !== null && currentPerms[k] === true);
-        const USER_DOMAIN = 'merotrak.app'; // اسم المستخدم البسيط يتحول داخلياً إلى username@merotrak.app
-        const toLoginEmail = (s) => { s = (s || '').trim().toLowerCase(); return s.includes('@') ? s : `${s}@${USER_DOMAIN}`; };
-        let defaultWards = ['الأطفال', 'الإنعاش', 'الباطنية - رجال', 'الباطنية - نساء', 'الجراحة العامة - رجال', 'الجراحة العامة - نساء', 'الجناح الخاص - رجال', 'الجناح الخاص - نساء', 'الخدج الأولى', 'الخدج الثانية', 'العناية المركزة', 'النسائية - خاص', 'النسائية - عام', 'جملة عصبية - رجال', 'جملة عصبية - نساء', 'صالة الولادة', 'كسور - رجال', 'كسور - نساء'];
-        let wardsList = [];
-        let allOrders = [];
-        let activeActionId = null; let isLabLoggedIn = false; let isAdminUnlocked = false;
-        
-        let promptModal, alertModal, legacyEditModal, labStatusModal, confirmModal, installModal, infoModal, settingsModal;
-        let pieChartInstance, reasonsPieChartInstance, timingPieChartInstance, wardsChartInstance, doctorsChartInstance;
-        let serviceTimingChartInstance, missingToolsChartInstance;
-
-        promptModal = new bootstrap.Modal(document.getElementById('customPromptModal')); 
-        alertModal = new bootstrap.Modal(document.getElementById('customAlertModal'));
-        legacyEditModal = new bootstrap.Modal(document.getElementById('legacyEditModal'));
-        labStatusModal = new bootstrap.Modal(document.getElementById('labStatusModal'));
-        confirmModal = new bootstrap.Modal(document.getElementById('customConfirmModal'));
-        installModal = new bootstrap.Modal(document.getElementById('installModal'));
-        infoModal = new bootstrap.Modal(document.getElementById('infoModal'));
-        settingsModal = new bootstrap.Modal(document.getElementById('settingsModal'));
-
-        // إخفاء نافذة وانتظار اكتمال الإغلاق قبل فتح نافذة أخرى (تجنب تعارض النوافذ)
-        function hideModal(modal, elId) {
-            return new Promise(resolve => {
-                const el = document.getElementById(elId);
-                if (!el.classList.contains('show')) { resolve(); return; }
-                el.addEventListener('hidden.bs.modal', () => resolve(), { once: true });
-                modal.hide();
-            });
-        }
-
-        document.addEventListener('DOMContentLoaded', () => {
-            const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone || document.referrer.includes('android-app://');
-            if (!isStandalone && !localStorage.getItem('merotrak_install_shown')) {
-                setTimeout(() => { 
-                    installModal.show(); 
-                    localStorage.setItem('merotrak_install_shown', 'true'); 
-                }, 2000);
-            }
-        });
-
-        window.showInstallInstructions = () => { installModal.show(); };
-        window.showAppInfo = () => { infoModal.show(); };
-        
-        function getLocalDateString(date = new Date()) {
-            const year = date.getFullYear();
-            const month = String(date.getMonth() + 1).padStart(2, '0');
-            const day = String(date.getDate()).padStart(2, '0');
-            return `${year}-${month}-${day}`;
-        }
-
-        document.getElementById('l_orderDate').value = getLocalDateString();
-        document.getElementById('reportMonth').value = getLocalDateString().slice(0, 7);
-        const yearSelect = document.getElementById('reportYear');
-        const currentYear = new Date().getFullYear().toString();
-        for (let y = 2024; y <= 2035; y++) { const opt = document.createElement('option');
-            opt.value = y; opt.innerText = y; if (y.toString() === currentYear) opt.selected = true; yearSelect.appendChild(opt);
-        }
-
-        async function loadRole(user) {
-            if (!user || user.isAnonymous) { currentRole = null; currentUserEmail = null; currentUserName = null; currentPerms = {}; return null; }
-            try {
-                const snap = await getDoc(doc(db, 'roles', user.uid));
-                const d = snap.exists() ? snap.data() : null;
-                roleLoadInfo = !d ? 'missing' : (d.active === false ? 'disabled' : (['admin', 'user', 'lab'].includes(d.role) ? '' : 'badrole'));
-                currentRole = (d && d.active !== false) ? (d.role || null) : null;
-                currentPerms = (currentRole === 'lab') ? { lab: true, orders: true } : ((d && d.perms) || {});
-                currentUserName = d ? (d.name || null) : null;
-            } catch (e) { currentRole = null; currentUserName = null; currentPerms = {}; roleLoadInfo = 'error:' + (e.code || e.message); }
-            currentUserEmail = user.email || null;
-            return currentRole;
-        }
-
-        // التحقق من الصلاحية (المستخدم مسجّل دخوله مسبقاً)
-        async function requirePerm(keys) {
-            if (keys.some(hasPerm)) return true;
-            await showAlert('مرفوض', 'لا تملك صلاحية الوصول لهذا القسم.', false);
-            return false;
-        }
-
-        // ---------- شاشة الدخول وتطبيق الصلاحيات ----------
-        let loginErrorMsg = '';
-        function showLoginScreen(msg) {
-            const err = document.getElementById('appLoginError');
-            err.innerText = msg || ''; err.style.whiteSpace = 'pre-wrap'; err.style.wordBreak = 'break-all'; err.classList.toggle('d-none', !msg);
-            document.getElementById('appLogin').classList.remove('d-none');
-            document.getElementById('appLoginBtn').disabled = false;
-        }
-
-        document.getElementById('appLoginForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const u = document.getElementById('appLoginUser').value; const p = document.getElementById('appLoginPass').value;
-            if (!u.trim() || !p) { showLoginScreen('يرجى إدخال اسم المستخدم وكلمة المرور.'); return; }
-            document.getElementById('appLoginBtn').disabled = true; loginErrorMsg = '';
-            try { await signInWithEmailAndPassword(auth, toLoginEmail(u), p); document.getElementById('appLoginPass').value = ''; }
-            catch (err) { showLoginScreen('اسم المستخدم أو كلمة المرور غير صحيحة.'); }
-        });
-
-        function applyAccess() {
-            document.querySelectorAll('.top-nav [data-perm]').forEach(el => el.classList.toggle('d-none', !hasPerm(el.dataset.perm)));
-            const first = [...document.querySelectorAll('.top-nav [data-perm]')].find(el => !el.classList.contains('d-none'));
-            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active')); document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-            if (first) { document.getElementById(first.dataset.tab).classList.add('active'); first.classList.add('active'); }
-            isLabLoggedIn = hasPerm('lab');
-            document.getElementById('lab-dashboard-section').classList.toggle('d-none', !isLabLoggedIn);
-            isAdminUnlocked = hasPerm('adminStats');
-            document.getElementById('adminLockedView').classList.toggle('d-none', isAdminUnlocked); document.getElementById('adminUnlockedView').classList.toggle('d-none', !isAdminUnlocked);
-            if (isLabLoggedIn) window.renderLabInbox();
-            if (hasPerm('stats')) window.loadAnalytics();
-        }
-
-        function resetPrivilegedUI() {
-            isLabLoggedIn = false; isAdminUnlocked = false;
-            document.getElementById('lab-dashboard-section').classList.add('d-none');
-            document.getElementById('adminLockedView').classList.remove('d-none'); document.getElementById('adminUnlockedView').classList.add('d-none');
-        }
-
-        // ---------- إدارة المستخدمين (للإدارة فقط) ----------
-        let usersList = []; let unsubUsers = null; let secondaryAuth = null;
-        // تطبيق ثانوي لإنشاء الحسابات الجديدة دون تسجيل خروج الأدمن الحالي
-        function getSecondaryAuth() {
-            if (!secondaryAuth) secondaryAuth = getAuth(initializeApp(firebaseConfig, 'secondary'));
-            return secondaryAuth;
-        }
-
-        function startUsersListener() {
-            if (unsubUsers) return;
-            unsubUsers = onSnapshot(collection(db, 'roles'), (snap) => {
-                usersList = snap.docs.map(d => ({ uid: d.id, ...d.data() }));
-                renderUsers();
-            }, () => {});
-        }
-
-        function renderUsers() {
-            const ul = document.getElementById('usersList'); if (!ul) return;
-            const me = auth.currentUser ? auth.currentUser.uid : null;
-            const sorted = [...usersList].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ar'));
-            ul.innerHTML = sorted.map(u => {
-                const isMe = u.uid === me;
-                const up = u.role === 'lab' ? { lab: true } : (u.perms || {});
-                const permLabels = u.role === 'admin' ? 'كل الصلاحيات' : (PERMS.filter(([k]) => up[k]).map(([, l]) => l).join(' · ') || 'بدون صلاحيات');
-                const roleBadge = u.role === 'admin' ? '<span class="badge bg-dark">إدارة</span>' : '<span class="badge bg-info text-dark">مستخدم</span>';
-                const controls = isMe
-                    ? '<span class="badge bg-success">أنت</span>'
-                    : `<div class="form-check form-switch m-0" title="تفعيل / تعطيل"><input class="form-check-input" type="checkbox" role="switch" ${u.active !== false ? 'checked' : ''} onchange="window.toggleUser('${u.uid}', this.checked)"></div>
-                       <i class="bi bi-pencil-fill text-secondary icon-btn" onclick="window.editUserPerms('${u.uid}')" title="تعديل الصلاحيات"></i>
-                       <i class="bi bi-trash3-fill text-danger icon-btn" onclick="window.deleteUser('${u.uid}')" title="حذف المستخدم"></i>`;
-                return `<li class="list-group-item d-flex justify-content-between align-items-center gap-2 ${u.active === false ? 'opacity-50' : ''}">
-                    <div class="text-truncate"><div class="fw-bold text-truncate">${escapeHTML(u.name || '')}</div><div class="fs-8 text-muted text-truncate" dir="ltr">${escapeHTML(u.username || u.email || '')}</div><div class="fs-8 text-primary text-truncate">${escapeHTML(permLabels)}</div></div>
-                    <div class="d-flex align-items-center gap-2 flex-shrink-0">${roleBadge}${controls}</div></li>`;
-            }).join('') || '<li class="list-group-item text-center text-muted">لا يوجد مستخدمون.</li>';
-        }
-
-        const permSwitchesHtml = (prefix, perms) => PERMS.map(([k, label]) => `<div class="form-check form-switch d-flex align-items-center gap-2 mb-1 ps-0"><input class="form-check-input m-0 flex-shrink-0" type="checkbox" role="switch" id="${prefix}_${k}" ${perms[k] ? 'checked' : ''}><label class="form-check-label fs-7" for="${prefix}_${k}">${label}</label></div>`).join('');
-        const readPerms = (prefix) => Object.fromEntries(PERMS.map(([k]) => [k, document.getElementById(`${prefix}_${k}`).checked]));
-        function renderNewUserPerms() { document.getElementById('newUserPerms').innerHTML = permSwitchesHtml('np', { orders: true }); window.onNewRoleChange(); }
-        window.onNewRoleChange = () => { document.getElementById('newUserPerms').classList.toggle('d-none', document.getElementById('newUserRole').value === 'admin'); };
-
-        window.editUserPerms = async (uid) => {
-            const u = usersList.find(x => x.uid === uid); if (!u) return;
-            await hideModal(settingsModal, 'settingsModal');
-            document.getElementById('permsModalName').innerText = u.name || u.username || '';
-            const cur = u.role === 'lab' ? { lab: true } : (u.perms || {});
-            const body = document.getElementById('permsModalBody');
-            body.innerHTML = `<select id="pm_role" class="form-select form-select-sm mb-2"><option value="user" ${u.role !== 'admin' ? 'selected' : ''}>مستخدم بصلاحيات محددة</option><option value="admin" ${u.role === 'admin' ? 'selected' : ''}>إدارة كاملة</option></select><div id="pm_perms" class="border rounded-3 p-2 ${u.role === 'admin' ? 'd-none' : ''}">${permSwitchesHtml('pm', cur)}</div>`;
-            document.getElementById('pm_role').onchange = (e) => document.getElementById('pm_perms').classList.toggle('d-none', e.target.value === 'admin');
-            const m = bootstrap.Modal.getOrCreateInstance(document.getElementById('permsModal'));
-            const save = document.getElementById('permsSaveBtn'), cancel = document.getElementById('permsCancelBtn');
-            const done = async () => { save.onclick = null; cancel.onclick = null; await hideModal(m, 'permsModal'); settingsModal.show(); };
-            cancel.onclick = done;
-            save.onclick = async () => {
-                const role = document.getElementById('pm_role').value;
-                try { await updateDoc(doc(db, 'roles', uid), { role, perms: role === 'admin' ? {} : readPerms('pm') }); } catch (e) { await showAlert('خطأ', 'تعذر حفظ الصلاحيات.', false); }
-                await done();
-            };
-            m.show();
-        };
-
-        window.addUser = async () => {
-            if (currentRole !== 'admin') return;
-            const name = document.getElementById('newUserName').value.trim();
-            const uname = document.getElementById('newUserLogin').value.trim().toLowerCase();
-            const pass = document.getElementById('newUserPass').value;
-            const role = document.getElementById('newUserRole').value;
-            if (!name || !uname || !pass) { await hideModal(settingsModal, 'settingsModal'); await showAlert('تنبيه', 'يرجى تعبئة جميع الحقول.', false); settingsModal.show(); return; }
-            let err = '';
-            if (!/^[a-z0-9._-]{3,30}$/.test(uname)) err = 'اسم المستخدم: حروف إنكليزية صغيرة وأرقام فقط (3 أحرف على الأقل).';
-            else if (pass.length < 6) err = 'كلمة المرور 6 أحرف على الأقل.';
-            else if (usersList.some(u => u.username === uname)) err = 'اسم المستخدم موجود مسبقاً.';
-            await hideModal(settingsModal, 'settingsModal');
-            if (err) { await showAlert('تنبيه', err, false); settingsModal.show(); return; }
-            const email = `${uname}@${USER_DOMAIN}`;
-            try {
-                const sec = getSecondaryAuth();
-                let cred;
-                try { cred = await createUserWithEmailAndPassword(sec, email, pass); }
-                catch (e) {
-                    // حساب محذوف سابقاً من القائمة: يُعاد تفعيله إذا طابقت كلمة المرور
-                    if (e.code === 'auth/email-already-in-use') cred = await signInWithEmailAndPassword(sec, email, pass);
-                    else throw e;
-                }
-                const newUid = cred.user.uid;
-                await signOut(sec);
-                await setDoc(doc(db, 'roles', newUid), { role, perms: role === 'admin' ? {} : readPerms('np'), name, username: uname, email, active: true, createdAt: serverTimestamp(), createdBy: currentUserEmail || '' });
-                ['newUserName', 'newUserLogin', 'newUserPass'].forEach(id => document.getElementById(id).value = '');
-                await showAlert('نجاح', 'تمت إضافة المستخدم بنجاح.');
-            } catch (e) {
-                const used = ['auth/email-already-in-use', 'auth/invalid-credential', 'auth/wrong-password'].includes(e.code);
-                await showAlert('خطأ', used ? 'اسم المستخدم مستخدم سابقاً. اختر اسماً آخر.' : 'تعذر إنشاء المستخدم: ' + (e.message || ''), false);
-            }
-            settingsModal.show();
-        };
-
-        window.toggleUser = async (uid, active) => {
-            try { await updateDoc(doc(db, 'roles', uid), { active }); }
-            catch (e) { await hideModal(settingsModal, 'settingsModal'); await showAlert('خطأ', 'تعذر تحديث المستخدم.', false); settingsModal.show(); }
-        };
-
-        window.deleteUser = async (uid) => {
-            const u = usersList.find(x => x.uid === uid); if (!u) return;
-            await hideModal(settingsModal, 'settingsModal');
-            const ok = await askConfirm('حذف مستخدم', `هل أنت متأكد من حذف المستخدم (${u.name || u.username})؟ سيفقد صلاحية الدخول فوراً.`);
-            if (ok) { try { await deleteDoc(doc(db, 'roles', uid)); } catch (e) { await showAlert('خطأ', 'تعذر حذف المستخدم.', false); } }
-            settingsModal.show();
-        };
-
-        window.logoutAll = async () => {
-            if (unsubUsers) { unsubUsers(); unsubUsers = null; } usersList = [];
-            try { await signOut(auth); } catch (e) {}
-            currentRole = null; currentUserEmail = null; currentUserName = null; currentPerms = {}; resetPrivilegedUI();
-            await hideModal(settingsModal, 'settingsModal');
-        };
-
-        window.changeMyPassword = async () => {
-            const user = auth.currentUser;
-            if (!user || user.isAnonymous) return;
-            const oldP = await askPrompt('تغيير كلمة المرور', 'أدخل كلمة المرور الحالية:'); if (oldP === null) return;
-            const newP = await askPrompt('كلمة مرور جديدة', 'أدخل كلمة المرور الجديدة (6 أحرف على الأقل):'); if (newP === null) return;
-            if (newP.length < 6) { await showAlert('مرفوض', 'يجب أن تتكون كلمة المرور من 6 أحرف على الأقل.', false); return; }
-            try {
-                await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, oldP));
-                await updatePassword(user, newP);
-                await showAlert('نجاح', 'تم تغيير كلمة المرور بنجاح.');
-            } catch (e) { await showAlert('مرفوض', 'كلمة المرور الحالية غير صحيحة.', false); }
-        };
-
-        function escapeHTML(str) {
-            if (!str) return '';
-            return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
-        }
-
-        function renderWardsSelect() {
-            const createOptions = (withAll = false, disabledSelect = false) => {
-                let opts = disabledSelect ? `<option value="" selected disabled>اختر الردهة...</option>` : '';
-                if(withAll) opts += `<option value="">جميع الردهات</option>`;
-                wardsList.forEach(w => opts += `<option value="${escapeHTML(w)}">${escapeHTML(w)}</option>`);
-                return opts;
-            };
-            
-            let val1 = document.getElementById('l_ward').value; let val2 = document.getElementById('edit_l_ward').value; let val3 = document.getElementById('wardFilter').value;
-            document.getElementById('l_ward').innerHTML = createOptions(false, true); document.getElementById('edit_l_ward').innerHTML = createOptions(false, true); document.getElementById('wardFilter').innerHTML = createOptions(true, false);
-            if(wardsList.includes(val1)) document.getElementById('l_ward').value = val1; if(wardsList.includes(val2)) document.getElementById('edit_l_ward').value = val2; if(wardsList.includes(val3) || val3 === '') document.getElementById('wardFilter').value = val3;
-            
-            const settingsCont = document.getElementById('settingsWardsList');
-            if(settingsCont) {
-                settingsCont.innerHTML = wardsList.map((w, index) => 
-                    `<li class="list-group-item d-flex justify-content-between align-items-center py-2 px-3 border-bottom bg-transparent">
-                        <span class="text-dark fw-bold">${escapeHTML(w)}</span>
-                        <i class="bi bi-x-lg text-danger icon-btn" onclick="window.deleteWard(${index})" title="حذف الردهة"></i>
-                    </li>`
-                ).join('');
-            }
-        }
-
-        window.addNewWard = async () => {
-            const input = document.getElementById('newWardInput'); const val = input.value.trim();
-            if(!val) return; if(wardsList.includes(val)) { showAlert('تنبيه', 'الردهة موجودة مسبقاً', false); return; }
-            wardsList.push(val); input.value = '';
-            await setDoc(settingsRef, { wards: wardsList }, { merge: true });
-            showAlert('نجاح', 'تم إضافة الردهة بنجاح!');
-        };
-
-        window.deleteWard = async (idx) => {
-            const confirmed = await askConfirm('حذف ردهة', `هل أنت متأكد من إزالة ردهة (${wardsList[idx]}) من القائمة؟`);
-            if(confirmed) { wardsList.splice(idx, 1); await setDoc(settingsRef, { wards: wardsList }, { merge: true }); }
-        };
-
-        window.openSettings = async () => {
-                        document.querySelectorAll('#settingsModal [data-perm]').forEach(el => el.classList.toggle('d-none', !(el.dataset.perm === 'users' ? currentRole === 'admin' : hasPerm(el.dataset.perm))));
-            if (currentRole === 'admin') { startUsersListener(); renderNewUserPerms(); }
-            settingsModal.show();
-            // تنظيف الرموز القديمة المخزنة بشكل مكشوف في قاعدة البيانات
-            if (hasPerm('wards')) updateDoc(settingsRef, { passcode: deleteField(), adminPass: deleteField(), settingsPass: deleteField() }).catch(() => {});
-        };
-
-        window.archiveAllRecords = async () => {
-            await hideModal(settingsModal, 'settingsModal');
-            const confirmed = await askConfirm('أرشفة السجلات', 'هل أنت متأكد من أرشفة جميع السجلات المعروضة؟ ستختفي من السجل وقائمة المختبر، وتبقى محسوبة في الإحصائيات.');
-            if (!confirmed) { settingsModal.show(); return; }
-            const activeOrders = allOrders.filter(o => !o.isDeleted && !o.isArchived && !o.isSmartForm);
-            if (activeOrders.length === 0) { await showAlert('تنبيه', 'لا توجد سجلات معروضة لأرشفتها.', false); return; }
-            try {
-                for (let i = 0; i < activeOrders.length; i += 450) {
-                    const batch = writeBatch(db);
-                    activeOrders.slice(i, i + 450).forEach(o => batch.update(doc(db, "meropenem_orders", o.id), { isArchived: true, archivedAt: serverTimestamp() }));
-                    await batch.commit();
-                }
-                await showAlert('نجاح', 'تمت أرشفة السجلات بنجاح.');
-            } catch (e) { await showAlert('خطأ', 'حدث خطأ أثناء الأرشفة.', false); }
-        };
-
-        window.exportToExcel = () => {
-            let csv = '\uFEFFاسم المريض,الطبيب المسؤول,الردهة,التاريخ,حالة المختبر,توقيت العينة,سبب عدم الإرسال\n';
-            const activeOrders = allOrders.filter(o => !o.isDeleted && !o.isArchived && !o.isSmartForm);
-            activeOrders.forEach(o => {
-                const pName = (o.patientName||'').replace(/,/g, ' '); const dName = (o.doctorName||'').replace(/,/g, ' '); const wName = (o.ward||'').replace(/,/g, ' '); const oDate = o.orderDate || '';
-                let labStatus = ''; 
-                if(o.status === 'confirmed') labStatus = 'تم الاستلام'; 
-                else if(o.status === 'rejected') labStatus = 'لم تستلم';
-                else if(o.status === 'failed_draw') labStatus = 'تعذر سحب العينة';
-                else if(o.status === 'failed_culture') labStatus = 'تعذر الزرع';
-                else if(o.status === 'not_sent' || o.status === 'doctor_refused') labStatus = 'لم ترسل'; 
-                else labStatus = 'بانتظار الوصول';
-                
-                let timing = ''; if(o.sampleTiming === 'before') timing = 'قبل المضاد'; else if(o.sampleTiming === 'after') timing = 'بعد المضاد'; else if(o.sampleTiming === 'unknown') timing = 'غير معلوم';
-                let reason = ''; if(o.status === 'not_sent' || o.status === 'doctor_refused') {
-                    if(o.notSentReason === 'doctor_refused') reason = 'رفض الطبيب'; else if(o.notSentReason === 'no_tools') reason = 'عدم توفر أدوات ' + (o.notSentDetails||''); else if(o.notSentReason === 'no_service') reason = 'عدم توفر خدمة ' + (o.notSentDetails||''); else if(o.notSentReason === 'other') reason = 'أخرى ' + (o.notSentDetails||'');
-                }
-                csv += `${pName},${dName},${wName},${oDate},${labStatus},${timing},${reason}\n`;
-            });
-            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' }); const url = URL.createObjectURL(blob);
-            const link = document.createElement("a"); link.href = url; link.setAttribute("download", `MeroTrak_Export_${getLocalDateString()}.csv`); document.body.appendChild(link); link.click(); document.body.removeChild(link);
-        };
-
-        window.toggleAddSampleStatus = () => { const val = document.getElementById('l_sampleStatus').value; document.getElementById('addReasonsBlock').classList.toggle('d-none', val !== 'not_sent'); if (val !== 'not_sent') { document.getElementById('l_noSampleReason').value = ''; window.toggleAddReasonDetails(); } };
-        window.toggleAddReasonDetails = () => { const val = document.getElementById('l_noSampleReason').value; document.getElementById('addToolsBlock').classList.toggle('d-none', val !== 'no_tools'); document.getElementById('addServiceBlock').classList.toggle('d-none', val !== 'no_service'); document.getElementById('addOtherBlock').classList.toggle('d-none', val !== 'other'); };
-        window.toggleEditSampleStatus = () => { const val = document.getElementById('edit_l_sampleStatus').value; document.getElementById('editReasonsBlock').classList.toggle('d-none', val !== 'not_sent');
-            if (val !== 'not_sent') { document.getElementById('edit_l_noSampleReason').value = ''; window.toggleEditReasonDetails(); } };
-        window.toggleEditReasonDetails = () => { const val = document.getElementById('edit_l_noSampleReason').value;
-            document.getElementById('editToolsBlock').classList.toggle('d-none', val !== 'no_tools'); document.getElementById('editServiceBlock').classList.toggle('d-none', val !== 'no_service'); document.getElementById('editOtherBlock').classList.toggle('d-none', val !== 'other'); };
-
-        function askPrompt(title, text, type = 'password') { return new Promise(resolve => { document.getElementById('promptTitle').innerText = title; document.getElementById('promptText').innerText = text; const input = document.getElementById('promptInput'); input.type = type; input.value = ''; const btnConfirm = document.getElementById('promptConfirmBtn'); const btnCancel = document.getElementById('promptCancelBtn'); const finish = async (val) => { btnConfirm.onclick = null; btnCancel.onclick = null; input.onkeyup = null; await hideModal(promptModal, 'customPromptModal'); resolve(val); }; btnConfirm.onclick = () => finish(input.value); btnCancel.onclick = () => finish(null); input.onkeyup = (e) => { if(e.key === 'Enter') finish(input.value); }; promptModal.show(); setTimeout(() => input.focus(), 500); }); }
-        function showAlert(title, text, isSuccess = true) { return new Promise(resolve => { document.getElementById('alertTitle').innerText = title; document.getElementById('alertText').innerText = text; const icon = document.getElementById('alertIcon'); const btn = document.getElementById('alertOkBtn'); if(isSuccess) { icon.innerHTML = '<i class="bi bi-check-circle-fill text-success"></i>'; btn.className = 'btn btn-success w-100 fw-bold'; } else { icon.innerHTML = '<i class="bi bi-x-circle-fill text-danger"></i>'; btn.className = 'btn btn-danger w-100 fw-bold'; } btn.onclick = async () => { btn.onclick = null; await hideModal(alertModal, 'customAlertModal'); resolve(); }; alertModal.show(); }); }
-        function askConfirm(title, text) { return new Promise(resolve => { document.getElementById('confirmTitle').innerText = title; document.getElementById('confirmText').innerText = text; const btnOk = document.getElementById('confirmOkBtn'); const btnCancel = document.getElementById('confirmCancelBtn'); const finish = async (val) => { btnOk.onclick = null; btnCancel.onclick = null; await hideModal(confirmModal, 'customConfirmModal'); resolve(val); }; btnOk.onclick = () => finish(true); btnCancel.onclick = () => finish(false); confirmModal.show(); }); }
-
-        window.switchTab = (tabId, element) => { document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active')); document.querySelectorAll('.nav-item').forEach(nav => nav.classList.remove('active'));
-            document.getElementById(tabId).classList.add('active'); element.classList.add('active'); if (tabId === 'tab-stats' && isAdminUnlocked) window.loadAnalytics(); };
-        window.toggleSection = (contentId, chevronId) => { const content = document.getElementById(contentId);
-            const chevron = document.getElementById(chevronId); if (content.classList.contains('d-none')) { content.classList.remove('d-none'); chevron.classList.remove('rotated'); } else { content.classList.add('d-none'); chevron.classList.add('rotated'); } };
-
-        window.toggleReportInputs = () => { const type = document.getElementById('reportType').value; if (type === 'monthly') { document.getElementById('monthlyInputContainer').classList.remove('d-none'); document.getElementById('yearlyInputContainer').classList.add('d-none'); } else { document.getElementById('monthlyInputContainer').classList.add('d-none');
-            document.getElementById('yearlyInputContainer').classList.remove('d-none'); } window.loadAnalytics(); };
-
-        let unsubSettings = null;
-        function startSettingsListener() {
-        if (unsubSettings) unsubSettings();
-        unsubSettings = onSnapshot(settingsRef, (docSnap) => { 
-            if (docSnap.exists()) { 
-                let data = docSnap.data();
-                if(data.wards && Array.isArray(data.wards)) { wardsList = data.wards; } else { wardsList = defaultWards; }
-            } else { wardsList = defaultWards; }
-            renderWardsSelect();
-        }, (error) => { console.error("Settings error:", error); });
-        }
-
-        document.getElementById('legacyForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const user = auth.currentUser;
-            if (!user || !hasPerm('orders')) { await showAlert('مرفوض', 'لا تملك صلاحية تقديم الطلبات.', false); return; }
-            try {
-                let status = 'pending'; let sampleTiming = null; let notSentReason = null; let notSentDetails = null;
-                const sStatus = document.getElementById('l_sampleStatus').value;
-                if (!sStatus) { await showAlert('خطأ', 'يرجى اختيار حالة العينة.', false); return; }
-
-                if (sStatus === 'sent_before') { sampleTiming = 'before'; } 
-                else if (sStatus === 'sent_after') { sampleTiming = 'after'; } 
-                else if (sStatus === 'sent_unknown') { sampleTiming = 'unknown'; } 
-                else if (sStatus === 'not_sent') {
-                    status = 'not_sent'; notSentReason = document.getElementById('l_noSampleReason').value;
-                    if (!notSentReason) { await showAlert('خطأ', 'يرجى اختيار سبب عدم إرسال العينة.', false); return; }
-                    if (notSentReason === 'no_tools') { notSentDetails = document.getElementById('l_sampleType').value; if (!notSentDetails) { await showAlert('خطأ', 'يرجى إدخال نوع العينة.', false); return; } } 
-                    else if (notSentReason === 'no_service') { let timing = document.getElementById('l_serviceTiming').value; let hours = document.getElementById('l_serviceTime').value; if (!hours) { await showAlert('خطأ', 'يرجى تحديد وقت الطلب.', false); return; } notSentDetails = timing + ' (الساعة: ' + hours + ')'; } 
-                    else if (notSentReason === 'other') { notSentDetails = document.getElementById('l_otherReason').value; if (!notSentDetails) { await showAlert('خطأ', 'يرجى كتابة السبب التوضيحي.', false); return; } }
-                }
-
-                await addDoc(ordersRef, { 
-                    patientName: document.getElementById('l_patientName').value.trim(), 
-                    doctorName: document.getElementById('l_doctorName').value.trim(), 
-                    ward: document.getElementById('l_ward').value, 
-                    orderDate: document.getElementById('l_orderDate').value, 
-                    status: status, sampleTiming: sampleTiming, notSentReason: notSentReason, notSentDetails: notSentDetails,
-                    isDeleted: false, isArchived: false, isSmartForm: false, submitterId: currentDeviceId, submitterUid: user.uid, createdAt: serverTimestamp()
-                });
-
-                document.getElementById('legacyForm').reset(); document.getElementById('l_orderDate').value = getLocalDateString(); window.toggleAddSampleStatus(); 
-                await showAlert('نجاح', 'تم إرسال الطلب بنجاح!');
-            } catch (err) { await showAlert('خطأ في الإضافة', err.message, false); }
-        });
-
-        window.deleteOrder = async (id) => {
-            const confirmed = await askConfirm('تأكيد الحذف', 'هل أنت متأكد من رغبتك في إخفاء هذا الطلب نهائياً من السجل؟');
-            if (confirmed) {
-                try { await updateDoc(doc(db, "meropenem_orders", id), { isDeleted: true }); await showAlert('تم الحذف', 'تم حذف الطلب بنجاح.', true); } 
-                catch (e) { await showAlert('مرفوض', 'عذراً، انتهت مدة التعديل أو لا تملك الصلاحية.', false); }
-            }
-        };
-
-        const q = query(ordersRef, orderBy("createdAt", "desc"));
-        
-        let unsubOrders = null;
-        function startOrdersListener() {
-        if (unsubOrders) unsubOrders();
-        unsubOrders = onSnapshot(q, (snapshot) => {
-            allOrders = []; snapshot.forEach((docSnap) => { allOrders.push({ id: docSnap.id, ...docSnap.data() }); }); 
-            allOrders.sort((a, b) => {
-                let timeA = new Date(); let timeB = new Date();
-                if (a.createdAt && typeof a.createdAt.toDate === 'function') timeA = a.createdAt.toDate(); else if (a.createdAt) timeA = new Date(a.createdAt); else if (a.orderDate) timeA = new Date(a.orderDate);
-                if (b.createdAt && typeof b.createdAt.toDate === 'function') timeB = b.createdAt.toDate(); else if (b.createdAt) timeB = new Date(b.createdAt); else if (b.orderDate) timeB = new Date(b.orderDate);
-                return timeB - timeA;
-            });
-            window.renderMainOrders(); if(isLabLoggedIn) window.renderLabInbox(); window.loadAnalytics();
-        }, (error) => { document.getElementById('ordersContainer').innerHTML = '<div class="card p-4 text-center text-danger fw-bold">حدث خطأ في تحميل السجل.</div>'; });
-        }
-
-        // القراءة تتطلب جلسة دخول (مجهولة أو بحساب)، لذا يبدأ الاستماع بعد المصادقة
-        onAuthStateChanged(auth, async (user) => {
-            if (user && user.isAnonymous) { try { await signOut(auth); } catch (e) {} return; } // جلسات مجهولة قديمة
-            if (!user) {
-                if (unsubOrders) { unsubOrders(); unsubOrders = null; } if (unsubSettings) { unsubSettings(); unsubSettings = null; }
-                allOrders = []; currentRole = null; currentPerms = {}; resetPrivilegedUI();
-                document.getElementById('ordersContainer').innerHTML = ''; document.getElementById('labInboxContainer').innerHTML = '';
-                showLoginScreen(loginErrorMsg); loginErrorMsg = '';
-                return;
-            }
-            await loadRole(user); const failedUid = user.uid;
-            if (!currentRole) {
-                const m = { missing: 'لا يوجد document بهذا الاسم داخل roles:\n' + failedUid, disabled: 'هذا الحساب معطّل.', badrole: 'قيمة الحقل role غير صحيحة (admin أو user).' };
-                loginErrorMsg = roleLoadInfo.startsWith('error:') ? 'تعذر قراءة الصلاحيات (' + roleLoadInfo.slice(6) + '). تأكد من نشر قواعد Firestore.' : (m[roleLoadInfo] || 'هذا الحساب لا يملك صلاحية.');
-                await signOut(auth); return;
-            }
-            document.getElementById('appLogin').classList.add('d-none');
-            startSettingsListener(); startOrdersListener();
-            applyAccess();
-        });
-
-        window.renderMainOrders = () => {
-            const searchVal = String(document.getElementById('searchInput').value || '').toLowerCase();
-            const wardVal = String(document.getElementById('wardFilter').value || '');
-            const sDate = document.getElementById('startDateFilter').value; const eDate = document.getElementById('endDateFilter').value; const todayStr = getLocalDateString();
-            let isSearching = searchVal || wardVal || sDate || eDate;
-
-            const filtered = allOrders.filter(o => {
-                if (!o || o.isDeleted || o.isArchived || o.isSmartForm) return false;
-                const pName = String(o.patientName || '').toLowerCase(); const dName = String(o.doctorName || '').toLowerCase(); const wName = String(o.ward || ''); const oDate = String(o.orderDate || '');
-                const matchName = pName.includes(searchVal) || dName.includes(searchVal); const matchWard = wardVal ? wName === wardVal : true;
-                let matchDate = true;
-                if (sDate && eDate) matchDate = oDate >= sDate && oDate <= eDate; else if (sDate) matchDate = oDate >= sDate; else if (eDate) matchDate = oDate <= eDate; else if (!isSearching) matchDate = (oDate === todayStr); 
-                return matchName && matchWard && matchDate;
-            });
-
-            const cont = document.getElementById('ordersContainer');
-            if (filtered.length === 0) { cont.innerHTML = '<div class="card p-4 text-center text-muted fw-bold">لا توجد طلبات للعرض</div>'; return; }
-
-            cont.innerHTML = filtered.map(o => {
-                const pName = escapeHTML(o.patientName || 'بدون اسم'); const dName = escapeHTML(o.doctorName || 'غير محدد'); const wName = escapeHTML(o.ward || 'غير محدد'); const oDate = escapeHTML(o.orderDate || '');
-                const isNotSent = (o.status === 'not_sent' || o.status === 'doctor_refused');
-                
-                let badge = o.status === 'confirmed' ? '✅ إستُلمت العينة' :
-                            o.status === 'rejected' ? '❌ لم تُستلم العينة' :
-                            o.status === 'failed_draw' ? '💉 تعذر سحب العينة' :
-                            o.status === 'failed_culture' ? '🧫 تعذر الزرع' :
-                            isNotSent ? '🚫 لم ترسل العينة' : '⏳ بانتظار وصول العينة';
-                            
-                let borderCol = o.status === 'confirmed' ? 'border-success-custom' :
-                                (o.status === 'rejected' || isNotSent) ? 'border-danger-custom' :
-                                o.status === 'failed_draw' ? 'border-info-custom' :
-                                o.status === 'failed_culture' ? 'border-secondary-custom' :
-                                'border-warning-custom';
-                                
-                let textCol = o.status === 'confirmed' ? 'text-success' :
-                              (o.status === 'rejected' || isNotSent) ? 'text-danger' :
-                              o.status === 'failed_draw' ? 'text-info' :
-                              o.status === 'failed_culture' ? 'text-secondary' :
-                              'text-warning text-dark';
-                
-                let timingBadge = '';
-                if (o.sampleTiming === 'before') timingBadge = '<span class="badge bg-primary bg-opacity-10 text-primary border border-primary fs-8">عينة قبل المضاد</span>';
-                else if (o.sampleTiming === 'after') timingBadge = '<span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary fs-8">عينة بعد المضاد</span>';
-                else if (o.sampleTiming === 'unknown') timingBadge = '<span class="badge bg-info bg-opacity-10 text-info border border-info fs-8">توقيت العينة مجهول</span>';
-
-                let orderTime = new Date();
-                if (o.createdAt && typeof o.createdAt.toDate === 'function') { orderTime = o.createdAt.toDate(); } else if (o.createdAt) { orderTime = new Date(o.createdAt); }
-                const hoursDiff = (new Date() - orderTime) / (1000 * 60 * 60);
-                const isMyOrder = (o.submitterId === currentDeviceId) || (!!o.submitterUid && o.submitterUid === auth.currentUser?.uid);
-                const canEditOrDelete = isMyOrder && (o.status === 'pending' || o.status === 'not_sent') && (hoursDiff < 24);
-
-                let reasonHtml = '';
-                if (isNotSent) {
-                    let reasonText = 'رفض الطبيب ارسال عينة زرع'; let detailsText = '';
-                    if (o.notSentReason === 'no_tools') { reasonText = 'عدم توفر الأدوات'; detailsText = o.notSentDetails ? `(${escapeHTML(o.notSentDetails)})` : ''; }
-                    else if (o.notSentReason === 'no_service') { reasonText = 'عدم توفر الخدمة'; detailsText = o.notSentDetails ? `(${escapeHTML(o.notSentDetails)})` : ''; }
-                    else if (o.notSentReason === 'other') { reasonText = 'أخرى'; detailsText = o.notSentDetails ? `(${escapeHTML(o.notSentDetails)})` : ''; }
-                    reasonHtml = `<div class="fs-8 text-danger mt-2 fw-bold bg-danger bg-opacity-10 p-2 rounded border border-danger border-opacity-25"><i class="bi bi-info-circle-fill me-1"></i>السبب: ${reasonText} ${detailsText}</div>`;
-                }
-
-                let labAuditHtml = '';
-                if (o.labBy) {
-                    const t = (o.labAt && typeof o.labAt.toDate === 'function') ? o.labAt.toDate().toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
-                    labAuditHtml = `<div class="fs-8 text-muted mt-1"><i class="bi bi-person-check me-1"></i>حدّث الحالة: <span dir="auto">${escapeHTML(o.labBy)}</span>${t ? ` · <span dir="ltr">${t}</span>` : ''}</div>`;
-                }
-
-                let labUpdateIcon = isNotSent ? '' : `<i class="bi bi-pencil-fill text-dark ms-2 icon-btn border bg-white rounded shadow-sm" onclick="window.openLabModal('${o.id}')" title="تحديث حالة المختبر"></i>`;
-
-                return `
-                    <div class="order-card-compact ${borderCol}">
-                        <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-2">
-                            <h6 class="fw-bold mb-0 text-primary fs-6"><i class="bi bi-person-fill text-muted me-1"></i>${pName}</h6>
-                            <div class="d-flex gap-2">
-                                ${canEditOrDelete ?
-                                `<i class="bi bi-pencil-square text-primary icon-btn bg-light rounded border" onclick="window.openLegacyEdit('${o.id}')" title="تعديل"></i>
-                                 <i class="bi bi-trash-fill text-danger icon-btn bg-light rounded border" onclick="window.deleteOrder('${o.id}')" title="حذف"></i>` : ''}
-                            </div>
-                        </div>
-                        <div class="row g-2 fs-7 text-dark fw-bold mb-2"><div class="col-6"><i class="bi bi-capsule text-muted me-1"></i> د.
-                        ${dName}</div><div class="col-6"><i class="bi bi-hospital text-muted me-1"></i> ${wName}</div><div class="col-6"><i class="bi bi-calendar3 text-muted me-1"></i> ${oDate}</div><div class="col-6">${timingBadge}</div></div>
-                        <div class="d-flex justify-content-between align-items-center bg-light p-2 rounded mt-1 border">
-                            <div class="fs-7 fw-bold ${textCol}">
-                                ${badge} 
-                                ${labUpdateIcon}
-                            </div>
-                            <div class="fs-8 text-muted">${isMyOrder ? '<i class="bi bi-shield-check text-success"></i> طلبك الخاص' : ''}</div>
-                        </div>
-                        ${labAuditHtml}
-                        ${reasonHtml}
-                    </div>`;
-            }).join('');
-        };
-
-        window.resetFilters = () => { ['searchInput', 'wardFilter', 'startDateFilter', 'endDateFilter'].forEach(id => document.getElementById(id).value = ''); window.renderMainOrders(); };
-
-        window.openLegacyEdit = (id) => { 
-            const o = allOrders.find(x => x.id === id);
-            if (!o) return;
-            document.getElementById('edit_l_id').value = id; 
-            document.getElementById('edit_l_patient').value = o.patientName || ''; 
-            document.getElementById('edit_l_doctor').value = o.doctorName || ''; 
-            document.getElementById('edit_l_ward').value = o.ward || ''; 
-            document.getElementById('edit_l_date').value = o.orderDate || getLocalDateString(); 
-            
-            const isNotSent = (o.status === 'not_sent' || o.status === 'doctor_refused');
-            if (isNotSent) document.getElementById('edit_l_sampleStatus').value = 'not_sent'; 
-            else if (o.sampleTiming === 'before') document.getElementById('edit_l_sampleStatus').value = 'sent_before';
-            else if (o.sampleTiming === 'after') document.getElementById('edit_l_sampleStatus').value = 'sent_after'; 
-            else if (o.sampleTiming === 'unknown') document.getElementById('edit_l_sampleStatus').value = 'sent_unknown'; 
-            else document.getElementById('edit_l_sampleStatus').value = 'sent_before';
-
-            window.toggleEditSampleStatus();
-            if (isNotSent) {
-                const reason = o.notSentReason || 'doctor_refused'; 
-                document.getElementById('edit_l_noSampleReason').value = reason; 
-                window.toggleEditReasonDetails();
-                if (reason === 'no_tools') document.getElementById('edit_l_sampleType').value = o.notSentDetails || '';
-                if (reason === 'no_service') { 
-                    if(o.notSentDetails && o.notSentDetails.includes('(الساعة:')) { 
-                        let parts = o.notSentDetails.split('(الساعة:'); document.getElementById('edit_l_serviceTiming').value = parts[0].trim(); document.getElementById('edit_l_serviceTime').value = parts[1].replace(')','').trim(); 
-                    } else { document.getElementById('edit_l_serviceTiming').value = o.notSentDetails || 'خلال الدوام الرسمي'; } 
-                }
-                if (reason === 'other') document.getElementById('edit_l_otherReason').value = o.notSentDetails || '';
-            }
-            legacyEditModal.show(); 
-        };
-
-        document.getElementById('legacyEditForm').addEventListener('submit', async (e) => { 
-            e.preventDefault(); const id = document.getElementById('edit_l_id').value; 
-            let status = 'pending'; let sampleTiming = null; let notSentReason = null; let notSentDetails = null;
-            const sStatus = document.getElementById('edit_l_sampleStatus').value;
-            if (!sStatus) { await showAlert('خطأ', 'يرجى اختيار حالة العينة.', false); return; }
-            if (sStatus === 'sent_before') { sampleTiming = 'before'; } else if (sStatus === 'sent_after') { sampleTiming = 'after'; } else if (sStatus === 'sent_unknown') { sampleTiming = 'unknown'; }
-            else if (sStatus === 'not_sent') { 
-                status = 'not_sent'; notSentReason = document.getElementById('edit_l_noSampleReason').value; 
-                if (!notSentReason) { await showAlert('خطأ', 'يرجى اختيار السبب.', false); return; } 
-                if (notSentReason === 'no_tools') { notSentDetails = document.getElementById('edit_l_sampleType').value; if (!notSentDetails) { await showAlert('خطأ', 'يرجى الكتابة.', false); return; } 
-                } else if (notSentReason === 'no_service') { let timing = document.getElementById('edit_l_serviceTiming').value; let hours = document.getElementById('edit_l_serviceTime').value; if (!hours) { await showAlert('خطأ', 'حدد الوقت.', false); return; } notSentDetails = timing + ' (الساعة: ' + hours + ')';
-                } else if (notSentReason === 'other') { notSentDetails = document.getElementById('edit_l_otherReason').value; if (!notSentDetails) { await showAlert('خطأ', 'يرجى التوضيح.', false); return; } } 
-            }
-
-            try {
-                await updateDoc(doc(db, "meropenem_orders", id), { 
-                    patientName: document.getElementById('edit_l_patient').value.trim(), doctorName: document.getElementById('edit_l_doctor').value.trim(), ward: document.getElementById('edit_l_ward').value, orderDate: document.getElementById('edit_l_date').value, 
-                    status: status, sampleTiming: sampleTiming, notSentReason: notSentReason, notSentDetails: notSentDetails
-                }); 
-                legacyEditModal.hide(); await showAlert('نجاح', 'تم تحديث البيانات!');
-            } catch (err) { await showAlert('مرفوض', 'تم رفض العملية من السيرفر! عذراً، لا تملك الصلاحية أو انتهت مدة التعديل.', false); }
-        });
-
-        const LAB_STATUS_LABELS = { confirmed: 'إستُلمت العينة ✅', rejected: 'لم تُستلم العينة ❌', failed_draw: 'تعذر سحب العينة 💉', failed_culture: 'تعذر الزرع 🧫', pending: 'بانتظار الوصول ⏳' };
-
-        // تحديث حالة المختبر مع تأكيد مسبق وتسجيل اسم الموظف ووقت التحديث
-        async function setLabStatus(id, status) {
-            const o = allOrders.find(x => x.id === id);
-            const ok = await askConfirm('تأكيد تحديث الحالة', `تسجيل الحالة (${LAB_STATUS_LABELS[status]}) للمريض (${o ? (o.patientName || '') : ''})؟`);
-            if (!ok) return false;
-            try {
-                await updateDoc(doc(db, "meropenem_orders", id), { status: status, updatedAt: serverTimestamp(), labBy: currentUserName || currentUserEmail || '', labAt: serverTimestamp() });
-                return true;
-            } catch (e) { await showAlert('خطأ', 'فشل التحديث من السيرفر: ' + e.message, false); return false; }
-        }
-
-        window.openLabModal = async (id) => {
-            if (!(await requirePerm(['lab']))) return;
-            activeActionId = id; labStatusModal.show();
-        };
-
-        window.applyLabStatus = async (status) => {
-            await hideModal(labStatusModal, 'labStatusModal');
-            if (await setLabStatus(activeActionId, status)) await showAlert('نجاح', 'تم تحديث حالة العينة بنجاح.');
-        };
-
-        window.logoutLab = () => window.logoutAll();
-
-        window.renderLabInbox = () => {
-            const cont = document.getElementById('labInboxContainer');
-            let pendingOrders = allOrders.filter(o => !o.isDeleted && !o.isArchived && !o.isSmartForm && o.status === 'pending');
-            if (pendingOrders.length === 0) { cont.innerHTML = '<div class="text-center text-muted py-4"><i class="bi bi-check-circle fs-1"></i><p>لا توجد مهام جديدة.</p></div>'; return; } 
-            
-            cont.innerHTML = pendingOrders.map(o => { 
-                return `
-                <div class="card p-3 shadow-sm border mb-2">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h6 class="fw-bold mb-0 text-primary">${escapeHTML(o.patientName)}</h6>
-                        <span class="badge bg-light text-dark border">${escapeHTML(o.ward)}</span>
-                    </div>
-                    <div class="fs-7 text-muted mb-2">تاريخ: ${escapeHTML(o.orderDate)} | د. ${escapeHTML(o.doctorName)}</div>
-                    
-                    <div class="row g-2 mt-3">
-                        <div class="col-6"><button class="btn btn-success w-100 btn-sm fw-bold py-2" onclick="window.updateLabInbox('${o.id}', 'confirmed')">إستُلمت ✅</button></div>
-                        <div class="col-6"><button class="btn btn-danger w-100 btn-sm fw-bold py-2" onclick="window.updateLabInbox('${o.id}', 'rejected')">لم تُستلم ❌</button></div>
-                        <div class="col-6"><button class="btn btn-info text-white w-100 btn-sm fw-bold py-2" onclick="window.updateLabInbox('${o.id}', 'failed_draw')">تعذر السحب 💉</button></div>
-                        <div class="col-6"><button class="btn btn-secondary w-100 btn-sm fw-bold py-2" onclick="window.updateLabInbox('${o.id}', 'failed_culture')">تعذر الزرع 🧫</button></div>
-                    </div>
-                </div>`; 
-            }).join(''); 
-        };
-
-        window.updateLabInbox = async (id, status) => { 
-            await setLabStatus(id, status);
-        };
-
-
-        window.loadAnalytics = () => {
-            const reportType = document.getElementById('reportType').value;
-            let filteredOrders = [];
-
-            if (reportType === 'monthly') {
-                const selectedMonth = document.getElementById('reportMonth').value;
-                if (!selectedMonth) return;
-                filteredOrders = allOrders.filter(o => !o.isDeleted && !o.isSmartForm && o.orderDate && String(o.orderDate).startsWith(selectedMonth));
-            } else {
-                const selectedYear = document.getElementById('reportYear').value;
-                if (!selectedYear) return;
-                filteredOrders = allOrders.filter(o => !o.isDeleted && !o.isSmartForm && o.orderDate && String(o.orderDate).startsWith(selectedYear));
-            }
-
-            const total = filteredOrders.length;
-            const confirmed = filteredOrders.filter(o => o.status === 'confirmed').length;
-            const rejected = filteredOrders.filter(o => o.status === 'rejected').length;
-            const failedDraw = filteredOrders.filter(o => o.status === 'failed_draw').length;
-            const failedCulture = filteredOrders.filter(o => o.status === 'failed_culture').length;
-            const pending = filteredOrders.filter(o => o.status === 'pending').length;
-            const notSentCount = filteredOrders.filter(o => o.status === 'not_sent' || o.status === 'doctor_refused').length;
-
-            document.getElementById('totalOrders').innerText = total;
-            document.getElementById('confirmedCount').innerHTML = `${confirmed} <span class="fs-7 text-muted">(${total ? Math.round((confirmed/total)*100) : 0}%)</span>`;
-            document.getElementById('rejectedCount').innerHTML = `${rejected} <span class="fs-7 text-muted">(${total ? Math.round((rejected/total)*100) : 0}%)</span>`;
-            document.getElementById('failedDrawCount').innerHTML = `${failedDraw} <span class="fs-7 text-muted">(${total ? Math.round((failedDraw/total)*100) : 0}%)</span>`;
-            document.getElementById('failedCultureCount').innerHTML = `${failedCulture} <span class="fs-7 text-muted">(${total ? Math.round((failedCulture/total)*100) : 0}%)</span>`;
-            document.getElementById('pendingCount').innerHTML = `${pending} <span class="fs-7 text-muted">(${total ? Math.round((pending/total)*100) : 0}%)</span>`;
-            document.getElementById('docRefusedCount').innerHTML = `${notSentCount} <span class="fs-7 text-muted">(${total ? Math.round((notSentCount/total)*100) : 0}%)</span>`;
-
-            const wardsCount = {}; const doctorsCount = {};
-            const doctorsDoctorRefusedCount = {}; const doctorsNotSentCount = {}; const doctorsRejectedCount = {}; const doctorsFailedCount = {};
-            const refusalReasonsCount = { doctor_refused: 0, no_tools: 0, no_service: 0, other: 0 };
-            const timingCount = { before: 0, after: 0, unknown: 0 };
-            
-            const serviceTimingCounts = { 'خلال الدوام الرسمي': 0, 'بعد الدوام الرسمي': 0, 'عطلة': 0 };
-            const missingToolsCounts = {};
-
-            filteredOrders.forEach(o => {
-                const w = String(o.ward || 'أخرى').trim(); wardsCount[w] = (wardsCount[w] || 0) + 1;
-                const docName = String(o.doctorName || 'غير محدد').trim(); doctorsCount[docName] = (doctorsCount[docName] || 0) + 1;
-                
-                if (o.status === 'not_sent' || o.status === 'doctor_refused') {
-                    doctorsNotSentCount[docName] = (doctorsNotSentCount[docName] || 0) + 1;
-                    if (o.status === 'doctor_refused' || o.notSentReason === 'doctor_refused') { doctorsDoctorRefusedCount[docName] = (doctorsDoctorRefusedCount[docName] || 0) + 1; }
-                    const reason = o.notSentReason || 'doctor_refused'; if(refusalReasonsCount[reason] !== undefined) refusalReasonsCount[reason]++; else refusalReasonsCount['other']++; 
-
-                    if (o.notSentReason === 'no_service' && o.notSentDetails) {
-                        if (o.notSentDetails.includes('خلال الدوام الرسمي')) serviceTimingCounts['خلال الدوام الرسمي']++;
-                        else if (o.notSentDetails.includes('بعد الدوام الرسمي')) serviceTimingCounts['بعد الدوام الرسمي']++;
-                        else if (o.notSentDetails.includes('عطلة')) serviceTimingCounts['عطلة']++;
-                    }
-                    if (o.notSentReason === 'no_tools' && o.notSentDetails) {
-                        let toolName = o.notSentDetails.trim();
-                        missingToolsCounts[toolName] = (missingToolsCounts[toolName] || 0) + 1;
-                    }
-                } else {
-                    if (o.sampleTiming === 'before') timingCount.before++; else if (o.sampleTiming === 'after') timingCount.after++; else if (o.sampleTiming === 'unknown') timingCount.unknown++;
-                }
-                
-                if (o.status === 'rejected') doctorsRejectedCount[docName] = (doctorsRejectedCount[docName] || 0) + 1;
-                if (o.status === 'failed_draw' || o.status === 'failed_culture') doctorsFailedCount[docName] = (doctorsFailedCount[docName] || 0) + 1;
-            });
-
-            updatePublicCharts(confirmed, rejected, pending, notSentCount, failedDraw, failedCulture, wardsCount, refusalReasonsCount, timingCount);
-
-            if (isAdminUnlocked) {
-                updateAdminCharts(doctorsCount);
-                renderCombinedTable(doctorsCount, doctorsRejectedCount, doctorsNotSentCount, doctorsFailedCount); 
-                updateAdvancedAdminCharts(serviceTimingCounts, missingToolsCounts);
-            }
-        };
-
-    
-        function renderCombinedTable(doctorsTotal, doctorsRejected, doctorsNotSent, doctorsFailed) {
-            const tbody = document.getElementById('doctorsCombinedBody');
-            const docList = Object.keys(doctorsTotal);
-            if (docList.length === 0) { tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">لا توجد بيانات متاحة في هذه الفترة</td></tr>'; return; }
-            
-            docList.sort((a, b) => ((doctorsRejected[b] || 0) + (doctorsNotSent[b] || 0) + (doctorsFailed[b] || 0)) - ((doctorsRejected[a] || 0) + (doctorsNotSent[a] || 0) + (doctorsFailed[a] || 0)));
-            
-            tbody.innerHTML = docList.map(docName => {
-                const total = doctorsTotal[docName] || 0; 
-                const rejected = doctorsRejected[docName] || 0; 
-                const notSent = doctorsNotSent[docName] || 0;
-                const failed = doctorsFailed[docName] || 0;
-                const combined = rejected + notSent + failed; 
-                const ratio = total ? Math.round((combined / total) * 100) : 0;
-                let badgeColor = ratio > 50 ? 'bg-danger' : ratio > 20 ? 'bg-warning text-dark' : 'bg-success';
-                
-                return `<tr>
-                    <td class="px-4"><strong>د. ${escapeHTML(docName)}</strong></td>
-                    <td class="text-center text-danger fw-bold">${rejected}</td>
-                    <td class="text-center text-secondary fw-bold">${notSent}</td>
-                    <td class="text-center text-warning text-dark fw-bold">${failed}</td>
-                    <td class="text-center text-dark fw-bold fs-6">${combined}</td>
-                    <td class="text-center">${total}</td>
-                    <td class="text-center"><span class="badge ${badgeColor} px-2 py-1 rounded-pill">${ratio}%</span></td>
-                </tr>`;
-            }).join('');
-        }
-
-        function updatePublicCharts(confirmed, rejected, pending, notSentCount, failedDraw, failedCulture, wardsCount, reasonsCount, timingCount) {
-            Chart.defaults.font.family = 'Cairo';
-            const pieCtx = document.getElementById('statusPieChart').getContext('2d');
-            if (pieChartInstance) pieChartInstance.destroy();
-            pieChartInstance = new Chart(pieCtx, {
-                type: 'doughnut',
-                data: { 
-                    labels: ['إستُلمت ✅', 'لم تُستلم ❌', 'تعذر السحب 💉', 'تعذر الزرع 🧫', 'بانتظار وصول ⏳', 'لم تُرسل 🚫'], 
-                    datasets: [{ 
-                        data: [confirmed, rejected, failedDraw, failedCulture, pending, notSentCount], 
-                        backgroundColor: ['#10b981', '#f43f5e', '#0ea5e9', '#64748b', '#f59e0b', '#475569'], 
-                        borderWidth: 0 
-                    }] 
-                },
-                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } } }
-            });
-
-            const reasonsCtx = document.getElementById('reasonsPieChart').getContext('2d');
-            if (reasonsPieChartInstance) reasonsPieChartInstance.destroy();
-            reasonsPieChartInstance = new Chart(reasonsCtx, {
-                type: 'pie',
-                data: { labels: ['رفض الطبيب', 'نقص أدوات', 'عدم توفر خدمة', 'أخرى'], datasets: [{ data: [reasonsCount.doctor_refused, reasonsCount.no_tools, reasonsCount.no_service, reasonsCount.other], backgroundColor: ['#ef4444', '#f97316', '#eab308', '#6b7280'], borderWidth: 1 }] },
-                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } } }
-            });
-
-            const timingCtx = document.getElementById('timingPieChart').getContext('2d');
-            if (timingPieChartInstance) timingPieChartInstance.destroy();
-            timingPieChartInstance = new Chart(timingCtx, {
-                type: 'pie',
-                data: { labels: ['قبل المضاد', 'بعد المضاد', 'غير معلوم'], datasets: [{ data: [timingCount.before, timingCount.after, timingCount.unknown], backgroundColor: ['#84cc16', '#8b5cf6', '#0ea5e9'], borderWidth: 1 }] },
-                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } } }
-            });
-
-            const wardsKeys = Object.keys(wardsCount).length ? Object.keys(wardsCount) : ['لا يوجد']; const wardsValues = Object.values(wardsCount).length ? Object.values(wardsCount) : [0];
-            const wardsTotal = wardsValues.reduce((a, b) => a + b, 0);
-            document.getElementById('wardsChartWrapper').style.height = Math.max(250, wardsKeys.length * 40) + 'px';
-            const wardsCtx = document.getElementById('wardsBarChart').getContext('2d');
-            if (wardsChartInstance) wardsChartInstance.destroy();
-            wardsChartInstance = new Chart(wardsCtx, {
-                type: 'bar',
-                data: { labels: wardsKeys, datasets: [{ label: 'الطلبات', data: wardsValues, backgroundColor: '#3b82f6', borderRadius: 4 }] },
-                options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: function(context) { return ` ${context.raw} طلب (${wardsTotal > 0 ? Math.round((context.raw / wardsTotal) * 100) : 0}%)`; } } } }, scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } }, y: { ticks: { autoSkip: false } } } }
-            });
-        }
-
-        function updateAdminCharts(doctorsCount) {
-            const docsKeys = Object.keys(doctorsCount).length ? Object.keys(doctorsCount) : ['لا يوجد']; const docsValues = Object.values(doctorsCount).length ? Object.values(doctorsCount) : [0];
-            const docsTotal = docsValues.reduce((a, b) => a + b, 0);
-            document.getElementById('docsChartWrapper').style.height = Math.max(300, docsKeys.length * 40) + 'px';
-            const docsCtx = document.getElementById('doctorsBarChart').getContext('2d');
-            if (doctorsChartInstance) doctorsChartInstance.destroy();
-            doctorsChartInstance = new Chart(docsCtx, {
-                type: 'bar',
-                data: { labels: docsKeys, datasets: [{ label: 'الطلبات', data: docsValues, backgroundColor: '#14b8a6', borderRadius: 4 }] },
-                options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: function(context) { return ` ${context.raw} طلب (${docsTotal > 0 ? Math.round((context.raw / docsTotal) * 100) : 0}%)`; } } } }, scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } }, y: { ticks: { autoSkip: false } } } }
-            });
-        }
-
-        function updateAdvancedAdminCharts(serviceTimingCounts, missingToolsCounts) {
-            const serviceCtx = document.getElementById('serviceTimingChart').getContext('2d');
-            if (serviceTimingChartInstance) serviceTimingChartInstance.destroy();
-            serviceTimingChartInstance = new Chart(serviceCtx, {
-                type: 'doughnut',
-                data: { 
-                    labels: ['خلال الدوام', 'بعد الدوام', 'عطلة'], 
-                    datasets: [{ data: [serviceTimingCounts['خلال الدوام الرسمي'], serviceTimingCounts['بعد الدوام الرسمي'], serviceTimingCounts['عطلة']], backgroundColor: ['#3b82f6', '#f59e0b', '#ef4444'], borderWidth: 0 }] 
-                },
-                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } } }
-            });
-
-            const toolsKeys = Object.keys(missingToolsCounts).length ? Object.keys(missingToolsCounts) : ['لا توجد بيانات'];
-            const toolsValues = Object.values(missingToolsCounts).length ? Object.values(missingToolsCounts) : [0];
-            const toolsCtx = document.getElementById('missingToolsChart').getContext('2d');
-            if (missingToolsChartInstance) missingToolsChartInstance.destroy();
-            missingToolsChartInstance = new Chart(toolsCtx, {
-                type: 'bar',
-                data: { labels: toolsKeys, datasets: [{ label: 'مرات النقص', data: toolsValues, backgroundColor: '#8b5cf6', borderRadius: 4 }] },
-                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { stepSize: 1 } }, y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
-            });
-        }
-        
-        document.getElementById('searchInput').addEventListener('input', () => window.renderMainOrders()); 
-        document.getElementById('wardFilter').addEventListener('change', () => window.renderMainOrders()); 
-        document.getElementById('startDateFilter').addEventListener('change', () => window.renderMainOrders()); 
-        document.getElementById('endDateFilter').addEventListener('change', () => window.renderMainOrders());
-    </script>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- ===== Install ===== -->
+  <div class="modal fade" id="installModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+      <div class="modal-header"><h2 class="modal-title">Install MeroTrak</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body">
+        <p class="mb-3">Add MeroTrak to the home screen for quick access in its own window.</p>
+        <div class="install-card"><h3><i class="bi bi-apple me-2"></i>iPhone (Safari)</h3><ol><li>Tap the Share button at the bottom of the screen.</li><li>Choose "Add to Home Screen".</li></ol></div>
+        <div class="install-card"><h3><i class="bi bi-android2 me-2"></i>Android (Chrome)</h3><ol><li>Tap the menu button at the top of the screen.</li><li>Choose "Install app".</li></ol></div>
+        <button class="btn btn-primary w-100 mt-3" data-bs-dismiss="modal">Got it</button>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- ===== Settings ===== -->
+  <div class="modal fade" id="settingsModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+      <div class="modal-header"><h2 class="modal-title">Settings</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body">
+        <section class="set-section" data-perm="export">
+          <h3><i class="bi bi-filetype-csv me-2"></i>Data export</h3>
+          <button class="btn btn-outline-secondary w-100" id="setExport"><i class="bi bi-download me-2"></i>Export records to CSV</button>
+        </section>
+
+        <section class="set-section" data-perm="wards">
+          <h3><i class="bi bi-hospital me-2"></i>Wards</h3>
+          <div class="d-flex gap-2 mb-2"><input type="text" id="newWard" class="form-control" placeholder="New ward name" maxlength="60"><button class="btn btn-primary" id="addWard">Add</button></div>
+          <ul class="list-ui" id="wardsList"></ul>
+        </section>
+
+        <section class="set-section" data-perm="wards">
+          <h3><i class="bi bi-person-badge me-2"></i>Physicians</h3>
+          <div class="d-flex gap-2 mb-2"><input type="text" id="newDoctor" class="form-control name-input" dir="rtl" maxlength="60" placeholder="Arabic letters only" autocomplete="off" data-name-field><button class="btn btn-primary" id="addDoctor">Add</button></div>
+          <div class="field-error" data-error-for="newDoctor"></div>
+          <input type="search" id="doctorSearch" class="form-control mb-2" placeholder="Search physicians">
+          <ul class="list-ui" id="doctorsList"></ul>
+          <button class="btn btn-outline-secondary w-100 mt-2" id="importDoctors"><i class="bi bi-box-arrow-in-down me-2"></i>Import physicians from existing requests</button>
+          <ul class="hint-list mt-2"><li>Requests can only use physicians in this list once it has entries.</li><li>While the list is empty, names may be typed freely.</li><li>Only names in Arabic letters are imported.</li></ul>
+        </section>
+
+        <section class="set-section" data-perm="wards">
+          <h3><i class="bi bi-sliders me-2"></i>Preferences</h3>
+          <div class="form-grid one-col">
+            <div class="field"><label class="form-label" for="setDupDays">Duplicate-request warning window</label>
+              <select id="setDupDays" class="form-select"><option value="0">Off</option><option value="1">1 day</option><option value="2">2 days</option><option value="3">3 days</option><option value="7">7 days</option></select></div>
+          </div>
+          <ul class="hint-list mt-2"><li>Warns when the same patient already has a request inside this window.</li></ul>
+        </section>
+
+        <section class="set-section" data-perm="users">
+          <h3><i class="bi bi-people me-2"></i>Users</h3>
+          <div class="form-grid one-col">
+            <div class="field"><label class="form-label" for="newUserName">Display name</label><input type="text" id="newUserName" class="form-control name-input" dir="rtl" maxlength="60" placeholder="Arabic letters only" autocomplete="off" data-name-field><div class="field-error" data-error-for="newUserName"></div></div>
+            <div class="field"><label class="form-label" for="newUserLogin">Username</label><input type="text" id="newUserLogin" class="form-control" placeholder="Lowercase letters and digits" autocapitalize="none" autocomplete="off"></div>
+            <div class="field"><label class="form-label" for="newUserPass">Password</label><input type="text" id="newUserPass" class="form-control" placeholder="At least 6 characters" autocomplete="off"></div>
+            <div class="field"><label class="form-label" for="newUserRole">Access level</label><select id="newUserRole" class="form-select"><option value="user">Selected permissions</option><option value="admin">Full administrator</option></select></div>
+          </div>
+          <div id="newUserPerms" class="perm-box mt-2"></div>
+          <button class="btn btn-primary w-100 mt-2" id="addUser"><i class="bi bi-person-plus me-2"></i>Add user</button>
+          <ul class="list-ui mt-2" id="usersList"></ul>
+          <ul class="hint-list mt-2"><li>Passwords need at least 6 characters.</li><li>Users change their own password from Settings.</li><li>Deactivating a user blocks sign-in immediately and keeps the account.</li></ul>
+        </section>
+
+        <section class="set-section">
+          <h3><i class="bi bi-person-circle me-2"></i>Account</h3>
+          <div class="text-muted small mb-2" id="accountName"></div>
+          <div class="d-flex gap-2"><button class="btn btn-outline-secondary flex-fill" id="changePass"><i class="bi bi-key me-2"></i>Change password</button><button class="btn btn-outline-danger flex-fill" id="logoutBtn"><i class="bi bi-box-arrow-right me-2"></i>Sign out</button></div>
+        </section>
+
+        <section class="set-section" data-perm="archive">
+          <h3 class="text-danger"><i class="bi bi-archive me-2"></i>Records</h3>
+          <button class="btn btn-danger w-100" id="archiveAll">Archive all displayed records</button>
+          <ul class="hint-list mt-2"><li>Archived records leave the register and the laboratory list.</li><li>They stay counted in statistics and reports.</li></ul>
+        </section>
+      </div>
+    </div></div>
+  </div>
+
+  <div id="toastHost" class="toast-host" aria-live="polite"></div>
+
+  <script src="vendor/bootstrap.bundle.min.js"></script>
+  <script src="vendor/chart.umd.js"></script>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>
