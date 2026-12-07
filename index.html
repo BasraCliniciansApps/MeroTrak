@@ -674,7 +674,7 @@
         const settingsRef = doc(db, "settings", "lab_config");
         
         // الصلاحيات تُدار عبر Firebase Auth + مجموعة roles/{uid} = { role: 'lab' | 'admin' }
-        let currentRole = null; let currentUserEmail = null; let currentUserName = null; let currentPerms = {};
+        let roleLoadInfo = ''; let currentRole = null; let currentUserEmail = null; let currentUserName = null; let currentPerms = {};
         // الصلاحيات: الإدارة الكاملة تملك كل شيء، والمستخدم العادي يملك ما تحدده له الإدارة فقط
         const PERMS = [['orders', 'تقديم الطلبات والسجل'], ['lab', 'قائمة المختبر وتحديث الحالة'], ['stats', 'الإحصائيات'], ['adminStats', 'الإحصائيات الإدارية (السرية)'], ['export', 'تصدير البيانات'], ['wards', 'إدارة الردهات'], ['archive', 'أرشفة السجلات']];
         const hasPerm = (k) => currentRole === 'admin' || (currentRole !== null && currentPerms[k] === true);
@@ -741,10 +741,11 @@
             try {
                 const snap = await getDoc(doc(db, 'roles', user.uid));
                 const d = snap.exists() ? snap.data() : null;
+                roleLoadInfo = !d ? 'missing' : (d.active === false ? 'disabled' : (['admin', 'user', 'lab'].includes(d.role) ? '' : 'badrole'));
                 currentRole = (d && d.active !== false) ? (d.role || null) : null;
                 currentPerms = (currentRole === 'lab') ? { lab: true, orders: true } : ((d && d.perms) || {});
                 currentUserName = d ? (d.name || null) : null;
-            } catch (e) { currentRole = null; currentUserName = null; currentPerms = {}; }
+            } catch (e) { currentRole = null; currentUserName = null; currentPerms = {}; roleLoadInfo = 'error:' + (e.code || e.message); }
             currentUserEmail = user.email || null;
             return currentRole;
         }
@@ -1111,7 +1112,11 @@
                 return;
             }
             await loadRole(user);
-            if (!currentRole) { loginErrorMsg = 'هذا الحساب غير مفعّل أو لا يملك صلاحية.'; await signOut(auth); return; }
+            if (!currentRole) {
+                const m = { missing: 'لا توجد صلاحيات لهذا الحساب. تأكد أن اسم الـ document في roles يطابق الـ UID.', disabled: 'هذا الحساب معطّل.', badrole: 'قيمة الحقل role غير صحيحة (admin أو user).' };
+                loginErrorMsg = roleLoadInfo.startsWith('error:') ? 'تعذر قراءة الصلاحيات (' + roleLoadInfo.slice(6) + '). تأكد من نشر قواعد Firestore.' : (m[roleLoadInfo] || 'هذا الحساب لا يملك صلاحية.');
+                await signOut(auth); return;
+            }
             document.getElementById('appLogin').classList.add('d-none');
             startSettingsListener(); startOrdersListener();
             applyAccess();
