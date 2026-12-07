@@ -211,6 +211,7 @@ with sync_playwright() as p:
     page.click('.nav-btn[data-tab="stats"]'); page.wait_for_timeout(1500)
     check(page.locator('#qualityList li').count() == 7, 'data-quality panel lists seven indicators')
     check('Culture before antibiotics' in page.inner_text('#kpiGrid'), 'KPI uses the culture-before definition')
+    check(page.locator('.chart-card:has(#ch_wards) .no-data').count() == 0 and page.locator('.chart-card:has(#ch_compliance) .no-data').count() == 0, 'charts with data show no empty-state overlay')
     sa = page.locator('#ch_wards').locator('xpath=ancestor::div[contains(@class,"chart-card")]').locator('.show-all')
     check(sa.count() == 1, 'ward chart has a show-all control')
     if sa.is_visible(): sa.click(); page.wait_for_timeout(300); check('top 10' in sa.inner_text(), 'show all expands the chart and offers top 10')

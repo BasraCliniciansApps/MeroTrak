@@ -56,8 +56,8 @@ function drawChart(id, cfg, table, hasData) {
   if (charts[id]) { charts[id].destroy(); delete charts[id]; }
   const box = $(id).parentElement; box.querySelector('.no-data')?.remove();
   if (hasData) charts[id] = new Chart($(id).getContext('2d'), cfg);
-  const wrap = $(id).closest('.chart-scroll'); if (wrap) requestAnimationFrame(() => { wrap.scrollLeft = Math.max(0, (Number(wrap.dataset.focus) + 1) * Number(wrap.dataset.px) + 40 - wrap.clientWidth); });
   else { const d = document.createElement('div'); d.className = 'no-data'; d.textContent = 'No data for this selection'; box.appendChild(d); }
+  const wrap = $(id).closest('.chart-scroll'); if (wrap) requestAnimationFrame(() => { wrap.scrollLeft = Math.max(0, (Number(wrap.dataset.focus) + 1) * Number(wrap.dataset.px) + 40 - wrap.clientWidth); });
   const host = $(id).closest('.chart-card').querySelector('.chart-table > div');
   host.innerHTML = table ? `<table><thead><tr>${table[0].map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${table.slice(1).map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '';
 }
@@ -120,9 +120,13 @@ function renderAll(r, m, pm, trend, filters, q, excluded) {
     const card = $(id).closest('.chart-card'); let sb = card.querySelector('.show-all');
     if (!sb) { sb = document.createElement('button'); sb.type = 'button'; sb.className = 'btn btn-sm btn-outline-secondary show-all mt-2'; card.querySelector('.chart-table').before(sb); }
     sb.classList.toggle('d-none', list.length <= 10); sb.textContent = all ? 'Show top 10' : `Show all (${list.length})`; sb.onclick = () => { showAll[id] = !showAll[id]; entityChart(id, boxId, list, label); }; $(boxId).style.height = Math.max(240, rows.length * 34 + 40) + 'px';
-    drawChart(id, { type: 'bar', data: { labels: rows.map(w => label(w.name)), datasets: [{ data: rows.map(w => w.total), backgroundColor: PRIMARY, borderRadius: 4 }] },
-      options: { ...barOpts(true), plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${c.raw} requests`, afterLabel: (c) => { const w = rows[c.dataIndex]; return `Sample sent: ${pctOf(w.sent, w.total)}\nCulture before antibiotics: ${pctOf(w.before, w.before + w.after + w.notSent)}`; } } } } } },
-      [['Name', 'Requests', 'Sample sent', 'Culture before antibiotics'], ...list.map(w => [label(w.name), w.total, pctOf(w.sent, w.total), pctOf(w.before, w.before + w.after + w.notSent)])], list.length > 0);
+    const tk = ['before', 'after', 'unknown', 'not_sent']; const tv = (w, k) => k === 'not_sent' ? w.notSent : w[k];
+    let lg = card.querySelector('.chart-legend'); if (!lg) { lg = document.createElement('div'); lg.className = 'chart-legend'; $(boxId).before(lg); }
+    lg.innerHTML = tk.map(k => `<span class="lg"><i style="background:${TIMING_META[k].color}"></i>${esc(TIMING_META[k].label)}</span>`).join('');
+    const bo = barOpts(true);
+    drawChart(id, { type: 'bar', data: { labels: rows.map(w => label(w.name)), datasets: tk.map(k => ({ label: TIMING_META[k].label, data: rows.map(w => tv(w, k)), backgroundColor: TIMING_META[k].color, borderColor: '#fff', borderWidth: 1, borderRadius: 2 })) },
+      options: { ...bo, interaction: { mode: 'index', intersect: false }, scales: { x: { ...bo.scales.x, stacked: true }, y: { ...bo.scales.y, stacked: true } }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${c.raw}`, footer: (it) => { const w = rows[it[0].dataIndex]; return `Total: ${w.total}\nSample sent: ${pctOf(w.sent, w.total)}\nCulture before antibiotics: ${pctOf(w.before, w.before + w.after + w.notSent)}`; } } } } } },
+      [['Name', 'Requests', 'Before', 'After', 'Unknown', 'Not sent', 'Sample sent', 'Culture before antibiotics'], ...list.map(w => [label(w.name), w.total, w.before, w.after, w.unknown, w.notSent, pctOf(w.sent, w.total), pctOf(w.before, w.before + w.after + w.notSent)])], list.length > 0);
   };
   entityChart('ch_wards', 'box_wards', m.wards, wardLabel);
   if (hasPerm('adminStats')) entityChart('ch_doctors', 'box_doctors', m.doctors, (n) => n);
