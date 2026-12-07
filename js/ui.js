@@ -54,7 +54,7 @@ function dialog(opts) {
   const p = queue.then(run); queue = p.catch(() => {}); return p;
 }
 export const alertBox = (title, text, ok = true) => dialog({ title, text, cancel: false, icon: ok ? 'bi-check-circle-fill' : 'bi-x-circle-fill', tone: ok ? 'text-success' : 'text-danger', okClass: ok ? 'btn-primary' : 'btn-danger' });
-export const confirmBox = async (title, text, { danger = false, okText = 'Confirm' } = {}) => (await dialog({ title, text, okText, icon: 'bi-question-circle-fill', tone: danger ? 'text-danger' : 'text-primary', okClass: danger ? 'btn-danger' : 'btn-primary' })).ok;
+export const confirmBox = async (title, text, { danger = false, okText = 'Confirm', cancelText = 'Cancel' } = {}) => (await dialog({ title, text, okText, cancelText, icon: 'bi-question-circle-fill', tone: danger ? 'text-danger' : 'text-primary', okClass: danger ? 'btn-danger' : 'btn-primary' })).ok;
 export const promptBox = async (title, text, type = 'password') => { const r = await dialog({ title, text, input: type, icon: 'bi-shield-lock-fill', okText: 'Continue' }); return r.ok ? r.value : null; };
 
 // ---------- Arabic-only name fields ----------

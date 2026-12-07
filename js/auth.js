@@ -53,7 +53,7 @@ let idleTimer = null, hiddenAt = 0, idleOn = false;
 const bump = () => { clearTimeout(idleTimer); idleTimer = setTimeout(() => autoLogout('You were signed out after a period of inactivity.'), IDLE_MINUTES * 60000); };
 function onVisibility() {
   if (document.hidden) { hiddenAt = Date.now(); return; }
-  if (hiddenAt && Date.now() - hiddenAt > HIDDEN_MINUTES * 60000) autoLogout('You were signed out because the app stayed in the background.'); else bump();
+  if (HIDDEN_MINUTES && hiddenAt && Date.now() - hiddenAt > HIDDEN_MINUTES * 60000) autoLogout('You were signed out because the app stayed in the background.'); else bump();
   hiddenAt = 0;
 }
 function startIdle() { if (idleOn) return; idleOn = true; ['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach(ev => window.addEventListener(ev, bump, { passive: true, capture: true })); document.addEventListener('visibilitychange', onVisibility); bump(); }

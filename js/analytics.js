@@ -32,6 +32,8 @@ export function previousRange(kind, start, end) {
 }
 
 // ---- normalisation ----
+let doctorAliases = {};
+export const setDoctorAliases = (m) => { doctorAliases = m && typeof m === 'object' ? m : {}; };
 export function normalize(o) {
   const status = statusKey(o);
   const sent = status !== 'not_sent';
@@ -44,7 +46,7 @@ export function normalize(o) {
   const responseHours = (answered && createdMs && labMs && labMs >= createdMs) ? (labMs - createdMs) / HOUR : null;
   return {
     id: o.id, raw: o, status, sent, timing, reason,
-    ward: String(o.ward || '').trim(), doctor: String(o.doctorName || '').trim(), patient: String(o.patientName || '').trim(), date: String(o.orderDate || ''),
+    ward: String(o.ward || '').trim(), doctor: (() => { const d = String(o.doctorName || '').trim(); return Object.prototype.hasOwnProperty.call(doctorAliases, d) ? doctorAliases[d] : d; })(), patient: String(o.patientName || '').trim(), date: String(o.orderDate || ''),
     details: o.notSentDetails || '', createdMs, responseHours, answered, labReason: o.labReason || null
   };
 }

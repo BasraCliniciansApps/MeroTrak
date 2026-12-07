@@ -347,3 +347,14 @@ button, .btn, select, input { touch-action: manipulation; }
 .seg-grid button.active { background: var(--teal-50); border-color: var(--teal-600); }
 .order-meta .age-row { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .data-table .ci { white-space: nowrap; }
+
+/* physician review */
+.dr-list { max-height: none; }
+.dr-list li { align-items: flex-start; }
+.dr-list .t { font-weight: 700; }
+.dr-list .sub { color: var(--slate-500); font-size: .75rem; margin-top: 2px; }
+.dr-list li.similar { background: #fff8eb; }
+.dr-list .badge-sim { display: inline-block; margin-top: 4px; font-size: .6875rem; font-weight: 700; color: #92560a; background: #fdebc8; border-radius: 6px; padding: 1px 6px; }
+.dr-list .acts .btn { white-space: nowrap; }
+.dr-sub { font-size: .8125rem; font-weight: 700; margin: 16px 0 6px; color: var(--slate-600); }
+.dr-from { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--slate-50, #f6f8fa); font-weight: 700; margin-bottom: 10px; }

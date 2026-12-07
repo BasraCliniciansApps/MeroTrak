@@ -57,7 +57,8 @@ with sync_playwright() as p:
     page.click('#f_doctor'); page.wait_for_timeout(100)
     check(page.locator('#doctorComboList .combo-item').count() == 2, 'physician combo lists managed physicians')
     page.fill('#f_doctor', 'طبيب غير موجود'); page.click('#orderSubmit'); page.wait_for_timeout(300)
-    check('Select a physician from the list' in page.inner_text('[data-error-for="f_doctor"]'), 'physician outside list rejected')
+    check(page.inner_text('[data-error-for="f_doctor"]').strip() == '', 'a new physician name is not rejected')
+    check('طبيب غير موجود' not in page.evaluate("JSON.stringify(window.__store.docs['settings/lab_config'].physicians)"), 'nothing is added to the list until the request is valid')
     page.fill('#f_doctor', ''); page.click('#f_doctor'); page.click('#doctorComboList .combo-item:has-text("أحمد علي")')
     check(page.input_value('#f_doctor') == 'أحمد علي', 'physician picked from list')
     page.select_option('#f_ward', index=1)
@@ -87,6 +88,35 @@ with sync_playwright() as p:
     # repeat action copies patient, physician and ward but not the sample status
     page.locator('.order-card [data-act="repeat"]').first.click(); page.wait_for_timeout(300)
     check(page.input_value('#f_sample') == '' and page.input_value('#f_patient') != '', 'repeat copies details but leaves the sample status empty')
+
+    # ---------- new physicians typed on the form, similar-name prompt, review and merge ----------
+    def phys(): return json.loads(page.evaluate("JSON.stringify(window.__store.docs['settings/lab_config'].physicians)"))
+    def fill_order(patient, doctor):
+        page.fill('#f_patient', patient); page.fill('#f_doctor', doctor); page.keyboard.press('Escape')
+        page.select_option('#f_ward', index=1); pick(page, 'f', 'sent_before')
+    fill_order('مريض اول جديد', 'طبيب جديد تماما'); page.click('#orderSubmit'); page.wait_for_timeout(600)
+    check('طبيب جديد تماما' in phys() and not page.is_visible('#dlg'), 'a brand-new physician is added to the list on submit')
+    fill_order('مريض ثاني جديد', 'احمد علي حسن'); page.click('#orderSubmit'); page.wait_for_timeout(500)
+    check(page.is_visible('#dlg') and 'Similar physician' in page.inner_text('#dlgTitle'), 'similar physician prompt shown')
+    page.click('#dlgOk'); page.wait_for_timeout(600)
+    check(page.evaluate("Object.values(window.__store.docs).some(d => d.patientName === 'مريض ثاني جديد' && d.doctorName === 'أحمد علي')") and 'احمد علي حسن' not in phys(), 'choosing the listed name uses it and adds nothing')
+    fill_order('مريض ثالث جديد', 'احمد علي حسن'); page.click('#orderSubmit'); page.wait_for_timeout(500)
+    page.click('#dlgCancel'); page.wait_for_timeout(700)
+    check('احمد علي حسن' in phys(), 'add as new keeps the typed spelling')
+    # similar patient name (third name missing) in the same ward shows the inline hint
+    page.fill('#f_patient', 'مريض ثاني'); page.dispatch_event('#f_patient', 'change'); page.wait_for_timeout(200)
+    check(page.is_visible('#dupWarn') and 'similar name' in page.inner_text('#dupWarn').lower(), 'near-duplicate patient name hint shown')
+    page.fill('#f_patient', ''); page.fill('#f_doctor', '')
+    # review: similar names grouped, merge into the correct spelling, statistics use the merged name
+    page.click('#btnSettings'); page.wait_for_timeout(500); page.click('#reviewDoctors'); page.wait_for_timeout(1200)
+    check(page.is_visible('#docReviewModal') and page.locator('#drList li.similar').count() >= 2, 'review lists similar names together')
+    check('Intensive' in page.inner_text('#drList') or 'Pediatrics' in page.inner_text('#drList') or 'Internal' in page.inner_text('#drList') or 'Orthopedics' in page.inner_text('#drList') or 'ward' in page.inner_text('#drList').lower() or 'total' in page.inner_text('#drList'), 'review shows ward and volume')
+    page.locator('#drList li:has-text("احمد علي حسن") [data-merge]').click(); page.wait_for_timeout(300)
+    page.click('#drCandidates li:has-text("أحمد علي") [data-to]'); page.wait_for_timeout(500)
+    check(page.is_visible('#dlg') and 'Merge' in page.inner_text('#dlgTitle'), 'merge asks for confirmation'); page.click('#dlgOk'); page.wait_for_timeout(900)
+    check(page.evaluate("window.__store.docs['settings/lab_config'].doctorAliases['احمد علي حسن']") == 'أحمد علي' and 'احمد علي حسن' not in phys(), 'merge stores the alias and removes the variant from the list')
+    check('counted as' in page.inner_text('#drMerged'), 'merged names listed with undo')
+    page.click('#docReviewModal .btn-close'); page.wait_for_timeout(700); page.click('#settingsModal .btn-close'); page.wait_for_timeout(500)
 
     # ---------- edit legacy: name unchanged is allowed, delete asks confirmation ----------
     check(page.locator('.order-card [data-act="del"]').count() >= 1, 'own recent order shows edit/delete')

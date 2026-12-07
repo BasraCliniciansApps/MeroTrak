@@ -56,7 +56,7 @@ with sync_playwright() as p:
     # idle sign-out on shared phones
     try:
         ctx, page, errs = new_page(browser, clock=True); login(page, 'admin')
-        page.fill('#f_patient', 'مريض خاص'); page.clock.fast_forward('16:00'); page.wait_for_timeout(800)
+        page.fill('#f_patient', 'مريض خاص'); page.clock.fast_forward('61:00'); page.wait_for_timeout(800)
         check(page.is_visible('#appLogin') and 'inactivity' in page.inner_text('#appLoginError') and page.input_value('#f_patient') == '', 'idle sign-out after the limit, form cleared')
         ctx.close()
     except Exception as e:

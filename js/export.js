@@ -25,7 +25,7 @@ export function exportRow(o, withNames) {
   const timing = sk === 'not_sent' ? '' : (TIMING[n.timing] || '');
   const culture = sk === 'not_sent' ? 'No' : (CULTURE[n.timing] || '');
   return [
-    o.id || '', o.orderDate || '', iso(created), wardLabel(o.ward), o.ward || '', o.doctorName || '', ...(withNames ? [o.patientName || ''] : []),
+    o.id || '', o.orderDate || '', iso(created), wardLabel(o.ward), o.ward || '', n.doctor || '', ...(withNames ? [o.patientName || ''] : []),
     timing, culture, STATUS_META[sk].label, o.labReason ? labReasonLabel(o.labReason) : '', o.labNote || '', reason, det, period, hour, sampleType,
     o.labBy || '', iso(lab), n.responseHours != null ? n.responseHours.toFixed(2) : '', cd ? DAYS[cd.getDay()] : '', cd ? String(cd.getHours()).padStart(2, '0') : '', o.isArchived ? 'Yes' : 'No'
   ];

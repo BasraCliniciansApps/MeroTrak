@@ -1,6 +1,6 @@
 // Settings modal: wards, physicians, preferences, archive, account.
 import { F, settingsRef } from './fb.js';
-import { wardLabel, cleanName, isValidName, esc } from './config.js';
+import { wardLabel, cleanName, isValidName, esc, similarName } from './config.js';
 import { addDays } from './analytics.js';
 import { localDateStr } from './config.js';
 import * as data from './data.js';
@@ -26,7 +26,70 @@ const fillPrefs = () => {
   $('setDupDays').value = String(data.settings.dupDays); $('setLabWarn').value = String(data.settings.labWarnH); $('setLabCrit').value = String(data.settings.labCritH); $('setAlerts').checked = alertsEnabled();
 };
 
+
+// ---------- physician review: ward and volume per name, similar names grouped, merge into the correct spelling ----------
+let reviewing = false;
+const ov = async (fn) => { reviewing = false; try { return await over('docReviewModal', fn); } finally { reviewing = true; } };
+async function loadReview() {
+  const docs = await withProgress(() => data.fetchRange(addDays(localDateStr(), -365), localDateStr()));
+  const stat = new Map(); // raw name -> { n, wards: Map }
+  for (const o of docs.filter(data.isCounted)) {
+    const n = cleanName(o.doctorName); if (!n) continue; const r = stat.get(n) || { n: 0, wards: new Map() }; r.n++; r.wards.set(o.ward, (r.wards.get(o.ward) || 0) + 1); stat.set(n, r);
+  }
+  const al = data.settings.doctorAliases;
+  const names = [...new Set([...data.settings.physicians, ...stat.keys()])].filter(n => !Object.prototype.hasOwnProperty.call(al, n));
+  // group names that look alike (union-find)
+  const par = names.map((_, i) => i); const find = (i) => par[i] === i ? i : (par[i] = find(par[i]));
+  for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) if (similarName(names[i], names[j])) par[find(i)] = find(j);
+  const groups = new Map(); names.forEach((n, i) => { const g = find(i); (groups.get(g) || groups.set(g, []).get(g)).push(n); });
+  const rows = [...groups.values()].sort((a, b) => (b.length > 1) - (a.length > 1) || a[0].localeCompare(b[0], 'ar'));
+  return { stat, rows, names };
+}
+const wardText = (r) => { if (!r) return 'No requests in the last 12 months'; const w = [...r.wards.entries()].sort((a, b) => b[1] - a[1]); return w.slice(0, 3).map(([k, v]) => `${wardLabel(k)} (${v})`).join(' · ') + ` · ${r.n} total`; };
+async function renderReview() {
+  const { stat, rows, names } = await loadReview(); reviewNames = names;
+  $('drList').innerHTML = rows.map(g => g.sort((a, b) => ((stat.get(b) || {}).n || 0) - ((stat.get(a) || {}).n || 0)).map(n => `<li class="${g.length > 1 ? 'similar' : ''}"><div class="grow"><div class="t rtl" dir="auto">${esc(n)}</div><div class="sub">${esc(wardText(stat.get(n)))}</div>${g.length > 1 ? '<span class="badge-sim">Similar names</span>' : ''}</div><div class="acts"><button class="btn btn-sm btn-outline-primary" data-merge="${esc(n)}">Merge into…</button></div></li>`).join('')).join('');
+  const al = Object.entries(data.settings.doctorAliases);
+  $('drMergedHead').classList.toggle('d-none', !al.length);
+  $('drMerged').innerHTML = al.map(([f, t]) => `<li><div class="grow"><div class="t rtl" dir="auto">${esc(f)}</div><div class="sub rtl" dir="auto">counted as: ${esc(t)}</div></div><div class="acts"><button class="btn btn-sm btn-outline-secondary" data-undo="${esc(f)}">Undo</button></div></li>`).join('');
+}
+let reviewNames = [], mergeFrom = '';
+function showPick(from) {
+  mergeFrom = from; $('drMain').classList.add('d-none'); $('drPick').classList.remove('d-none'); $('drTitle').textContent = 'Merge into';
+  $('drFrom').textContent = from; $('drSearch').value = ''; renderCandidates();
+}
+function renderCandidates() {
+  const q = cleanName($('drSearch').value); let c = reviewNames.filter(n => n !== mergeFrom && (!q || n.includes(q)));
+  c.sort((a, b) => (similarName(b, mergeFrom) - similarName(a, mergeFrom)) || a.localeCompare(b, 'ar'));
+  $('drCandidates').innerHTML = c.map(n => `<li><div class="grow"><div class="t rtl" dir="auto">${esc(n)}</div>${similarName(n, mergeFrom) ? '<span class="badge-sim">Similar</span>' : ''}</div><div class="acts"><button class="btn btn-sm btn-primary" data-to="${esc(n)}">Use this</button></div></li>`).join('') || '<li class="text-muted small">No other names.</li>';
+}
+function initReview() {
+  const back = () => { $('drMain').classList.remove('d-none'); $('drPick').classList.add('d-none'); $('drTitle').textContent = 'Review physicians'; };
+  $('reviewDoctors').onclick = async () => {
+    await hideModal('settingsModal'); reviewing = true; back(); $('drList').innerHTML = ''; $('drMerged').innerHTML = ''; modal('docReviewModal').show();
+    try { await renderReview(); } catch (e) { toast('Could not read records.', false); }
+  };
+  $('docReviewModal').addEventListener('hidden.bs.modal', () => { if (reviewing && session.uid) modal('settingsModal').show(); reviewing = false; });
+  $('drBack').onclick = back; $('drSearch').addEventListener('input', renderCandidates);
+  $('drList').addEventListener('click', (e) => { const b = e.target.closest('[data-merge]'); if (b) showPick(b.dataset.merge); });
+  $('drCandidates').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-to]'); if (!b) return; const to = b.dataset.to, from = mergeFrom;
+    await ov(async () => {
+      if (!(await confirmBox('Merge physician names', `Count "${from}" as "${to}" in statistics from now on? Existing records are not changed and this can be undone.`, { okText: 'Merge' }))) return;
+      try { await withProgress(() => data.mergeDoctor(from, to)); toast('Names merged.'); back(); await renderReview(); } catch (err) { toast('Could not save the merge.', false); }
+    });
+  });
+  $('drMerged').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-undo]'); if (!b) return; const f = b.dataset.undo;
+    await ov(async () => {
+      if (!(await confirmBox('Undo merge', `Count "${f}" separately again?`, { okText: 'Undo merge' }))) return;
+      try { await withProgress(() => data.undoMerge(f)); toast('Merge undone.'); await renderReview(); } catch (err) { toast('Could not save.', false); }
+    });
+  });
+}
+
 export function initSettings() {
+  initReview();
   wireNameField($('newDoctor'));
   data.on('settings', () => { renderWards(); renderDoctors(); fillPrefs(); });
   $('btnSettings').onclick = () => {

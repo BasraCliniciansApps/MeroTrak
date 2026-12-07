@@ -1,7 +1,7 @@
 // Data layer: live listeners (recent window + pending), range fetches for statistics, settings, writes.
 import { F, db, ordersCol, settingsRef } from './fb.js';
 import { DEFAULT_WARDS } from './legacy.js';
-import { addDays, toMs } from './analytics.js';
+import { addDays, toMs, setDoctorAliases } from './analytics.js';
 import { localDateStr } from './config.js';
 
 const handlers = {};
@@ -9,7 +9,7 @@ export const on = (ev, fn) => { (handlers[ev] = handlers[ev] || []).push(fn); };
 const emit = (ev, ...a) => (handlers[ev] || []).forEach(f => { try { f(...a); } catch (e) { console.error(e); } });
 
 export const WINDOW_DAYS = 14; // recent history kept live (must exceed the duplicate window); older data is fetched on demand
-export const settings = { wards: [...DEFAULT_WARDS], physicians: [], dupDays: 2, labWarnH: 6, labCritH: 24 };
+export const settings = { wards: [...DEFAULT_WARDS], physicians: [], doctorAliases: {}, dupDays: 2, labWarnH: 6, labCritH: 24 };
 export const state = { ordersReady: false, settingsReady: false, windowStart: '' };
 
 const win = new Map(), pend = new Map(), extra = new Map();
@@ -33,6 +33,7 @@ export function startData({ lab = false } = {}) {
     const d = snap.exists() ? snap.data() : {};
     settings.wards = Array.isArray(d.wards) && d.wards.length ? d.wards : [...DEFAULT_WARDS];
     settings.physicians = Array.isArray(d.physicians) ? [...d.physicians].sort((a, b) => a.localeCompare(b, 'ar')) : [];
+    settings.doctorAliases = d.doctorAliases && typeof d.doctorAliases === 'object' ? { ...d.doctorAliases } : {}; setDoctorAliases(settings.doctorAliases);
     settings.dupDays = Number.isFinite(d.dupDays) ? d.dupDays : 2;
     settings.labWarnH = Number.isFinite(d.labWarnH) ? d.labWarnH : 6; settings.labCritH = Number.isFinite(d.labCritH) ? d.labCritH : 24;
     state.settingsReady = true; emit('settings');
@@ -76,6 +77,22 @@ export async function mutateList(field, fn) {
   try { const snap = await F.getDoc(settingsRef); const v = snap.exists() ? snap.data()[field] : null; cur = Array.isArray(v) && (v.length || field !== 'wards') ? v : (field === 'wards' ? [...settings.wards] : []); }
   catch (e) { cur = [...settings[field]]; }
   const next = fn([...cur]); return F.setDoc(settingsRef, { [field]: next }, { merge: true });
+}
+// Merge a spelling variant into the correct physician name. Records are untouched; statistics read the alias map.
+export async function mergeDoctor(from, to) {
+  let list = [...settings.physicians], al = { ...settings.doctorAliases };
+  try { const snap = await F.getDoc(settingsRef); if (snap.exists()) { const d = snap.data(); list = Array.isArray(d.physicians) ? [...d.physicians] : list; al = d.doctorAliases && typeof d.doctorAliases === 'object' ? { ...d.doctorAliases } : al; } } catch (e) {}
+  Object.keys(al).forEach(k => { if (al[k] === from) al[k] = to; });
+  al[from] = to; delete al[to];
+  if (!list.includes(to)) list.push(to);
+  list = list.filter(n => n !== from).sort((a, b) => a.localeCompare(b, 'ar'));
+  return F.updateDoc(settingsRef, { physicians: list, doctorAliases: al });
+}
+export async function undoMerge(from) {
+  let list = [...settings.physicians], al = { ...settings.doctorAliases };
+  try { const snap = await F.getDoc(settingsRef); if (snap.exists()) { const d = snap.data(); list = Array.isArray(d.physicians) ? [...d.physicians] : list; al = d.doctorAliases && typeof d.doctorAliases === 'object' ? { ...d.doctorAliases } : al; } } catch (e) {}
+  delete al[from]; if (!list.includes(from)) list.push(from); list.sort((a, b) => a.localeCompare(b, 'ar'));
+  return F.updateDoc(settingsRef, { physicians: list, doctorAliases: al });
 }
 export const updateOrder = (id, patch) => F.updateDoc(F.doc(db, 'meropenem_orders', id), patch);
 // The id is chosen by the caller so that a retry of the same submission can never create a second record.

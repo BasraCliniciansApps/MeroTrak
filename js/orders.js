@@ -1,5 +1,5 @@
 // Register (new request, list, edit, delete) and the laboratory worklist.
-import { STATUSES, STATUS_META, statusKey, SAMPLE_TYPES, REASONS, LAB_REASONS, labReasonLabel, NOTE_MAX, LAB_NOTE_MAX, wardLabel, fmtDate, fmtDateTime, fmtHours, localDateStr, esc, cleanName, normName } from './config.js';
+import { STATUSES, STATUS_META, statusKey, SAMPLE_TYPES, REASONS, LAB_REASONS, labReasonLabel, NOTE_MAX, LAB_NOTE_MAX, wardLabel, fmtDate, fmtDateTime, fmtHours, localDateStr, esc, cleanName, normName, similarName } from './config.js';
 import { SERVICE_TIMINGS, SERVICE_TIME_TOKEN, buildServiceDetails, parseServiceDetails } from './legacy.js';
 import { toMs, addDays } from './analytics.js';
 import { auth } from './fb.js';
@@ -7,7 +7,7 @@ import { F } from './fb.js';
 import * as data from './data.js';
 import { session, hasPerm } from './auth.js';
 import { notifyNew, setTitleCount } from './alerts.js';
-import { $, alertBox, confirmBox, setBusy, withProgress, withTimeout, shareText, toast, modal, hideModal, showModal, validateName, wireNameField, setFieldError, createCombo, createMultiSelect, emptyState, skeletons } from './ui.js';
+import { $, alertBox, confirmBox, over, setBusy, withProgress, withTimeout, shareText, toast, modal, hideModal, showModal, validateName, wireNameField, setFieldError, createCombo, createMultiSelect, emptyState, skeletons } from './ui.js';
 
 const PAGE = 20; let shown = PAGE; let msWard, msStatus, msLabWard, activeLabId = null; let labSort = 'age';
 const deviceId = (() => { let d = localStorage.getItem('merotrak_device_id'); if (!d) { d = 'dev_' + Math.random().toString(36).slice(2, 11) + '_' + Date.now(); localStorage.setItem('merotrak_device_id', d); } return d; })();
@@ -89,7 +89,7 @@ export function refreshLists() {
   msWard.setItems([...seen].map(w => ({ value: w, label: wardLabel(w) })).sort((a, b) => a.label.localeCompare(b.label)));
   msLabWard.setItems([...seen].map(w => ({ value: w, label: wardLabel(w) })).sort((a, b) => a.label.localeCompare(b.label)));
   const hint = $('doctorHint'); const n = data.settings.physicians.length;
-  hint.classList.remove('d-none'); hint.textContent = n ? 'Select a physician from the list.' : 'The physician list is empty. Type the name in Arabic.';
+  hint.classList.remove('d-none'); hint.textContent = n ? 'Pick from the list, or type a new name to add it.' : 'The physician list is empty. Type the name in Arabic.';
 }
 
 // ---------- remembered ward and physician (per user, on this device) ----------
@@ -126,10 +126,31 @@ function findDuplicates(name, date) {
   const win = data.settings.dupDays; if (!win) return []; const key = normName(name);
   return data.allOrders().filter(o => data.isCounted(o) && normName(o.patientName) === key && o.orderDate && Math.abs(parseDay(o.orderDate) - parseDay(date)) <= win * 86400000);
 }
+// Same first two names (for example the third name or surname was left out) in the same ward within the window.
+function findNear(name, date, ward) {
+  const win = data.settings.dupDays; if (!win || !ward) return []; const key = normName(name);
+  return data.allOrders().filter(o => data.isCounted(o) && o.ward === ward && o.patientName && normName(o.patientName) !== key && similarName(o.patientName, name) && o.orderDate && Math.abs(parseDay(o.orderDate) - parseDay(date)) <= win * 86400000);
+}
 function updateDupWarn() {
-  const n = cleanName($('f_patient').value); const d = n && $('f_date').value ? findDuplicates(n, $('f_date').value) : []; const w = $('dupWarn');
-  w.classList.toggle('d-none', !d.length);
-  if (d.length) w.textContent = `This patient already has ${d.length} request(s) within ${data.settings.dupDays} day(s):\n` + d.slice(0, 3).map(o => `${fmtDate(o.orderDate)} · ${wardLabel(o.ward)} · ${STATUS_META[statusKey(o)].label}`).join('\n');
+  const n = cleanName($('f_patient').value); const date = $('f_date').value; const d = n && date ? findDuplicates(n, date) : []; const near = n && date ? findNear(n, date, $('f_ward').value) : []; const w = $('dupWarn');
+  w.classList.toggle('d-none', !d.length && !near.length);
+  const parts = [];
+  if (d.length) parts.push(`This patient already has ${d.length} request(s) within ${data.settings.dupDays} day(s):\n` + d.slice(0, 3).map(o => `${fmtDate(o.orderDate)} · ${wardLabel(o.ward)} · ${STATUS_META[statusKey(o)].label}`).join('\n'));
+  if (near.length) parts.push('A similar name was already requested in this ward. Check whether it is the same patient:\n' + near.slice(0, 3).map(o => `${cleanName(o.patientName)} · ${fmtDate(o.orderDate)}`).join('\n'));
+  w.textContent = parts.join('\n\n');
+}
+// A physician typed in full is added to the list; a similar listed name is offered first so spelling variants do not multiply.
+async function resolveDoctor(inputId, modalId) {
+  const el = $(inputId); let name = cleanName(el.value); if (!name) return name;
+  const al = data.settings.doctorAliases; if (Object.prototype.hasOwnProperty.call(al, name)) { name = al[name]; el.value = name; }
+  const list = data.settings.physicians; if (list.includes(name)) return name;
+  const sim = list.find(n => similarName(n, name));
+  if (sim) {
+    const ask = () => confirmBox('Similar physician already listed', `Listed: "${sim}"\nTyped: "${name}"\n\nUse the listed name?`, { okText: 'Use listed name', cancelText: 'Add as new' });
+    if (modalId ? await over(modalId, ask) : await ask()) { el.value = sim; return sim; }
+  }
+  try { await withTimeout(data.mutateList('physicians', (l) => l.includes(name) ? l : [...l, name].sort((a, b) => a.localeCompare(b, 'ar'))), 6000); } catch (e) { /* the request is still saved; the name can be reviewed in Settings */ }
+  return name;
 }
 function focusFirstError(root) {
   const el = [...root.querySelectorAll('.field-error')].find(x => x.textContent.trim()); if (!el) return;
@@ -161,8 +182,6 @@ async function submitOrder(e) {
   let ok = true;
   ok = validateName($('f_patient'), { label: 'Patient name' }) && ok;
   ok = validateName($('f_doctor'), { label: 'Physician' }) && ok;
-  const doc = cleanName($('f_doctor').value);
-  if (cleanName($('f_doctor').value) && data.settings.physicians.length && !data.settings.physicians.includes(doc)) { setFieldError('f_doctor', 'Select a physician from the list.'); ok = false; }
   if (!$('f_ward').value) { setFieldError('f_ward', 'Select the ward.'); ok = false; } else setFieldError('f_ward', '');
   const date = $('f_date').value;
   if (!date) { setFieldError('f_date', 'Select the request date.'); ok = false; } else if (date > localDateStr()) { setFieldError('f_date', 'The date cannot be in the future.'); ok = false; } else setFieldError('f_date', '');
@@ -176,6 +195,7 @@ async function submitOrder(e) {
     if (!go) return;
   }
   const btn = $('orderSubmit'); setBusy(btn, true, 'Submitting');
+  const doc = await resolveDoctor('f_doctor');
   const sig = formSig(); const id = (pendingWrite && pendingWrite.sig === sig) ? pendingWrite.id : data.autoId();
   try {
     // The same id is reused while the form is unchanged, so tapping Submit again can never create a second record.
@@ -371,12 +391,13 @@ async function saveEdit(e) {
   // Legacy records keep their stored names unless the user actually changes them.
   const changedP = cleanName($('e_patient').value) !== cleanName(o.patientName), changedD = cleanName($('e_doctor').value) !== cleanName(o.doctorName);
   if (changedP || !cleanName(o.patientName)) ok = validateName($('e_patient'), { label: 'Patient name' }) && ok; else setFieldError('e_patient', '');
-  if (changedD || !cleanName(o.doctorName)) { ok = validateName($('e_doctor'), { label: 'Physician' }) && ok; if (ok && data.settings.physicians.length && !data.settings.physicians.includes(cleanName($('e_doctor').value))) { setFieldError('e_doctor', 'Select a physician from the list.'); ok = false; } } else setFieldError('e_doctor', '');
+  if (changedD || !cleanName(o.doctorName)) ok = validateName($('e_doctor'), { label: 'Physician' }) && ok; else setFieldError('e_doctor', '');
   if (!$('e_ward').value || !$('e_date').value) { ok = false; await alertBox('Check the form', 'Ward and date are required.', false); }
   const s = readSample('e'); ok = s.ok && ok; if (!ok) return;
   const btn = $('editSave'); setBusy(btn, true, 'Saving');
   try {
-    await withProgress(() => data.updateOrder(id, { patientName: cleanName($('e_patient').value), doctorName: cleanName($('e_doctor').value), ward: $('e_ward').value, orderDate: $('e_date').value, ...s.data }));
+    const edoc = (changedD || !cleanName(o.doctorName)) ? await resolveDoctor('e_doctor', 'editModal') : cleanName($('e_doctor').value);
+    await withProgress(() => data.updateOrder(id, { patientName: cleanName($('e_patient').value), doctorName: edoc, ward: $('e_ward').value, orderDate: $('e_date').value, ...s.data }));
     data.patchLocal(id, {}); await hideModal('editModal'); toast('Request updated.');
   } catch (err) { await alertBox('Not saved', 'The server rejected the change. The 24-hour edit window may have ended.', false); } finally { setBusy(btn, false); }
 }
@@ -391,8 +412,8 @@ export function initOrders() {
   $('orderSampleBlock').innerHTML = sampleBlockHtml('f'); $('editSampleBlock').innerHTML = sampleBlockHtml('e'); bindSampleBlock('f'); bindSampleBlock('e');
   ['f_patient', 'f_doctor', 'e_patient', 'e_doctor'].forEach(id => wireNameField($(id)));
   createCombo($('f_patient'), $('patientComboList'), { getItems: recentPatients, minChars: 1, limit: 6, onPick: () => { if (!cleanName($('f_doctor').value)) $('f_doctor').focus(); } });
-  createCombo($('f_doctor'), $('doctorComboList'), { getItems: doctorChoices, emptyText: 'No matching physician. Ask an administrator to add it.' });
-  createCombo($('e_doctor'), $('editDoctorComboList'), { getItems: () => data.settings.physicians, emptyText: 'No matching physician. Ask an administrator to add it.' });
+  createCombo($('f_doctor'), $('doctorComboList'), { getItems: doctorChoices, emptyText: 'New name. It will be added to the list when you submit.' });
+  createCombo($('e_doctor'), $('editDoctorComboList'), { getItems: () => data.settings.physicians, emptyText: 'New name. It will be added to the list when you save.' });
   msWard = createMultiSelect($('msOrderWard'), { noun: 'wards', onChange: () => { shown = PAGE; renderList(); } });
   msStatus = createMultiSelect($('msOrderStatus'), { noun: 'statuses', searchable: false, onChange: () => { shown = PAGE; renderList(); } });
   msLabWard = createMultiSelect($('msLabWard'), { noun: 'wards', onChange: renderLab });
@@ -404,11 +425,7 @@ export function initOrders() {
   $('f_doctor').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.defaultPrevented) { e.preventDefault(); if (!$('f_ward').value) $('f_ward').focus(); } });
   // Check on leaving a field, not only on submit.
   $('f_patient').addEventListener('blur', () => { if (cleanName($('f_patient').value)) validateName($('f_patient'), { label: 'Patient name' }); updateDupWarn(); });
-  $('f_doctor').addEventListener('blur', () => setTimeout(() => {
-    const v = cleanName($('f_doctor').value); if (!v) return; const list = data.settings.physicians; if (!list.length || list.includes(v)) return;
-    const m = list.filter(n => n.includes(v)); if (m.length === 1) { $('f_doctor').value = m[0]; setFieldError('f_doctor', ''); } else setFieldError('f_doctor', 'Select a physician from the list.');
-  }, 120));
-  $('f_ward').addEventListener('change', () => setFieldError('f_ward', ''));
+  $('f_ward').addEventListener('change', () => { setFieldError('f_ward', ''); updateDupWarn(); });
   $('f_patient').addEventListener('change', updateDupWarn); $('f_date').addEventListener('change', updateDupWarn);
   $('filterToggle').onclick = () => { const b = $('filterBody'); const open = b.classList.toggle('d-none') === false; $('filterToggle').setAttribute('aria-expanded', String(open)); };
   let t; $('searchInput').addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { shown = PAGE; renderList(); }, 150); });

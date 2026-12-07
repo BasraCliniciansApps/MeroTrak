@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { isValidName, NAME_RE, NAME_STRIP_RE, normName } from '../js/config.js';
-import { normalize, computeMetrics, computeQuality, wilson, buildTrend, previousRange, monthRange, toCsv, applyFilters, daysBetween } from '../js/analytics.js';
+import { isValidName, NAME_RE, NAME_STRIP_RE, normName, similarName } from '../js/config.js';
+import { normalize, computeMetrics, computeQuality, setDoctorAliases, wilson, buildTrend, previousRange, monthRange, toCsv, applyFilters, daysBetween } from '../js/analytics.js';
 import { buildServiceDetails, parseServiceDetails } from '../js/legacy.js';
 
 // Arabic-only names
@@ -62,3 +62,17 @@ assert.equal(daysBetween('2026-03-01', '2026-03-01'), 1);
 // csv
 assert.equal(toCsv(['a', 'b'], [['x,y', 'he said "hi"'], ['l1\nl2', '=cmd']]), '﻿a,b\r\n"x,y","he said ""hi"""\r\n"l1\nl2",\'=cmd\r\n');
 console.log('unit tests passed');
+
+// similar names: missing third name, hamza/yaa variants, titles, one-letter typo; different people stay apart
+assert.ok(similarName('أحمد علي', 'احمد علي حسن'));
+assert.ok(similarName('د احمد علي', 'أحمد علي'));
+assert.ok(similarName('محمد علي حسين', 'محمد علي'));
+assert.ok(similarName('عبدالله كاظم', 'عبدالله كاضم'));
+assert.ok(!similarName('أحمد علي', 'أحمد كاظم'));
+assert.ok(!similarName('محمد', 'محمد علي'));
+// merged physician names are counted under the correct spelling
+setDoctorAliases({ 'احمد علي حسن': 'أحمد علي' });
+assert.equal(normalize({ doctorName: 'احمد علي حسن', status: 'pending' }).doctor, 'أحمد علي');
+assert.equal(normalize({ doctorName: 'سعد', status: 'pending' }).doctor, 'سعد');
+setDoctorAliases({});
+console.log('similar-name and alias tests passed');

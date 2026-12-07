@@ -291,6 +291,27 @@
     </div></div></div>
   </div>
 
+  <!-- ===== Review physicians ===== -->
+  <div class="modal fade" id="docReviewModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+      <div class="modal-header"><h2 class="modal-title" id="drTitle">Review physicians</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body">
+        <div id="drMain">
+          <p class="text-muted small mb-2">Physician with ward and number of requests (last 12 months). Names that look alike are marked.</p>
+          <ul class="list-ui dr-list" id="drList"></ul>
+          <h3 class="dr-sub d-none" id="drMergedHead">Merged names</h3>
+          <ul class="list-ui dr-list" id="drMerged"></ul>
+        </div>
+        <div id="drPick" class="d-none">
+          <div class="dr-from" id="drFrom" dir="auto"></div>
+          <input type="search" id="drSearch" class="form-control mb-2" placeholder="Search the correct name">
+          <ul class="list-ui dr-list" id="drCandidates"></ul>
+          <button type="button" class="btn btn-outline-secondary w-100 mt-3" id="drBack">Back</button>
+        </div>
+      </div>
+    </div></div>
+  </div>
+
   <!-- ===== Edit request ===== -->
   <div class="modal fade" id="editModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
     <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
@@ -393,8 +414,9 @@
           <div class="field-error" data-error-for="newDoctor"></div>
           <input type="search" id="doctorSearch" class="form-control mb-2" placeholder="Search physicians">
           <ul class="list-ui" id="doctorsList"></ul>
+          <button class="btn btn-outline-primary w-100 mt-2" id="reviewDoctors"><i class="bi bi-intersect me-2"></i>Review and merge similar names</button>
           <button class="btn btn-outline-secondary w-100 mt-2" id="importDoctors"><i class="bi bi-box-arrow-in-down me-2"></i>Import physicians from existing requests</button>
-          <ul class="hint-list mt-2"><li>Requests can only use physicians in this list once it has entries.</li><li>While the list is empty, names may be typed freely.</li><li>Only names in Arabic letters are imported.</li></ul>
+          <ul class="hint-list mt-2"><li>A new name typed on the request form is added here automatically.</li><li>Merging a spelling variant into the correct name updates the statistics. Records are not changed.</li><li>Only names in Arabic letters are imported.</li></ul>
         </section>
 
         <section class="set-section" data-perm="wards">

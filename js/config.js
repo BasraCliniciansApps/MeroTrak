@@ -62,8 +62,8 @@ export const labReasonLabel = (key) => { for (const s of Object.values(LAB_REASO
 
 // Small-number guard for rates (a rate from fewer requests than this is flagged) and session timeouts.
 export const MIN_N = 10;
-export const IDLE_MINUTES = 15;    // sign out after this long without interaction
-export const HIDDEN_MINUTES = 10;  // sign out when the app stayed in the background this long
+export const IDLE_MINUTES = 60;    // sign out after this long without interaction
+export const HIDDEN_MINUTES = 0;   // 0 = never sign out just because the app was in the background
 export const NOTE_MAX = 300; export const LAB_NOTE_MAX = 200;
 export const SAMPLE_TYPES =['Blood', 'Urine', 'Wound swab', 'Sputum / respiratory', 'CSF', 'Stool', 'Other'];
 
@@ -87,3 +87,21 @@ export const fmtDateTime = (d) => d ? d.toLocaleString('en-GB', { day: '2-digit'
 export const fmtHours = (h) => { if (h == null || isNaN(h)) return '—'; if (h < 1) return `${Math.round(h * 60)} min`; if (h < 48) return `${h.toFixed(1)} h`; return `${(h / 24).toFixed(1)} d`; };
 export const localDateStr = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 export const esc = (str) => (str == null ? '' : String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;'));
+
+// ---- similar-name detection (hints only; never blocks saving) ----
+const TITLES = new Set(['د', 'دكتور', 'الدكتور', 'دكتوره', 'الدكتوره']);
+export const nameTokens = (s) => { const t = normName(s).split(' ').filter(Boolean); while (t.length > 1 && TITLES.has(t[0])) t.shift(); return t; };
+const oneEdit = (a, b) => {
+  if (a === b) return true; if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1);
+  return a.length > b.length ? a.slice(i + 1) === b.slice(i) : b.slice(i + 1) === a.slice(i);
+};
+// Same name after normalisation, one name being the beginning of the other (first two words equal), or a one-letter typo.
+export function similarName(a, b) {
+  const ta = nameTokens(a), tb = nameTokens(b); if (!ta.length || !tb.length) return false;
+  const ja = ta.join(' '), jb = tb.join(' '); if (ja === jb) return true;
+  const k = Math.min(ta.length, tb.length);
+  if (k >= 2 && ta.slice(0, k).join(' ') === tb.slice(0, k).join(' ')) return true;
+  return ja.length >= 6 && oneEdit(ja, jb);
+}

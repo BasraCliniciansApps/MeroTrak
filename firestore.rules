@@ -48,6 +48,11 @@ service cloud.firestore {
     match /settings/lab_config {
       allow read: if member();
       allow write: if can('wards');
+      // A requester who types a new physician on the request form may add one name to the list, and change nothing else.
+      allow update: if can('orders')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['physicians'])
+        && request.resource.data.physicians is list
+        && request.resource.data.physicians.size() == resource.data.get('physicians', []).size() + 1;
     }
 
     match /meropenem_orders/{orderId} {

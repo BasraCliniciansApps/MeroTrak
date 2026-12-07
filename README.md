@@ -39,15 +39,17 @@ Administrators have every permission and manage users in Settings. Permissions a
 - `meropenem_orders/{id}/events/{id}`: immutable status history written by the laboratory (`status`, `by`, `byUid`, `at`, `reason`, `note`).
 - `meropenem_orders/{id}/comments/{id}`: notes between the laboratory and the requester (`text`, `byUid`, `byName`, `at`).
 - `roles/{uid}`: `role` (`admin` or `user`), `perms`, `name`, `username`, `active`.
-- `settings/lab_config`: `wards`, `physicians`, `dupDays`, `labWarnH`, `labCritH` (laboratory list colour limits, in hours).
+- `settings/lab_config`: `wards`, `physicians`, `dupDays`, `labWarnH`, `labCritH` (laboratory list colour limits, in hours), `doctorAliases` (map of merged spelling to correct name).
 
 Stored values are never renamed. Legacy values (Arabic ward names, service-gap labels) are mapped to English only for display in `js/legacy.js`.
 
 ## Behaviour worth knowing
 - **Entry:** after a request is saved the ward, physician and date stay for the next entry; the patient and sample are cleared and the cursor returns to the patient field. Recent patients appear as suggestions, and the repeat button on a card copies its details (never the sample status).
 - **Saving:** each submission has a fixed id, so a retry can never create a second record. If the server does not answer within 10 seconds the form shows a waiting note and keeps the data.
-- **Sessions:** the app signs out after `IDLE_MINUTES` without interaction and after `HIDDEN_MINUTES` in the background (both in `js/config.js`), and clears typed patient data. A deactivated or changed account takes effect immediately.
+- **Sessions:** the app signs out after `IDLE_MINUTES` (60) without interaction; `HIDDEN_MINUTES` (0 = off) can sign out after time in the background (both in `js/config.js`), and clears typed patient data. A deactivated or changed account takes effect immediately.
 - **Laboratory:** requests are coloured by waiting time (limits in Settings). Rejected and failed samples take a reason from `LAB_REASONS` in `js/config.js`. Every status change writes a history event. Sound and vibration for new requests work only while the app is open; background push would need a server.
+- **Physicians:** a new name typed on the request form is added to the list (a similar listed name is offered first). Settings > Review and merge similar names shows each name with its wards and volume; merging stores an alias (`doctorAliases` in `settings/lab_config`) that statistics and CSV use, without changing records, and can be undone.
+- **Patient names:** a warning (never a block) appears for an exact repeat, and for the same first two names in the same ward within the duplicate window.
 - **Statistics:** "Culture before antibiotics" = before / (before + after + not sent); samples with unknown timing are excluded and reported separately. Receipt rate = received / samples with a result. Rows with fewer than `MIN_N` requests are greyed and show a 95% Wilson interval. The Report button prints a one-page summary without patient names.
 - **CSV:** patient names are left out by default (a switch includes them).
 - **Statistics library:** Chart.js loads when the Statistics tab is first opened.
