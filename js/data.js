@@ -2,14 +2,14 @@
 import { F, db, ordersCol, settingsRef } from './fb.js';
 import { DEFAULT_WARDS } from './legacy.js';
 import { addDays, toMs, setDoctorAliases } from './analytics.js';
-import { localDateStr } from './config.js';
+import { localDateStr, DEFAULT_ORGANISMS } from './config.js';
 
 const handlers = {};
 export const on = (ev, fn) => { (handlers[ev] = handlers[ev] || []).push(fn); };
 const emit = (ev, ...a) => (handlers[ev] || []).forEach(f => { try { f(...a); } catch (e) { console.error(e); } });
 
 export const WINDOW_DAYS = 14; // recent history kept live (must exceed the duplicate window); older data is fetched on demand
-export const settings = { wards: [...DEFAULT_WARDS], physicians: [], doctorAliases: {}, dupDays: 2, labWarnH: 6, labCritH: 24 };
+export const settings = { wards: [...DEFAULT_WARDS], physicians: [], organisms: [...DEFAULT_ORGANISMS], doctorAliases: {}, dupDays: 2, labWarnH: 6, labCritH: 24 };
 export const state = { ordersReady: false, settingsReady: false, windowStart: '' };
 
 const win = new Map(), pend = new Map(), extra = new Map();
@@ -33,6 +33,7 @@ export function startData({ lab = false } = {}) {
     const d = snap.exists() ? snap.data() : {};
     settings.wards = Array.isArray(d.wards) && d.wards.length ? d.wards : [...DEFAULT_WARDS];
     settings.physicians = Array.isArray(d.physicians) ? [...d.physicians].sort((a, b) => a.localeCompare(b, 'ar')) : [];
+    settings.organisms = Array.isArray(d.organisms) && d.organisms.length ? d.organisms.filter(x => typeof x === 'string') : [...DEFAULT_ORGANISMS];
     settings.doctorAliases = d.doctorAliases && typeof d.doctorAliases === 'object' ? { ...d.doctorAliases } : {}; setDoctorAliases(settings.doctorAliases);
     settings.dupDays = Number.isFinite(d.dupDays) ? d.dupDays : 2;
     settings.labWarnH = Number.isFinite(d.labWarnH) ? d.labWarnH : 6; settings.labCritH = Number.isFinite(d.labCritH) ? d.labCritH : 24;

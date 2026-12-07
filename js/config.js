@@ -105,3 +105,14 @@ export function similarName(a, b) {
   if (k >= 2 && ta.slice(0, k).join(' ') === tb.slice(0, k).join(' ')) return true;
   return ja.length >= 6 && oneEdit(ja, jb);
 }
+
+// ---- culture result (recorded by the laboratory on a received sample) ----
+export const CULTURE_RESULTS = {
+  growth:       { label: 'Growth',       color: '#be123c' },
+  no_growth:    { label: 'No growth',    color: '#0d9488' },
+  contaminated: { label: 'Contaminated', color: '#94a3b8' }
+};
+export const MAX_ORGANISMS = 3;
+export const ORGANISM_RE = /^[A-Za-z][A-Za-z0-9 .\-\/()]{1,39}$/;
+export const DEFAULT_ORGANISMS = ['Escherichia coli', 'Klebsiella pneumoniae', 'Acinetobacter baumannii', 'Pseudomonas aeruginosa', 'Staphylococcus aureus', 'Enterococcus species', 'Proteus mirabilis', 'Enterobacter species', 'Citrobacter species', 'Serratia marcescens', 'Stenotrophomonas maltophilia', 'Streptococcus species', 'Coagulase-negative staphylococci', 'Candida species'];
+export const resultLabel = (r, orgs = []) => r && CULTURE_RESULTS[r] ? CULTURE_RESULTS[r].label + (r === 'growth' && orgs.length ? ': ' + orgs.join(', ') : '') : '';

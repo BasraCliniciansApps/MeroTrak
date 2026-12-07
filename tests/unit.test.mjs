@@ -76,3 +76,17 @@ assert.equal(normalize({ doctorName: 'احمد علي حسن', status: 'pending'
 assert.equal(normalize({ doctorName: 'سعد', status: 'pending' }).doctor, 'سعد');
 setDoctorAliases({});
 console.log('similar-name and alias tests passed');
+
+// culture results: positivity by sample timing (received samples only), organisms counted per organism
+{
+  const mk = (timing, status, result, organisms = []) => normalize({ status, sampleTiming: timing, cultureResult: result, organisms, ward: 'W', doctorName: 'د', orderDate: '2026-03-01' });
+  const recs = [mk('before', 'confirmed', 'growth', ['Escherichia coli']), mk('before', 'confirmed', 'no_growth'), mk('before', 'confirmed', 'growth', ['Escherichia coli', 'Klebsiella pneumoniae']),
+    mk('after', 'confirmed', 'no_growth'), mk('after', 'confirmed', 'contaminated'), mk('after', 'confirmed', null), mk('before', 'rejected', 'growth', ['x'])];
+  const c = computeMetrics(recs).culture;
+  assert.equal(c.withResult, 5); assert.equal(c.awaiting, 1);
+  assert.equal(c.positivity.before.n, 3); assert.equal(c.positivity.before.k, 2); assert.ok(Math.abs(c.positivity.before.rate - 2 / 3) < 1e-9);
+  assert.equal(c.positivity.after.n, 1); assert.equal(c.positivity.after.rate, 0); assert.equal(c.positivity.after.contaminated, 1);
+  assert.equal(c.organisms[0].name, 'Escherichia coli'); assert.equal(c.organisms[0].count, 2); assert.equal(c.organisms.length, 2);
+  assert.equal(normalize({ status: 'rejected', cultureResult: 'growth', organisms: ['x'] }).result, null);
+}
+console.log('culture result tests passed');

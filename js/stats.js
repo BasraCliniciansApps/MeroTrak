@@ -1,5 +1,5 @@
 // Statistics tab: period + filters, KPIs, charts, summary tables, print.
-import { STATUSES, STATUS_META, TIMING_META, REASONS, MIN_N, labReasonLabel, wardLabel, fmtInt, fmtPct, fmtHours, fmtDate, fmtDateTime, localDateStr, esc } from './config.js';
+import { CULTURE_RESULTS, STATUSES, STATUS_META, TIMING_META, REASONS, MIN_N, labReasonLabel, wardLabel, fmtInt, fmtPct, fmtHours, fmtDate, fmtDateTime, localDateStr, esc } from './config.js';
 import { SERVICE_TIMINGS } from './legacy.js';
 import { normalize, applyFilters, computeMetrics, computeQuality, wilson, buildTrend, monthRange, yearRange, previousRange, daysBetween } from './analytics.js';
 import * as data from './data.js';
@@ -72,15 +72,35 @@ const pctOf = (n, d) => d ? `${(n / d * 100).toFixed(0)}%` : '—';
 // ---------- render ----------
 function renderAll(r, m, pm, trend, filters, q, excluded) {
   const compare = $('s_compare').checked && pm;
-  const R = m.rates, P = pm ? pm.rates : {};
+  const R = m.rates, P = pm ? pm.rates : {}; const C = m.culture;
   $('kpiGrid').innerHTML = [
     kpi('Requests', fmtInt(m.total), `${fmtInt(m.sent)} with a sample sent`, compare ? delta(m.total, pm.total, 'count') : '', true),
     kpi('Sample-sent rate', fmtPct(R.sentRate), `${fmtInt(m.sent)} of ${fmtInt(m.total)} requests`, compare ? delta(R.sentRate, P.sentRate, 'rate') : ''),
     kpi('Culture before antibiotics', fmtPct(R.cultureBefore), `${fmtInt(m.timing.before)} of ${fmtInt(m.known)} with known timing${m.timing.unknown ? ` · ${fmtInt(m.timing.unknown)} unknown` : ''}`, compare ? delta(R.cultureBefore, P.cultureBefore, 'rate') : ''),
+    kpi('Culture positivity: before antibiotics', fmtPct(C.positivity.before.rate), C.positivity.before.n ? `${fmtInt(C.positivity.before.k)} growth of ${fmtInt(C.positivity.before.n)} results` : 'No results recorded'),
+    kpi('Culture positivity: after antibiotics', fmtPct(C.positivity.after.rate), C.positivity.after.n ? `${fmtInt(C.positivity.after.k)} growth of ${fmtInt(C.positivity.after.n)} results` : 'No results recorded'),
     kpi('Laboratory receipt rate', fmtPct(R.receiptRate), `${fmtInt(m.byStatus.confirmed)} of ${fmtInt(m.answeredN)} results${m.byStatus.pending ? ` · ${fmtInt(m.byStatus.pending)} pending` : ''}`, compare ? delta(R.receiptRate, P.receiptRate, 'rate') : ''),
     kpi('Median lab response', fmtHours(m.response.median), m.response.n ? `${fmtInt(m.response.n)} timed requests` : 'No timed requests', compare ? delta(m.response.median, pm.response.median, 'hours', false) : ''),
     kpi('Pending samples', fmtInt(m.pending.n), `${fmtInt(m.pending.overdue)} overdue (over ${m.pending.overdueHours >= 48 ? m.pending.overdueHours / 24 + ' days' : m.pending.overdueHours + ' h'})`)
   ].join('');
+
+  // Culture results: timing x result, and organisms
+  const resKeys = ['growth', 'no_growth', 'contaminated']; const tKeys = ['before', 'after', 'unknown'];
+  $('resLegend').innerHTML = resKeys.map(k => `<span class="lg"><i style="background:${CULTURE_RESULTS[k].color}"></i>${esc(CULTURE_RESULTS[k].label)}</span>`).join('');
+  const ciText = (p) => p.n ? `${(p.rate * 100).toFixed(0)}% (95% interval ${(p.ci.low * 100).toFixed(0)}–${(p.ci.high * 100).toFixed(0)}%, n=${p.n})${p.n < MIN_N ? ' · small number' : ''}` : 'no results';
+  drawChart('ch_resultTiming', { type: 'bar', data: { labels: tKeys.map(k => TIMING_META[k].label), datasets: resKeys.map(k => ({ label: CULTURE_RESULTS[k].label, data: tKeys.map(t => C.byTiming[t][k]), backgroundColor: CULTURE_RESULTS[k].color, borderColor: '#fff', borderWidth: 1, borderRadius: 3, maxBarThickness: 56 })) },
+    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: false }, tooltip: { callbacks: { footer: (it) => 'Positivity: ' + ciText(C.positivity[tKeys[it[0].dataIndex]]) } } }, scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, grid: { color: GRID }, border: { display: false } } } } },
+    [['Sample timing', 'Growth', 'No growth', 'Contaminated', 'Positivity'], ...tKeys.map(t => [TIMING_META[t].label, C.byTiming[t].growth, C.byTiming[t].no_growth, C.byTiming[t].contaminated, ciText(C.positivity[t])])], C.withResult > 0);
+  { const all = !!showAll.ch_organisms; const list = C.organisms; const rows = all ? list : list.slice(0, 10);
+    const card = $('ch_organisms').closest('.chart-card'); let sb = card.querySelector('.show-all');
+    if (!sb) { sb = document.createElement('button'); sb.type = 'button'; sb.className = 'btn btn-sm btn-outline-secondary show-all mt-2'; card.querySelector('.chart-table').before(sb); }
+    sb.classList.toggle('d-none', list.length <= 10); sb.textContent = all ? 'Show top 10' : `Show all (${list.length})`; sb.onclick = () => { showAll.ch_organisms = !showAll.ch_organisms; const c = current; renderAll(c.r, c.m, c.pm, c.trend, c.filters, c.q, c.excluded); Object.values(charts).forEach(x => x.resize()); };
+    $('box_orgs').style.height = Math.max(240, rows.length * 34 + 40) + 'px';
+    $('orgLegend').innerHTML = tKeys.map(k => `<span class="lg"><i style="background:${TIMING_META[k].color}"></i>${esc(TIMING_META[k].label)}</span>`).join('');
+    const bo = barOpts(true);
+    drawChart('ch_organisms', { type: 'bar', data: { labels: rows.map(o => o.name), datasets: tKeys.map(k => ({ label: TIMING_META[k].label, data: rows.map(o => o[k]), backgroundColor: TIMING_META[k].color, borderColor: '#fff', borderWidth: 1, borderRadius: 2 })) },
+      options: { ...bo, interaction: { mode: 'index', intersect: false }, scales: { x: { ...bo.scales.x, stacked: true }, y: { ...bo.scales.y, stacked: true } }, plugins: { legend: { display: false }, tooltip: { callbacks: { footer: (it) => `Total: ${rows[it[0].dataIndex].count}` } } } } },
+      [['Organism', 'Total', 'Before', 'After', 'Unknown'], ...list.map(o => [o.name, o.count, o.before, o.after, o.unknown])], list.length > 0); }
 
   // Trend
   const lbl = trend.keys.map(k => trend.monthly ? new Date(k + '-01T00:00:00Z').toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' }) : k.slice(8) + '/' + k.slice(5, 7));

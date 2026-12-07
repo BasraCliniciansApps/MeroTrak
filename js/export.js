@@ -1,5 +1,5 @@
 // CSV export with a date-range picker.
-import { STATUS_META, statusKey, REASONS, labReasonLabel, wardLabel, localDateStr } from './config.js';
+import { CULTURE_RESULTS, STATUS_META, statusKey, REASONS, labReasonLabel, wardLabel, localDateStr } from './config.js';
 import { parseServiceDetails } from './legacy.js';
 import { toCsv, addDays, normalize, toMs } from './analytics.js';
 import * as data from './data.js';
@@ -27,12 +27,12 @@ export function exportRow(o, withNames) {
   return [
     o.id || '', o.orderDate || '', iso(created), wardLabel(o.ward), o.ward || '', n.doctor || '', ...(withNames ? [o.patientName || ''] : []),
     timing, culture, STATUS_META[sk].label, o.labReason ? labReasonLabel(o.labReason) : '', o.labNote || '', reason, det, period, hour, sampleType,
-    o.labBy || '', iso(lab), n.responseHours != null ? n.responseHours.toFixed(2) : '', cd ? DAYS[cd.getDay()] : '', cd ? String(cd.getHours()).padStart(2, '0') : '', o.isArchived ? 'Yes' : 'No'
+    n.result ? CULTURE_RESULTS[n.result].label : '', n.organisms.join('; '), o.labBy || '', iso(lab), n.responseHours != null ? n.responseHours.toFixed(2) : '', cd ? DAYS[cd.getDay()] : '', cd ? String(cd.getHours()).padStart(2, '0') : '', o.isArchived ? 'Yes' : 'No'
   ];
 }
 export const exportHeaders = (withNames) => ['Request ID', 'Request date', 'Created at (UTC)', 'Ward', 'Ward as stored', 'Physician', ...(withNames ? ['Patient name'] : []),
   'Sample timing', 'Culture before antibiotics', 'Laboratory status', 'Laboratory problem reason', 'Laboratory note', 'Reason not sent', 'Reason details', 'Service period', 'Service hour', 'Missing sample type',
-  'Updated by', 'Updated at (UTC)', 'Response hours', 'Weekday requested', 'Hour requested', 'Archived'];
+  'Culture result', 'Organisms', 'Updated by', 'Updated at (UTC)', 'Response hours', 'Weekday requested', 'Hour requested', 'Archived'];
 
 export function initExport() {
   $('exportGo').onclick = async () => {

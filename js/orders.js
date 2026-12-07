@@ -1,5 +1,5 @@
 // Register (new request, list, edit, delete) and the laboratory worklist.
-import { STATUSES, STATUS_META, statusKey, SAMPLE_TYPES, REASONS, LAB_REASONS, labReasonLabel, NOTE_MAX, LAB_NOTE_MAX, wardLabel, fmtDate, fmtDateTime, fmtHours, localDateStr, esc, cleanName, normName, similarName } from './config.js';
+import { STATUSES, STATUS_META, statusKey, SAMPLE_TYPES, REASONS, LAB_REASONS, labReasonLabel, NOTE_MAX, LAB_NOTE_MAX, wardLabel, fmtDate, fmtDateTime, fmtHours, localDateStr, esc, cleanName, normName, similarName, CULTURE_RESULTS, MAX_ORGANISMS, ORGANISM_RE, resultLabel } from './config.js';
 import { SERVICE_TIMINGS, SERVICE_TIME_TOKEN, buildServiceDetails, parseServiceDetails } from './legacy.js';
 import { toMs, addDays } from './analytics.js';
 import { auth } from './fb.js';
@@ -9,7 +9,7 @@ import { session, hasPerm } from './auth.js';
 import { notifyNew, setTitleCount } from './alerts.js';
 import { $, alertBox, confirmBox, over, setBusy, withProgress, withTimeout, shareText, toast, modal, hideModal, showModal, validateName, wireNameField, setFieldError, createCombo, createMultiSelect, emptyState, skeletons } from './ui.js';
 
-const PAGE = 20; let shown = PAGE; let msWard, msStatus, msDoctor, msTiming, msLabWard, activeLabId = null; let labSort = 'age';
+const PAGE = 20; let shown = PAGE; let msWard, msStatus, msDoctor, msTiming, msLabWard, activeLabId = null; let labSort = 'age'; let labMode = 'waiting';
 const deviceId = (() => { let d = localStorage.getItem('merotrak_device_id'); if (!d) { d = 'dev_' + Math.random().toString(36).slice(2, 11) + '_' + Date.now(); localStorage.setItem('merotrak_device_id', d); } return d; })();
 
 // ---------- shared sample block ----------
@@ -256,6 +256,8 @@ function cardHtml(o) {
     let det = o.notSentDetails || ''; if (key === 'no_service') { const p = parseServiceDetails(det); det = p.timing ? `${p.timing.label}${p.time ? ' at ' + p.time : ''}` : det; }
     reason = `<div class="order-note reason"><i class="bi bi-info-circle-fill"></i><span>${esc(REASONS[key] || REASONS.other)}${det ? ` (${esc(det)})` : ''}</span></div>`;
   }
+  const hasRes = o.status === 'confirmed' && CULTURE_RESULTS[o.cultureResult];
+  const resRow = hasRes ? `<div class="order-note"><i class="bi bi-bug"></i><span>Culture: <strong>${esc(resultLabel(o.cultureResult, o.organisms || []))}</strong></span></div>` : '';
   let audit = '';
   if (o.labBy) { const t = o.labAt && o.labAt.toDate ? fmtDateTime(o.labAt.toDate()) : ''; audit = `<div class="order-note"><i class="bi bi-person-check"></i><span>Updated by <bdi>${esc(o.labBy)}</bdi>${t ? ` · <bdi>${t}</bdi>` : ''}</span></div>`; }
   let lab = '';
@@ -268,7 +270,7 @@ function cardHtml(o) {
   return `<article class="order-card" style="border-left-color:${meta.color}">
     <div class="order-top"><h3 class="order-name rtl-txt" dir="auto">${esc(o.patientName || 'No name')}</h3><div class="order-actions">${actions}</div></div>
     <div class="order-meta"><div><i class="bi bi-person-badge"></i><span class="txt rtl-txt" dir="auto">${esc(o.doctorName || 'Unspecified')}</span></div><div><i class="bi bi-hospital"></i><span class="txt">${esc(wardLabel(o.ward))}</span></div><div><i class="bi bi-calendar3"></i><span class="txt">${esc(fmtDate(o.orderDate))}</span></div><div>${tag}</div></div>
-    <div class="order-foot"><span class="d-flex align-items-center gap-2 flex-wrap"><span class="status-badge ${meta.tone}"><i class="bi ${meta.icon}"></i>${meta.label}</span>${noteTag}</span><span class="d-flex align-items-center gap-2">${mine ? '<span class="tag">Your request</span>' : ''}${detailBtn}${repeatBtn}${labBtn}</span></div>${audit}${lab}${reason}</article>`;
+    <div class="order-foot"><span class="d-flex align-items-center gap-2 flex-wrap"><span class="status-badge ${meta.tone}"><i class="bi ${meta.icon}"></i>${meta.label}</span>${noteTag}</span><span class="d-flex align-items-center gap-2">${mine ? '<span class="tag">Your request</span>' : ''}${detailBtn}${repeatBtn}${labBtn}</span></div>${resRow}${audit}${lab}${reason}</article>`;
 }
 
 export const SEARCH_DAYS = 90;
@@ -308,19 +310,50 @@ function detectNew(pending) {
   if (data.state.ordersReady) alertPrimed = true;
   if (fresh) { notifyNew(); toast(fresh === 1 ? 'New request waiting for the laboratory.' : `${fresh} new requests waiting for the laboratory.`); }
 }
-export function resetLabState() { knownPending.clear(); alertPrimed = false; setTitleCount(0); }
+export function resetLabState() { labMode = 'waiting'; knownPending.clear(); alertPrimed = false; setTitleCount(0); }
 const ageLevel = (hours) => hours >= data.settings.labCritH ? 'crit' : hours >= data.settings.labWarnH ? 'warn' : '';
 
+const RECEIVED_DAYS = 60;
+const timingTag = (o) => o.sampleTiming === 'before' ? '<span class="tag before">Before antibiotics</span>' : o.sampleTiming === 'after' ? '<span class="tag after">After antibiotics</span>' : o.sampleTiming === 'unknown' ? '<span class="tag unknown">Timing unknown</span>' : '';
+export async function loadReceivedRange() {
+  if (!hasPerm('lab') || !auth.currentUser) return;
+  try { await withProgress(() => data.ensureRange(addDays(localDateStr(), -RECEIVED_DAYS), '')); } catch (e) { toast('Could not load older samples.', false); }
+}
+function receivedCard(o) {
+  const has = CULTURE_RESULTS[o.cultureResult]; const ns = noteState(o);
+  const by = has && o.resultBy ? `<div class="order-note"><i class="bi bi-person-check"></i><span>Result by <bdi>${esc(o.resultBy)}</bdi>${o.resultAt && o.resultAt.toDate ? ` · <bdi>${fmtDateTime(o.resultAt.toDate())}</bdi>` : ''}</span></div>` : '';
+  return `<article class="order-card" style="border-left-color:${has ? CULTURE_RESULTS[o.cultureResult].color : '#ca8a04'}"><div class="order-top"><h3 class="order-name rtl-txt" dir="auto">${esc(o.patientName)}</h3><span class="tag">${esc(wardLabel(o.ward))}</span></div>
+    <div class="order-meta"><div><i class="bi bi-calendar3"></i><span class="txt">${esc(fmtDate(o.orderDate))}</span></div><div><i class="bi bi-person-badge"></i><span class="txt rtl-txt" dir="auto">${esc(o.doctorName)}</span></div><div class="age-row">${timingTag(o)} ${has ? `<span class="tag res res-${o.cultureResult}">${esc(resultLabel(o.cultureResult, o.organisms || []))}</span>` : '<span class="tag after">Result not recorded</span>'}</div></div>
+    <div class="lab-actions"><button class="btn btn-primary" data-act="result" data-id="${esc(o.id)}"><i class="bi bi-clipboard2-pulse me-2"></i>${has ? 'Edit result' : 'Add result'}</button></div>${by}
+    <div class="d-flex justify-content-end mt-2"><button class="mini-btn" data-act="detail" data-id="${esc(o.id)}" aria-label="History and notes"><i class="bi bi-chat-left-text"></i>${ns === 'new' ? '<span class="dot-new"></span>' : ''}</button></div></article>`;
+}
 export function renderLab() {
   const host = $('labList'); if (!hasPerm('lab')) return;
   if (!data.state.ordersReady) { host.innerHTML = skeletons(3); return; }
-  const all = data.allOrders().filter(o => data.isListed(o) && statusKey(o) === 'pending');
+  const listed = data.allOrders().filter(o => data.isListed(o));
+  const all = listed.filter(o => statusKey(o) === 'pending');
+  const floor = addDays(localDateStr(), -RECEIVED_DAYS);
+  const recv = listed.filter(o => statusKey(o) === 'confirmed' && String(o.orderDate || '') >= floor);
+  const noRes = recv.filter(o => !CULTURE_RESULTS[o.cultureResult]);
   detectNew(all);
   const wards = msLabWard.getSelected();
+  $('labCount').textContent = all.length; const badge = $('labBadge'); badge.textContent = all.length; badge.classList.toggle('d-none', !all.length); setTitleCount(all.length);
+  $('labTabWaiting').textContent = all.length; $('labTabReceived').textContent = noRes.length;
+  const rcv = labMode === 'received';
+  $('labModeSeg').querySelectorAll('button').forEach(x => x.classList.toggle('active', x.dataset.mode === labMode));
+  ['labSortField'].forEach(id => $(id).classList.toggle('d-none', rcv)); $('labShare').classList.toggle('d-none', rcv);
+  $('labHintWaiting').classList.toggle('d-none', rcv); $('labHintReceived').classList.toggle('d-none', !rcv);
+  if (rcv) {
+    const list = recv.filter(o => !wards.size || wards.has(o.ward)).sort((a, b) => {
+      const ha = CULTURE_RESULTS[a.cultureResult] ? 1 : 0, hb = CULTURE_RESULTS[b.cultureResult] ? 1 : 0;
+      return ha - hb || (ha ? (toMs(b.createdAt) || 0) - (toMs(a.createdAt) || 0) : (toMs(a.createdAt) || 0) - (toMs(b.createdAt) || 0));
+    });
+    host.innerHTML = list.length ? list.map(receivedCard).join('') : emptyState('bi-clipboard2-check', recv.length ? 'No received samples in the selected wards.' : 'No received samples in the last ' + RECEIVED_DAYS + ' days.');
+    return;
+  }
   const pending = all.filter(o => !wards.size || wards.has(o.ward)).sort(labSort === 'ward'
     ? (a, b) => wardLabel(a.ward).localeCompare(wardLabel(b.ward)) || (toMs(a.createdAt) || 0) - (toMs(b.createdAt) || 0)
     : (a, b) => (toMs(a.createdAt) || 0) - (toMs(b.createdAt) || 0));
-  $('labCount').textContent = all.length; const badge = $('labBadge'); badge.textContent = all.length; badge.classList.toggle('d-none', !all.length); setTitleCount(all.length);
   host.innerHTML = pending.length ? pending.map(o => {
     const hrs = o.createdAt ? (Date.now() - toMs(o.createdAt)) / 3600000 : null; const lvl = hrs == null ? '' : ageLevel(hrs);
     const border = lvl === 'crit' ? '#b91c1c' : lvl === 'warn' ? '#ea580c' : STATUS_META.pending.color;
@@ -355,6 +388,47 @@ function askReason(status, o) {
   });
 }
 
+function askResult(o) {
+  return new Promise(async (resolve) => {
+    let res = CULTURE_RESULTS[o.cultureResult] ? o.cultureResult : null; const sel = new Set(Array.isArray(o.organisms) ? o.organisms : []);
+    const list = [...new Set([...data.settings.organisms, ...sel])];
+    $('resPatient').textContent = o.patientName || ''; $('resError').textContent = ''; $('resOther').value = '';
+    const paint = () => {
+      $('resChips').innerHTML = Object.entries(CULTURE_RESULTS).map(([k, v]) => `<button type="button" role="radio" aria-checked="${k === res}" class="${k === res ? 'active' : ''}" data-k="${k}">${esc(v.label)}</button>`).join('');
+      $('resOrgBox').classList.toggle('d-none', res !== 'growth');
+      $('orgChips').innerHTML = list.map((n, i) => `<button type="button" aria-pressed="${sel.has(n)}" class="${sel.has(n) ? 'active' : ''}" data-i="${i}">${esc(n)}</button>`).join('');
+    };
+    $('resChips').onclick = (e) => { const b = e.target.closest('button[data-k]'); if (!b) return; res = b.dataset.k; $('resError').textContent = ''; paint(); };
+    $('orgChips').onclick = (e) => { const b = e.target.closest('button[data-i]'); if (!b) return; const n = list[+b.dataset.i]; if (sel.has(n)) sel.delete(n); else if (sel.size >= MAX_ORGANISMS) { $('resError').textContent = `Select up to ${MAX_ORGANISMS} organisms.`; return; } else sel.add(n); $('resError').textContent = ''; paint(); };
+    const done = async (v) => { $('resSave').onclick = $('resCancel').onclick = null; await hideModal('resultModal'); resolve(v); };
+    $('resSave').onclick = () => {
+      if (!res) { $('resError').textContent = 'Select a result.'; return; }
+      let orgs = res === 'growth' ? [...sel] : [];
+      if (res === 'growth') {
+        const other = $('resOther').value.trim();
+        if (other) { if (!ORGANISM_RE.test(other)) { $('resError').textContent = 'Use English letters, numbers, spaces and . - / ( ) only.'; return; } if (!orgs.some(x => x.toLowerCase() === other.toLowerCase())) orgs.push(other); }
+        if (!orgs.length) { $('resError').textContent = 'Select at least one organism.'; return; }
+        if (orgs.length > MAX_ORGANISMS) { $('resError').textContent = `Select up to ${MAX_ORGANISMS} organisms.`; return; }
+      }
+      done({ result: res, organisms: orgs });
+    };
+    $('resCancel').onclick = () => done(null);
+    paint(); await showModal('resultModal');
+  });
+}
+async function setCultureResult(id) {
+  const o = data.allOrders().find(x => x.id === id); if (!o || o.status !== 'confirmed') return false;
+  const r = await askResult(o); if (!r) return false;
+  const by = session.name || session.email || '';
+  const patch = { cultureResult: r.result, organisms: r.organisms.length ? r.organisms : F.deleteField(), resultBy: by, resultAt: F.serverTimestamp(), updatedAt: F.serverTimestamp() };
+  const event = { status: 'culture_result', by, byUid: auth.currentUser.uid, reason: r.result, ...(r.organisms.length ? { note: r.organisms.join(', ') } : {}) };
+  try {
+    const res = await withProgress(() => withTimeout(data.labUpdate(id, patch, event), 10000));
+    if (res === 'timeout') { toast('Not confirmed yet. It will apply when the connection returns.', false); return false; }
+    data.patchLocal(id, { cultureResult: r.result, organisms: r.organisms, resultBy: by }); toast('Result saved.'); return true;
+  } catch (e) { await alertBox('Update failed', navigator.onLine ? 'The server rejected the update. You may not have permission.' : 'You are offline. Reconnect and try again.', false); return false; }
+}
+
 async function setLabStatus(id, status) {
   const o = data.allOrders().find(x => x.id === id); let reason = null, note = null;
   if (LAB_REASONS[status]) { const r = await askReason(status, o); if (!r) return false; reason = r.reason; note = r.note || null; }
@@ -378,7 +452,7 @@ async function loadDetail(id) {
     if (detailId !== id) return;
     const at = (t) => { const ms = toMs(t); return ms ? fmtDateTime(new Date(ms)) : ''; };
     const rows = [`<li><i class="bi bi-plus-circle"></i><div><strong>Request submitted</strong><small>${esc(at(o.createdAt))}</small></div></li>`];
-    events.forEach(e => rows.push(`<li><i class="bi ${(STATUS_META[e.status] || STATUS_META.pending).icon}"></i><div><strong>${esc((STATUS_META[e.status] || { label: e.status }).label)}</strong><small><bdi>${esc(e.by || '')}</bdi> · ${esc(at(e.at))}</small>${e.reason ? `<span>${esc(labReasonLabel(e.reason))}</span>` : ''}${e.note ? `<span dir="auto">${esc(e.note)}</span>` : ''}</div></li>`));
+    events.forEach(e => e.status === 'culture_result' ? rows.push(`<li><i class="bi bi-bug"></i><div><strong>Culture result</strong><small><bdi>${esc(e.by || '')}</bdi> · ${esc(at(e.at))}</small><span>${esc(resultLabel(e.reason, e.note ? e.note.split(', ') : []))}</span></div></li>`) : rows.push(`<li><i class="bi ${(STATUS_META[e.status] || STATUS_META.pending).icon}"></i><div><strong>${esc((STATUS_META[e.status] || { label: e.status }).label)}</strong><small><bdi>${esc(e.by || '')}</bdi> · ${esc(at(e.at))}</small>${e.reason ? `<span>${esc(labReasonLabel(e.reason))}</span>` : ''}${e.note ? `<span dir="auto">${esc(e.note)}</span>` : ''}</div></li>`));
     if (!events.length && o.labBy) rows.push(`<li><i class="bi bi-person-check"></i><div><strong>${esc(STATUS_META[statusKey(o)].label)}</strong><small><bdi>${esc(o.labBy)}</bdi> · ${esc(at(o.labAt))}</small></div></li>`);
     $('detailTimeline').innerHTML = `<ul class="timeline">${rows.join('')}</ul>`;
     $('detailNotes').innerHTML = notes.length ? notes.map(n => `<div class="note-item"><div class="note-head"><strong><bdi>${esc(n.byName || '')}</bdi></strong><small>${esc(at(n.at))}</small></div><p dir="auto">${esc(n.text)}</p></div>`).join('') : '<div class="combo-empty">No notes yet.</div>';
@@ -467,8 +541,9 @@ export function initOrders() {
   };
   $('ordersList').addEventListener('click', onCard); $('recentList').addEventListener('click', onCard);
   $('labModalBody').addEventListener('click', async (e) => { const b = e.target.closest('[data-status]'); if (!b) return; await hideModal('labModal'); await setLabStatus(activeLabId, b.dataset.status); });
-  $('labList').addEventListener('click', (e) => { const d = e.target.closest('[data-act="detail"]'); if (d) return openDetail(d.dataset.id); const b = e.target.closest('[data-act="status"]'); if (b) setLabStatus(b.dataset.id, b.dataset.status); });
+  $('labList').addEventListener('click', (e) => { const d = e.target.closest('[data-act="detail"]'); if (d) return openDetail(d.dataset.id); const rs = e.target.closest('[data-act="result"]'); if (rs) return setCultureResult(rs.dataset.id); const b = e.target.closest('[data-act="status"]'); if (b) setLabStatus(b.dataset.id, b.dataset.status); });
   $('labSortSeg').addEventListener('click', (e) => { const b = e.target.closest('button[data-sort]'); if (!b) return; labSort = b.dataset.sort; $('labSortSeg').querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b)); renderLab(); });
+  $('labModeSeg').addEventListener('click', (e) => { const b = e.target.closest('button[data-mode]'); if (!b) return; labMode = b.dataset.mode; renderLab(); if (labMode === 'received') loadReceivedRange(); });
   $('labShare').onclick = shareSummary; $('detailNoteSend').onclick = sendNote;
   data.on('orders', () => { renderList(); renderLab(); refreshLists(); });
   data.on('settings', () => { refreshLists(); prefillLast(); });

@@ -91,6 +91,20 @@ service cloud.firestore {
       }
 
       // A note on a request stamps the order so the other side can see that something new was written.
+      // Culture result: recorded by the laboratory on a received sample, under the laboratory user's own name.
+      function isResultUpdate() {
+        return can('lab')
+          && resource.data.get('isDeleted', false) == false
+          && resource.data.status == 'confirmed'
+          && changed().hasOnly(['cultureResult', 'organisms', 'resultBy', 'resultAt', 'updatedAt'])
+          && request.resource.data.cultureResult in ['growth', 'no_growth', 'contaminated']
+          && request.resource.data.resultBy == ownName()
+          && request.resource.data.resultAt == request.time
+          && (!('organisms' in request.resource.data)
+              || (request.resource.data.organisms is list && request.resource.data.organisms.size() <= 3
+                  && (request.resource.data.cultureResult == 'growth' || request.resource.data.organisms.size() == 0)));
+      }
+
       function isNoteStamp() {
         return (can('lab') || (can('orders') && isOwner()))
           && changed().hasOnly(['lastNoteAt'])
@@ -114,7 +128,7 @@ service cloud.firestore {
         && request.resource.data.get('isSmartForm', false) == false
         && request.resource.data.createdAt == request.time;
 
-      allow update: if isOwnerEdit() || isLabUpdate() || isAdminArchive() || isNoteStamp();
+      allow update: if isOwnerEdit() || isLabUpdate() || isResultUpdate() || isAdminArchive() || isNoteStamp();
       allow delete: if false;
 
       // Status history: written only by the laboratory, once, under its own uid; never edited or removed.
@@ -125,7 +139,7 @@ service cloud.firestore {
           && request.resource.data.byUid == request.auth.uid
           && request.resource.data.by == ownName()
           && request.resource.data.at == request.time
-          && request.resource.data.status in ['pending', 'confirmed', 'rejected', 'failed_draw', 'failed_culture'];
+          && request.resource.data.status in ['pending', 'confirmed', 'rejected', 'failed_draw', 'failed_culture', 'culture_result'];
         allow update, delete: if false;
       }
 

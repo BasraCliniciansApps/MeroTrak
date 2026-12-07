@@ -1,6 +1,6 @@
 // Pure analytics (no DOM, no Firebase) so it can be unit-tested in Node.
 // Everything is computed from the supplied records; nothing is hardcoded from real data.
-import { statusKey, REASONS, normName } from './config.js';
+import { statusKey, REASONS, normName, CULTURE_RESULTS } from './config.js';
 import { parseServiceDetails, SERVICE_TIMINGS } from './legacy.js';
 
 const HOUR = 3600 * 1000;
@@ -47,7 +47,9 @@ export function normalize(o) {
   return {
     id: o.id, raw: o, status, sent, timing, reason,
     ward: String(o.ward || '').trim(), doctor: (() => { const d = String(o.doctorName || '').trim(); return Object.prototype.hasOwnProperty.call(doctorAliases, d) ? doctorAliases[d] : d; })(), patient: String(o.patientName || '').trim(), date: String(o.orderDate || ''),
-    details: o.notSentDetails || '', createdMs, responseHours, answered, labReason: o.labReason || null
+    details: o.notSentDetails || '', createdMs, responseHours, answered, labReason: o.labReason || null,
+    result: o.status === 'confirmed' && CULTURE_RESULTS[o.cultureResult] ? o.cultureResult : null,
+    organisms: o.status === 'confirmed' && Array.isArray(o.organisms) ? o.organisms.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()) : []
   };
 }
 
@@ -134,7 +136,21 @@ export function computeMetrics(records, opts = {}) {
   // Samples sent with unknown timing are reported separately and bracket the true value (best/worst case).
   const known = timing.before + timing.after + timing.not_sent;
 
+  // Culture results (received samples only). Positivity = growth / (growth + no growth); contaminated cultures are reported separately.
+  const blank = () => ({ growth: 0, no_growth: 0, contaminated: 0 });
+  const cByTiming = { before: blank(), after: blank(), unknown: blank() }; const orgs = new Map();
+  records.forEach(r => {
+    if (!r.result) return; if (cByTiming[r.timing]) cByTiming[r.timing][r.result]++;
+    if (r.result === 'growth') r.organisms.forEach(n => { const k = n.toLowerCase(); const e = orgs.get(k) || { name: n, count: 0, before: 0, after: 0, unknown: 0, wards: {} }; e.count++; if (e[r.timing] != null) e[r.timing]++; const w = r.ward || 'Unspecified'; e.wards[w] = (e.wards[w] || 0) + 1; orgs.set(k, e); });
+  });
+  const withResult = Object.values(cByTiming).reduce((a, t) => a + t.growth + t.no_growth + t.contaminated, 0);
+  const posOf = (t) => { const n = t.growth + t.no_growth; return { n, k: t.growth, rate: n ? t.growth / n : null, ci: wilson(t.growth, n), contaminated: t.contaminated }; };
+  const culture = { received: byStatus.confirmed, withResult, awaiting: Math.max(0, byStatus.confirmed - withResult), byTiming: cByTiming,
+    positivity: { before: posOf(cByTiming.before), after: posOf(cByTiming.after), unknown: posOf(cByTiming.unknown) },
+    organisms: [...orgs.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)) };
+
   return {
+    culture,
     total, sent, notSent: total - sent, byStatus, timing, reasons, serviceTiming, serviceHours, labReasons, known, answeredN: answered,
     sampleTypes: [...sampleTypes.values()].sort((a, b) => b.count - a.count),
     wards: [...wards.values()].sort((a, b) => b.total - a.total),

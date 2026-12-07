@@ -152,14 +152,20 @@
     <!-- ===== Laboratory ===== -->
     <section id="view-lab" class="view no-print" aria-labelledby="labHeading">
       <div class="section-title"><h2 id="labHeading">Laboratory worklist</h2><span class="count-pill" id="labCount">0</span></div>
+      <div class="seg mb-3" id="labModeSeg" role="tablist" aria-label="Laboratory view"><button type="button" data-mode="waiting" class="active">Waiting <b id="labTabWaiting">0</b></button><button type="button" data-mode="received">Received <b id="labTabReceived">0</b></button></div>
       <div class="panel"><div class="panel-body">
         <div class="form-grid">
           <div class="field"><label class="form-label">Ward</label><div id="msLabWard"></div></div>
-          <div class="field"><label class="form-label">Sort by</label><div class="seg" id="labSortSeg"><button type="button" data-sort="age" class="active">Oldest first</button><button type="button" data-sort="ward">Ward</button></div></div>
+          <div class="field" id="labSortField"><label class="form-label">Sort by</label><div class="seg" id="labSortSeg"><button type="button" data-sort="age" class="active">Oldest first</button><button type="button" data-sort="ward">Ward</button></div></div>
         </div>
         <button type="button" class="btn btn-outline-secondary w-100 mt-3" id="labShare"><i class="bi bi-share me-2"></i>Share pending summary</button>
       </div></div>
-      <ul class="hint-list mb-3">
+      <ul class="hint-list mb-3 d-none" id="labHintReceived">
+        <li>Received samples stay here so the culture result can be recorded.</li>
+        <li>Samples without a result are listed first. The number on the tab counts them.</li>
+        <li>The result and organism are recorded with your name and the time.</li>
+      </ul>
+      <ul class="hint-list mb-3" id="labHintWaiting">
         <li>Only requests with a sample on the way appear here.</li>
         <li>Requests recorded as "Not sent" need no laboratory action.</li>
         <li>Each status change records your name and the time.</li>
@@ -217,6 +223,8 @@
         <div class="chart-grid">
           <div class="chart-card span-2"><div class="chart-head"><h3>Requests over time</h3><p class="def">Requests per day or month, split by culture-sample status.</p></div><div class="chart-legend" id="trendLegend"></div><div class="chart-scroll"><div class="chart-box tall"><canvas id="ch_trend"></canvas></div></div><details class="chart-table"><summary>View data table</summary><div></div></details></div>
           <div class="chart-card"><div class="chart-head"><h3>Culture-sample compliance</h3><p class="def">Share of requests by sample timing relative to antibiotic start.</p></div><div class="chart-box"><canvas id="ch_compliance"></canvas></div><details class="chart-table"><summary>View data table</summary><div></div></details></div>
+          <div class="chart-card"><div class="chart-head"><h3>Culture result by sample timing</h3><p class="def">Result of received samples, split by sample timing relative to antibiotic start. Positivity = growth / (growth + no growth); contaminated cultures are excluded from it.</p></div><div class="chart-legend" id="resLegend"></div><div class="chart-box"><canvas id="ch_resultTiming"></canvas></div><details class="chart-table"><summary>View data table</summary><div></div></details></div>
+          <div class="chart-card"><div class="chart-head"><h3>Organisms isolated</h3><p class="def">Organisms in cultures with growth, split by sample timing. A culture with several organisms counts once for each.</p></div><div class="chart-legend" id="orgLegend"></div><div class="chart-box" id="box_orgs"><canvas id="ch_organisms"></canvas></div><details class="chart-table"><summary>View data table</summary><div></div></details></div>
           <div class="chart-card"><div class="chart-head"><h3>Laboratory outcomes</h3><p class="def">Outcome of samples that were sent.</p></div><div class="chart-box"><canvas id="ch_outcomes"></canvas></div><details class="chart-table"><summary>View data table</summary><div></div></details></div>
           <div class="chart-card"><div class="chart-head"><h3>Reasons samples were not sent</h3><p class="def">Recorded reason for requests with no culture sample.</p></div><div class="chart-box"><canvas id="ch_reasons"></canvas></div><details class="chart-table"><summary>View data table</summary><div></div></details></div>
           <div class="chart-card"><div class="chart-head"><h3>Requests by ward</h3><p class="def">Number of requests per ward, with sample-sent rate in the tooltip.</p></div><div class="chart-box" id="box_wards"><canvas id="ch_wards"></canvas></div><details class="chart-table"><summary>View data table</summary><div></div></details></div>
@@ -295,6 +303,22 @@
       <div class="field-error" id="reasonError"></div>
       <textarea id="reasonNote" class="form-control mt-3" rows="2" maxlength="200" placeholder="Optional note"></textarea>
       <div class="d-flex gap-2 mt-3"><button type="button" class="btn btn-outline-secondary flex-fill" id="reasonCancel">Cancel</button><button type="button" class="btn btn-primary flex-fill" id="reasonOk">Confirm</button></div>
+    </div></div></div>
+  </div>
+
+  <!-- ===== Culture result ===== -->
+  <div class="modal fade" id="resultModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content"><div class="modal-body">
+      <h2 class="dlg-title text-center">Culture result</h2><div class="text-center text-muted small mb-3 rtl-txt" id="resPatient" dir="auto"></div>
+      <div class="chips" id="resChips" role="radiogroup" aria-label="Culture result"></div>
+      <div id="resOrgBox" class="d-none mt-3">
+        <label class="form-label">Organism (up to 3)</label>
+        <div class="chips org-chips" id="orgChips"></div>
+        <label class="form-label mt-3" for="resOther">Other organism (optional)</label>
+        <input type="text" id="resOther" class="form-control" maxlength="40" placeholder="Scientific name" autocomplete="off" spellcheck="false" autocapitalize="none">
+      </div>
+      <div class="field-error" id="resError"></div>
+      <div class="d-flex gap-2 mt-3"><button type="button" class="btn btn-outline-secondary flex-fill" id="resCancel">Cancel</button><button type="button" class="btn btn-primary flex-fill" id="resSave">Save result</button></div>
     </div></div></div>
   </div>
 
