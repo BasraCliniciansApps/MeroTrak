@@ -55,8 +55,13 @@ with sync_playwright() as p:
 
     # idle sign-out on shared phones
     try:
-        ctx, page, errs = new_page(browser, clock=True); login(page, 'admin')
-        page.fill('#f_patient', 'مريض خاص'); page.clock.fast_forward('61:00'); page.wait_for_timeout(800)
+        ctx, page, errs = new_page(browser, clock=True); page.wait_for_timeout(800)
+        check(page.is_checked('#appLoginKeep'), 'keep-signed-in switch is on by default')
+        login(page, 'admin'); page.fill('#f_patient', 'مريض باقي'); page.clock.fast_forward('02:00:00'); page.wait_for_timeout(600)
+        check(not page.is_visible('#appLogin') and page.input_value('#f_patient') == 'مريض باقي', 'stays signed in for hours when the switch is on')
+        ctx.close()
+        ctx, page, errs = new_page(browser, clock=True); page.wait_for_timeout(800); page.evaluate("document.getElementById('appLoginKeep').checked = false; 0"); login(page, 'admin')
+        page.fill('#f_patient', 'مريض خاص'); page.clock.fast_forward('01:01:00'); page.wait_for_timeout(800)
         check(page.is_visible('#appLogin') and 'inactivity' in page.inner_text('#appLoginError') and page.input_value('#f_patient') == '', 'idle sign-out after the limit, form cleared')
         ctx.close()
     except Exception as e:

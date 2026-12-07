@@ -56,7 +56,8 @@ function onVisibility() {
   if (HIDDEN_MINUTES && hiddenAt && Date.now() - hiddenAt > HIDDEN_MINUTES * 60000) autoLogout('You were signed out because the app stayed in the background.'); else bump();
   hiddenAt = 0;
 }
-function startIdle() { if (idleOn) return; idleOn = true; ['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach(ev => window.addEventListener(ev, bump, { passive: true, capture: true })); document.addEventListener('visibilitychange', onVisibility); bump(); }
+const keepSignedIn = () => { try { return localStorage.getItem('merotrak_keep') !== '0'; } catch (e) { return true; } };
+function startIdle() { if (idleOn || keepSignedIn()) return; idleOn = true; ['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach(ev => window.addEventListener(ev, bump, { passive: true, capture: true })); document.addEventListener('visibilitychange', onVisibility); bump(); }
 function stopIdle() { idleOn = false; clearTimeout(idleTimer); ['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach(ev => window.removeEventListener(ev, bump, { capture: true })); document.removeEventListener('visibilitychange', onVisibility); }
 async function autoLogout(msg) { loginMsg = msg; stopIdle(); try { await F.signOut(auth); } catch (e) {} }
 
@@ -86,6 +87,7 @@ export function initAuth({ onSignedIn, onSignedOut, onRoleChanged }) {
     if (retryUser) { setBusy($('appLoginBtn'), true, 'Connecting'); await handleUser(retryUser); setBusy($('appLoginBtn'), false); return; }
     const u = $('appLoginUser').value, p = $('appLoginPass').value;
     if (!u.trim() || !p) return showLogin('Enter your username and password.');
+    try { localStorage.setItem('merotrak_keep', $('appLoginKeep').checked ? '1' : '0'); } catch (e) {}
     setBusy($('appLoginBtn'), true, 'Signing in'); loginMsg = '';
     try { await F.signInWithEmailAndPassword(auth, toLoginEmail(u), p); $('appLoginPass').value = ''; }
     catch (err) {
