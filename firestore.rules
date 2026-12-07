@@ -19,6 +19,8 @@ service cloud.firestore {
       return signedIn() && (role() == 'admin' || (role() == 'lab' && p == 'lab')
         || (role() != '' && get(roleDoc()).data.get('perms', {}).get(p, false) == true));
     }
+    // Everything requires a real account with an active role (anonymous sessions get nothing).
+    function member() { return signedIn() && role() != ''; }
 
     // Users read their own role; admins read and manage all roles (but never their own,
     // so an admin cannot lock themselves out). The first admin is created from the Console.
@@ -31,7 +33,7 @@ service cloud.firestore {
 
     // Wards list: readable by everyone, editable by admin only.
     match /settings/lab_config {
-      allow read: if true;
+      allow read: if member();
       allow write: if can('wards');
     }
 
@@ -40,7 +42,7 @@ service cloud.firestore {
 
       // Pharmacist (anonymous session) edits own order within 24h, before the lab acts on it.
       function isOwnerEdit() {
-        return signedIn()
+        return can('orders')
           && resource.data.get('submitterUid', '') == request.auth.uid
           && resource.data.status in ['pending', 'not_sent']
           && request.time < resource.data.createdAt + duration.value(24, 'h')
@@ -61,9 +63,9 @@ service cloud.firestore {
         return can('archive') && changed().hasOnly(['isArchived', 'archivedAt']);
       }
 
-      allow read: if signedIn();
+      allow read: if member();
 
-      allow create: if signedIn()
+      allow create: if can('orders')
         && request.resource.data.submitterUid == request.auth.uid
         && request.resource.data.status in ['pending', 'not_sent']
         && request.resource.data.isDeleted == false
