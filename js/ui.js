@@ -7,6 +7,8 @@ export { $ };
 let busy = 0;
 export function progress(on) { busy = Math.max(0, busy + (on ? 1 : -1)); $('progress').classList.toggle('on', busy > 0); }
 export async function withProgress(fn) { progress(true); try { return await fn(); } finally { progress(false); } }
+// Resolves to the promise's value, or to the string 'timeout' if it has not settled in time (the promise keeps running).
+export const withTimeout = (p, ms = 10000) => Promise.race([p, new Promise(res => setTimeout(() => res('timeout'), ms))]);
 export function setBusy(btn, on, label) {
   if (!btn) return;
   if (on) { btn.dataset.html = btn.innerHTML; btn.classList.add('is-busy'); btn.disabled = true; btn.innerHTML = `<span class="spinner-border" aria-hidden="true"></span>${esc(label || 'Please wait')}`; }
@@ -79,27 +81,29 @@ export function validateName(input, { required = true, label = 'Name' } = {}) {
 }
 
 // ---------- combobox (searchable single select) ----------
-export function createCombo(input, listEl, { getItems, canAdd = null }) {
+// Items are strings or { value, sub } (sub is a small secondary line, e.g. ward and date).
+export function createCombo(input, listEl, { getItems, emptyText = 'No matching entry.', minChars = 0, limit = Infinity, onPick = null }) {
   let hl = -1; let shown = [];
   const close = () => { listEl.classList.add('d-none'); input.setAttribute('aria-expanded', 'false'); hl = -1; };
   const render = () => {
-    const items = getItems(); if (!items.length) return close();
-    const q = cleanName(input.value);
-    shown = items.filter(n => !q || n.includes(q));
-    listEl.innerHTML = shown.length ? shown.map((n, i) => `<button type="button" class="combo-item" role="option" data-i="${i}">${esc(n)}</button>`).join('') : '<div class="combo-empty">No matching physician. Ask an administrator to add it.</div>';
+    const items = getItems().map(i => typeof i === 'string' ? { value: i } : i); if (!items.length) return close();
+    const q = cleanName(input.value); if (q.length < minChars) return close();
+    shown = items.filter(n => !q || n.value.includes(q)).slice(0, limit);
+    if (!shown.length && minChars) return close();
+    listEl.innerHTML = shown.length ? shown.map((n, i) => `<button type="button" class="combo-item" role="option" data-i="${i}"><span>${esc(n.value)}</span>${n.sub ? `<small>${esc(n.sub)}</small>` : ''}</button>`).join('') : `<div class="combo-empty">${esc(emptyText)}</div>`;
     listEl.classList.remove('d-none'); input.setAttribute('aria-expanded', 'true');
   };
-  const pick = (name) => { input.value = name; input.dispatchEvent(new Event('input', { bubbles: true })); close(); input.dispatchEvent(new Event('change', { bubbles: true })); };
+  const pick = (name) => { input.value = name; input.dispatchEvent(new Event('input', { bubbles: true })); close(); input.dispatchEvent(new Event('change', { bubbles: true })); if (onPick) onPick(name); };
   input.addEventListener('focus', render); input.addEventListener('input', render);
   input.addEventListener('keydown', (e) => {
     const btns = [...listEl.querySelectorAll('.combo-item')];
     if (e.key === 'Escape') close();
     else if (e.key === 'ArrowDown' && btns.length) { e.preventDefault(); hl = (hl + 1) % btns.length; }
     else if (e.key === 'ArrowUp' && btns.length) { e.preventDefault(); hl = (hl - 1 + btns.length) % btns.length; }
-    else if (e.key === 'Enter' && hl >= 0 && btns[hl]) { e.preventDefault(); pick(shown[hl]); return; }
+    else if (e.key === 'Enter' && hl >= 0 && btns[hl]) { e.preventDefault(); pick(shown[hl].value); return; }
     btns.forEach((b, i) => b.classList.toggle('hl', i === hl));
   });
-  listEl.addEventListener('mousedown', (e) => { const b = e.target.closest('.combo-item'); if (b) { e.preventDefault(); pick(shown[+b.dataset.i]); } });
+  listEl.addEventListener('mousedown', (e) => { const b = e.target.closest('.combo-item'); if (b) { e.preventDefault(); pick(shown[+b.dataset.i].value); } });
   document.addEventListener('click', (e) => { if (!listEl.parentElement.contains(e.target)) close(); });
   return { close };
 }
@@ -129,6 +133,12 @@ export function createMultiSelect(host, { noun = 'items', searchable = true, onC
     setItems(list) { items = list; sel = new Set([...sel].filter(v => list.some(i => i.value === v))); paint(); if (!panel.classList.contains('d-none')) renderPanel(); },
     getSelected: () => new Set(sel), clear() { sel = new Set(); paint(); }, setSelected(vals) { sel = new Set(vals); paint(); }
   };
+}
+
+// Share plain text through the phone's share sheet; fall back to the clipboard, then to a dialog.
+export async function shareText(text) {
+  try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(text); toast('Copied to the clipboard.'); } catch (e) { await alertBox('Summary', text); }
 }
 
 // ---------- misc ----------

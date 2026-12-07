@@ -1,6 +1,6 @@
 import { hasPerm, initAuth, session } from './auth.js';
 import * as data from './data.js';
-import { initOrders, renderList, renderLab, refreshLists } from './orders.js';
+import { initOrders, renderList, renderLab, refreshLists, resetOnSignOut, resetLabState } from './orders.js';
 import { initStats, refreshStats, statsRange } from './stats.js';
 import { initExport, openExport } from './export.js';
 import { initUsers } from './users.js';
@@ -8,8 +8,9 @@ import { initSettings, applyPermVisibility } from './settings.js';
 import { stopUsers } from './users.js';
 import { $, modal, toast } from './ui.js';
 
-// Launch splash: stays at least MIN ms (so the animation plays), then fades once the sign-in state is known.
-const SPLASH_MIN = 3000; const t0 = performance.now(); let splashDone = false;
+// Launch splash: plays once per browser session (about 1.5 s), then fades once the sign-in state is known.
+const seenSplash = sessionStorage.getItem('merotrak_splash') === '1'; try { sessionStorage.setItem('merotrak_splash', '1'); } catch (e) {}
+const SPLASH_MIN = seenSplash ? 0 : 1500; const t0 = performance.now(); let splashDone = false;
 function hideSplash() {
   if (splashDone) return; splashDone = true;
   const el = $('splash'); const wait = Math.max(0, SPLASH_MIN - (performance.now() - t0));
@@ -41,7 +42,7 @@ function onSignedIn() {
 
 function onSignedOut() {
   hideSplash();
-  data.stopData(); stopUsers();
+  data.stopData(); stopUsers(); resetOnSignOut(); resetLabState();
   document.querySelectorAll('.modal.show').forEach(m => bootstrap.Modal.getInstance(m)?.hide());
   $('ordersList').innerHTML = ''; $('labList').innerHTML = ''; $('statsBody').classList.add('d-none'); $('labBadge').classList.add('d-none');
 }
@@ -55,9 +56,14 @@ function boot() {
   document.querySelector('.bottom-nav').addEventListener('click', (e) => { const b = e.target.closest('.nav-btn'); if (b) showTab(b.dataset.tab); });
   $('btnInfo').onclick = () => modal('infoModal').show(); $('btnInstall').onclick = () => modal('installModal').show();
   $('btnExportStats').onclick = () => { const r = statsRange(); openExport(r && r.start, r && r.end); };
-  data.on('error', (what, e) => { console.error(what, e); toast(e && e.code === 'permission-denied' ? 'Access denied by the server. Publish the latest Firestore rules.' : 'Live updates were interrupted.', false); });
+  data.on('error', (what, e) => { console.error(what, e); toast(e && e.code === 'permission-denied' ? 'Access denied by the server.' : 'Live updates were interrupted.', false); });
   window.addEventListener('online', setNet); window.addEventListener('offline', setNet); setNet();
-  initAuth({ onSignedIn, onSignedOut });
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  initAuth({ onSignedIn, onSignedOut, onRoleChanged: () => { toast('Your access was updated. Reloading.'); setTimeout(() => location.reload(), 1200); } });
+  if ('serviceWorker' in navigator) {
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) $('updateBar').classList.remove('d-none'); });
+  }
+  $('updateReload').onclick = () => location.reload();
 }
 boot();

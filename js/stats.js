@@ -1,17 +1,27 @@
 // Statistics tab: period + filters, KPIs, charts, summary tables, print.
-import { STATUSES, STATUS_META, TIMING_META, REASONS, wardLabel, fmtInt, fmtPct, fmtHours, fmtDate, fmtDateTime, localDateStr, esc } from './config.js';
+import { STATUSES, STATUS_META, TIMING_META, REASONS, MIN_N, labReasonLabel, wardLabel, fmtInt, fmtPct, fmtHours, fmtDate, fmtDateTime, localDateStr, esc } from './config.js';
 import { SERVICE_TIMINGS } from './legacy.js';
-import { normalize, applyFilters, computeMetrics, buildTrend, monthRange, yearRange, previousRange, daysBetween } from './analytics.js';
+import { normalize, applyFilters, computeMetrics, computeQuality, wilson, buildTrend, monthRange, yearRange, previousRange, daysBetween } from './analytics.js';
 import * as data from './data.js';
 import { hasPerm } from './auth.js';
-import { $, createMultiSelect, skeletons, withProgress, toast, setBusy } from './ui.js';
+import { $, createMultiSelect, skeletons, withProgress, toast, setBusy, shareText } from './ui.js';
 
 const PRIMARY = '#0f766e'; const GRID = '#e2e8f0'; const INK = '#475569';
 let kind = 'month'; let msWard, msStatus, msDoctor; let charts = {}; let seq = 0; let current = null;
 
-Chart.defaults.font.family = "'Inter', system-ui, sans-serif"; Chart.defaults.font.size = 12; Chart.defaults.color = INK;
-Chart.defaults.plugins.tooltip.padding = 10; Chart.defaults.plugins.tooltip.cornerRadius = 8; Chart.defaults.plugins.tooltip.backgroundColor = '#0f172a';
-Chart.defaults.plugins.legend.labels.usePointStyle = true; Chart.defaults.plugins.legend.labels.boxWidth = 8; Chart.defaults.plugins.legend.labels.padding = 14;
+// Chart.js (205 KB) loads only when the Statistics tab is first opened, so the register opens faster.
+let chartLoad = null;
+function configureChart() {
+  Chart.defaults.font.family = "'Inter', system-ui, sans-serif"; Chart.defaults.font.size = 12; Chart.defaults.color = INK;
+  Chart.defaults.plugins.tooltip.padding = 10; Chart.defaults.plugins.tooltip.cornerRadius = 8; Chart.defaults.plugins.tooltip.backgroundColor = '#0f172a';
+  Chart.defaults.plugins.legend.labels.usePointStyle = true; Chart.defaults.plugins.legend.labels.boxWidth = 8; Chart.defaults.plugins.legend.labels.padding = 14;
+}
+function loadChart() {
+  if (window.Chart) { if (!chartLoad) { configureChart(); chartLoad = Promise.resolve(); } return chartLoad; }
+  return chartLoad || (chartLoad = new Promise((resolve, reject) => {
+    const sc = document.createElement('script'); sc.src = 'vendor/chart.umd.js'; sc.onload = () => { configureChart(); resolve(); }; sc.onerror = () => { chartLoad = null; reject(new Error('Chart library failed to load')); }; document.head.appendChild(sc);
+  }));
+}
 
 // ---------- period ----------
 function currentRange() {
@@ -49,18 +59,18 @@ const barOpts = (horizontal, extra = {}) => ({
   plugins: { legend: { display: false }, ...(extra.plugins || {}) },
   scales: { [horizontal ? 'x' : 'y']: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: GRID }, border: { display: false } }, [horizontal ? 'y' : 'x']: { grid: { display: false }, ticks: { autoSkip: false, callback(v) { return trunc(this.getLabelForValue(v), horizontal ? 30 : 20); } } } }
 });
-const topN = (arr, n) => arr.length <= n ? arr : [...arr.slice(0, n), arr.slice(n).reduce((a, b) => ({ name: `Others (${arr.length - n})`, total: a.total + b.total, sent: a.sent + b.sent, before: a.before + b.before, received: a.received + b.received }), { name: '', total: 0, sent: 0, before: 0, received: 0 })];
+const topN = (arr, n) => arr.length <= n ? arr : [...arr.slice(0, n), arr.slice(n).reduce((a, b) => ({ name: `Others (${arr.length - n})`, total: a.total + b.total, sent: a.sent + b.sent, before: a.before + b.before, after: a.after + b.after, unknown: a.unknown + b.unknown, notSent: a.notSent + b.notSent, received: a.received + b.received }), { name: '', total: 0, sent: 0, before: 0, after: 0, unknown: 0, notSent: 0, received: 0 })];
 const pctOf = (n, d) => d ? `${(n / d * 100).toFixed(0)}%` : '—';
 
 // ---------- render ----------
-function renderAll(r, m, pm, trend, filters) {
+function renderAll(r, m, pm, trend, filters, q, excluded) {
   const compare = $('s_compare').checked && pm;
   const R = m.rates, P = pm ? pm.rates : {};
   $('kpiGrid').innerHTML = [
     kpi('Requests', fmtInt(m.total), `${fmtInt(m.sent)} with a sample sent`, compare ? delta(m.total, pm.total, 'count') : '', true),
     kpi('Sample-sent rate', fmtPct(R.sentRate), `${fmtInt(m.sent)} of ${fmtInt(m.total)} requests`, compare ? delta(R.sentRate, P.sentRate, 'rate') : ''),
-    kpi('Before-antibiotic rate', fmtPct(R.beforeRate), `${fmtInt(m.timing.before)} sent before antibiotics`, compare ? delta(R.beforeRate, P.beforeRate, 'rate') : ''),
-    kpi('Laboratory receipt rate', fmtPct(R.receiptRate), `${fmtInt(m.byStatus.confirmed)} of ${fmtInt(m.sent)} samples received`, compare ? delta(R.receiptRate, P.receiptRate, 'rate') : ''),
+    kpi('Culture before antibiotics', fmtPct(R.cultureBefore), `${fmtInt(m.timing.before)} of ${fmtInt(m.known)} with known timing${m.timing.unknown ? ` · ${fmtInt(m.timing.unknown)} unknown` : ''}`, compare ? delta(R.cultureBefore, P.cultureBefore, 'rate') : ''),
+    kpi('Laboratory receipt rate', fmtPct(R.receiptRate), `${fmtInt(m.byStatus.confirmed)} of ${fmtInt(m.answeredN)} results${m.byStatus.pending ? ` · ${fmtInt(m.byStatus.pending)} pending` : ''}`, compare ? delta(R.receiptRate, P.receiptRate, 'rate') : ''),
     kpi('Median lab response', fmtHours(m.response.median), m.response.n ? `${fmtInt(m.response.n)} timed requests` : 'No timed requests', compare ? delta(m.response.median, pm.response.median, 'hours', false) : ''),
     kpi('Pending samples', fmtInt(m.pending.n), `${fmtInt(m.pending.overdue)} overdue (over ${m.pending.overdueHours >= 48 ? m.pending.overdueHours / 24 + ' days' : m.pending.overdueHours + ' h'})`)
   ].join('');
@@ -89,12 +99,17 @@ function renderAll(r, m, pm, trend, filters) {
     options: { ...barOpts(true), plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${c.raw} requests (${pctOf(c.raw, m.notSent)} of not sent)` } } } } },
     [['Reason', 'Requests', 'Share of not sent'], ...rk.map(k => [REASONS[k], m.reasons[k], pctOf(m.reasons[k], m.notSent)])], m.notSent > 0);
 
+  // Laboratory problem reasons
+  const lrKeys = Object.keys(m.labReasons).sort((a, b) => m.labReasons[b] - m.labReasons[a]); const lrName = (k) => k === 'unspecified' ? 'Not specified' : labReasonLabel(k); const lrTotal = lrKeys.reduce((a, k) => a + m.labReasons[k], 0);
+  drawChart('ch_labReasons', { type: 'bar', data: { labels: lrKeys.map(lrName), datasets: [{ data: lrKeys.map(k => m.labReasons[k]), backgroundColor: PRIMARY, borderRadius: 4 }] }, options: { ...barOpts(true), plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${c.raw} samples (${pctOf(c.raw, lrTotal)})` } } } } },
+    [['Reason', 'Samples', 'Share'], ...lrKeys.map(k => [lrName(k), m.labReasons[k], pctOf(m.labReasons[k], lrTotal)])], lrTotal > 0);
+
   // Wards / physicians
   const entityChart = (id, boxId, list, label) => {
     const rows = topN(list, 10); $(boxId).style.height = Math.max(240, rows.length * 34 + 40) + 'px';
     drawChart(id, { type: 'bar', data: { labels: rows.map(w => label(w.name)), datasets: [{ data: rows.map(w => w.total), backgroundColor: PRIMARY, borderRadius: 4 }] },
-      options: { ...barOpts(true), plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${c.raw} requests`, afterLabel: (c) => { const w = rows[c.dataIndex]; return `Sample sent: ${pctOf(w.sent, w.total)}\nBefore antibiotics: ${pctOf(w.before, w.total)}`; } } } } } },
-      [['Name', 'Requests', 'Sample sent', 'Before antibiotics'], ...rows.map(w => [label(w.name), w.total, pctOf(w.sent, w.total), pctOf(w.before, w.total)])], list.length > 0);
+      options: { ...barOpts(true), plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${c.raw} requests`, afterLabel: (c) => { const w = rows[c.dataIndex]; return `Sample sent: ${pctOf(w.sent, w.total)}\nCulture before antibiotics: ${pctOf(w.before, w.before + w.after + w.notSent)}`; } } } } } },
+      [['Name', 'Requests', 'Sample sent', 'Culture before antibiotics'], ...rows.map(w => [label(w.name), w.total, pctOf(w.sent, w.total), pctOf(w.before, w.before + w.after + w.notSent)])], list.length > 0);
   };
   entityChart('ch_wards', 'box_wards', m.wards, wardLabel);
   if (hasPerm('adminStats')) entityChart('ch_doctors', 'box_doctors', m.doctors, (n) => n);
@@ -115,8 +130,9 @@ function renderAll(r, m, pm, trend, filters) {
     [['Waiting time', 'Requests'], ...m.pending.buckets.map(b => [b.label, b.count])], m.pending.n > 0);
 
   // Tables
-  const tbl = (rows, nameFn, rtl) => `<thead><tr><th>${rtl ? 'Physician' : 'Ward'}</th><th>Requests</th><th>Sent</th><th>Before</th><th class="hide-sm">Received</th><th class="hide-sm">Gap rate</th></tr></thead><tbody>` +
-    (rows.length ? rows.slice(0, 60).map(w => `<tr><td class="${rtl ? 'rtl' : ''}">${esc(nameFn(w.name))}</td><td>${w.total}</td><td>${pctOf(w.sent, w.total)}</td><td>${pctOf(w.before, w.total)}</td><td class="hide-sm">${pctOf(w.received, w.sent)}</td><td class="hide-sm">${pctOf(w.notSent + w.rejected + w.failed, w.total)}</td></tr>`).join('') : '<tr><td colspan="6" class="text-center text-muted">No data</td></tr>') + '</tbody>';
+  const tbl = (rows, nameFn, rtl) => `<thead><tr><th>${rtl ? 'Physician' : 'Ward'}</th><th>Requests</th><th>Sent</th><th>Culture before</th><th class="hide-sm">Received</th><th class="hide-sm">Not sent</th></tr></thead><tbody>` +
+    (rows.length ? rows.slice(0, 60).map(w => { const known = w.before + w.after + w.notSent; const ci = wilson(w.before, known); const low = w.total < MIN_N; const resolved = w.received + w.rejected + w.failed;
+      return `<tr class="${low ? 'low-n' : ''}" ${low ? `title="Fewer than ${MIN_N} requests: read the rates with caution"` : ''}><td class="${rtl ? 'rtl' : ''}">${esc(nameFn(w.name))}</td><td>${w.total}</td><td>${pctOf(w.sent, w.total)}</td><td>${pctOf(w.before, known)}${ci ? `<span class="ci" title="95% interval, n=${known}">${(ci.low * 100).toFixed(0)}–${(ci.high * 100).toFixed(0)}%</span>` : ''}</td><td class="hide-sm">${pctOf(w.received, resolved)}</td><td class="hide-sm">${pctOf(w.notSent, w.total)}</td></tr>`; }).join('') : '<tr><td colspan="6" class="text-center text-muted">No data</td></tr>') + '</tbody>';
   $('tblWards').innerHTML = tbl(m.wards, wardLabel, false);
   if (hasPerm('adminStats')) $('tblDoctors').innerHTML = tbl(m.doctors, (n) => n, true);
 
@@ -124,15 +140,28 @@ function renderAll(r, m, pm, trend, filters) {
     'Request: one meropenem order whose request date falls inside the selected period.',
     'Deleted requests are excluded. Archived requests are included.',
     'Sample-sent rate: requests with a culture sample sent divided by all requests.',
-    'Before-antibiotic rate: samples sent before antibiotics were started divided by all requests.',
-    'Laboratory receipt rate: samples marked received divided by samples sent.',
+    'Culture before antibiotics: samples sent before the first antibiotic dose divided by requests where the timing is known (sent before, sent after, or not sent). Samples with unknown timing are left out and counted separately.',
+    'Best and worst case: if every unknown-timing sample were before (best) or not before (worst), the rate would range between the two bounds shown in the report.',
+    'Laboratory receipt rate: samples marked received divided by samples with a laboratory result. Samples still pending are not counted.',
     'Laboratory response time: time from request submission to the laboratory status update.',
     'Only requests with both times recorded are timed. Older records may lack the laboratory time.',
     'Pending: samples sent that still await a laboratory status. Overdue: waiting longer than the chosen threshold.',
-    'Gap rate: requests not sent, not received, or failed (draw or culture) divided by all requests.',
+    'Not sent: requests where no culture sample was sent, whatever the reason.',
     'Service gap: requests where no sample was sent because the culture service was unavailable.',
+    'Confidence interval: 95% Wilson interval shown under each ward or physician rate. Rows with fewer than ' + MIN_N + ' requests are greyed because small numbers give unstable rates.',
     'Comparison: previous calendar month or year, or the equal-length period just before a custom range.'
   ].map(t => `<li>${esc(t)}</li>`).join('');
+
+  const flag = (n) => n ? ' flag' : '';
+  $('qualityList').innerHTML = [
+    ['Sent samples with unknown timing', `${fmtInt(q.unknownTiming)} of ${fmtInt(q.sentN)} (${pctOf(q.unknownTiming, q.sentN)})`, q.unknownTiming],
+    ['Laboratory results without a recorded time', `${fmtInt(q.untimedAnswers)} of ${fmtInt(q.answeredN)}`, q.untimedAnswers],
+    ['"Other" given as the reason for no sample', `${fmtInt(q.otherReason)} of ${fmtInt(q.notSentN)}`, q.otherReason],
+    ['Requests without a ward', fmtInt(q.unspecifiedWard), q.unspecifiedWard],
+    ['Requests without a physician', fmtInt(q.unspecifiedDoctor), q.unspecifiedDoctor],
+    ['Repeated requests (same patient, same date)', fmtInt(q.duplicates), q.duplicates],
+    ['Deleted or form-only records left out', fmtInt(excluded), 0]
+  ].map(([t, v, n]) => `<li class="${flag(n).trim()}"><span>${esc(t)}</span><b>${esc(v)}</b></li>`).join('');
 
   const f = [];
   if (filters.wards.size) f.push(`Wards: ${[...filters.wards].map(wardLabel).join(', ')}`); if (filters.statuses.size) f.push(`Statuses: ${[...filters.statuses].map(s => STATUS_META[s].label).join(', ')}`); if (filters.doctors.size) f.push(`Physicians: ${filters.doctors.size} selected`);
@@ -148,7 +177,7 @@ export async function refreshStats({ force = false } = {}) {
   const my = ++seq; $('statsBody').classList.add('d-none'); $('statsLoading').classList.remove('d-none'); $('statsLoading').innerHTML = `<div class="kpi-grid">${skeletons(6, 'skeleton-kpi')}</div>${skeletons(2)}`;
   try {
     const compare = $('s_compare').checked; const prevR = compare ? previousRange(r.kind, r.start, r.end) : null;
-    const [docs, prevDocs] = await withProgress(() => Promise.all([data.fetchRange(r.start, r.end, { force }), prevR ? data.fetchRange(prevR.start, prevR.end, { force }) : Promise.resolve(null)]));
+    const [docs, prevDocs] = await withProgress(() => Promise.all([data.fetchRange(r.start, r.end, { force }), prevR ? data.fetchRange(prevR.start, prevR.end, { force }) : Promise.resolve(null), loadChart()]));
     if (my !== seq) return;
     const records = docs.filter(data.isCounted).map(normalize);
     // keep filter options in sync with what exists in this period
@@ -161,7 +190,8 @@ export async function refreshStats({ force = false } = {}) {
     const pm = prevDocs ? computeMetrics(applyFilters(prevDocs.filter(data.isCounted).map(normalize), filters), opts) : null;
     const trend = buildTrend(applyFilters(records, filters), r.start, r.end);
     $('statsLoading').classList.add('d-none'); $('statsBody').classList.remove('d-none');
-    current = { r, m }; renderAll(r, m, pm, trend, filters);
+    const filtered = applyFilters(records, filters); const q = computeQuality(filtered);
+    current = { r, m, pm, trend, filters, q, excluded: docs.length - records.length }; renderAll(r, m, pm, trend, filters, q, docs.length - records.length);
     Object.values(charts).forEach(c => c.resize());
   } catch (e) {
     console.error(e); $('statsLoading').innerHTML = `<div class="empty-state"><i class="bi bi-wifi-off"></i><p>${navigator.onLine ? 'Statistics could not be loaded.' : 'You are offline. Statistics need a connection.'}</p><button class="btn btn-outline-secondary mt-3" id="retryStats">Try again</button></div>`;
@@ -169,6 +199,49 @@ export async function refreshStats({ force = false } = {}) {
   }
 }
 export const statsRange = () => currentRange();
+
+// ---------- report and summary (everything computed from the loaded data) ----------
+function observations(c) {
+  const { m, pm, q } = c; const out = []; const R = m.rates;
+  if (R.cultureBefore != null) out.push(`Culture before antibiotics: ${fmtPct(R.cultureBefore)} (${fmtInt(m.timing.before)} of ${fmtInt(m.known)} requests with known timing).`);
+  if (m.timing.unknown && R.cultureBeforeWorst != null) out.push(`${fmtInt(m.timing.unknown)} sent samples have unknown timing; counting them all as late or all as early, the rate would lie between ${fmtPct(R.cultureBeforeWorst)} and ${fmtPct(R.cultureBeforeBest)} of all requests.`);
+  if (pm && R.cultureBefore != null && pm.rates.cultureBefore != null) { const d = (R.cultureBefore - pm.rates.cultureBefore) * 100; out.push(`Culture before antibiotics ${Math.abs(d) < 0.05 ? 'did not change' : (d > 0 ? 'rose by ' : 'fell by ') + Math.abs(d).toFixed(1) + ' percentage points'} compared with the previous period.`); }
+  const eligible = m.wards.filter(w => w.total >= MIN_N && (w.before + w.after + w.notSent) > 0).map(w => ({ ...w, rate: w.before / (w.before + w.after + w.notSent) })).sort((a, b) => a.rate - b.rate);
+  if (eligible.length && R.cultureBefore != null && eligible[0].rate < R.cultureBefore) out.push(`Lowest culture-before rate among wards with ${MIN_N}+ requests: ${wardLabel(eligible[0].name)} at ${fmtPct(eligible[0].rate)} (${fmtInt(eligible[0].total)} requests).`);
+  const topReason = Object.entries(m.reasons).sort((a, b) => b[1] - a[1])[0]; if (topReason && topReason[1] > 0) out.push(`Most common reason for no sample: ${REASONS[topReason[0]]} (${fmtInt(topReason[1])} of ${fmtInt(m.notSent)} not sent).`);
+  if (m.pending.overdue) out.push(`${fmtInt(m.pending.overdue)} pending sample(s) have waited longer than the overdue limit.`);
+  const lr = Object.entries(m.labReasons).sort((a, b) => b[1] - a[1])[0]; if (lr && lr[0] !== 'unspecified') out.push(`Most common laboratory problem: ${labReasonLabel(lr[0])} (${fmtInt(lr[1])}).`);
+  if (q.unknownTiming + q.untimedAnswers + q.unspecifiedWard + q.unspecifiedDoctor + q.duplicates === 0) out.push('No data-quality issues were detected in this selection.');
+  return out;
+}
+function filterText(f) {
+  const a = []; if (f.wards.size) a.push(`Wards: ${[...f.wards].map(wardLabel).join(', ')}`); if (f.statuses.size) a.push(`Statuses: ${[...f.statuses].map(s => STATUS_META[s].label).join(', ')}`); if (f.doctors.size) a.push(`Physicians: ${f.doctors.size} selected`);
+  return a.length ? a.join(' · ') : 'No filters';
+}
+function reportHtml(c) {
+  const { r, m, pm, q } = c; const R = m.rates; const P = pm ? pm.rates : {}; const cmp = (cur, prev, mode) => pm && cur != null && prev != null ? ` <span>${mode === 'rate' ? `${(cur - prev) * 100 >= 0 ? '+' : ''}${((cur - prev) * 100).toFixed(1)} pp` : `${cur - prev >= 0 ? '+' : ''}${fmtInt(cur - prev)}`} vs previous</span>` : '';
+  const kp = (label, value, sub, extra = '') => `<div class="rp-kpi"><span>${esc(label)}</span><b>${value}</b><span>${sub}</span>${extra}</div>`;
+  const img = charts.ch_trend ? `<img alt="Requests over time" src="${charts.ch_trend.toBase64Image('image/png', 1)}">` : '';
+  const rows = m.wards.slice(0, 15).map(w => { const known = w.before + w.after + w.notSent; return `<tr><td>${esc(wardLabel(w.name))}</td><td>${w.total}</td><td>${pctOf(w.sent, w.total)}</td><td>${pctOf(w.before, known)}</td><td>${pctOf(w.received, w.received + w.rejected + w.failed)}</td><td>${w.total < MIN_N ? 'small n' : ''}</td></tr>`; }).join('');
+  return `<h1>MeroTrak monthly report</h1><div class="rp-meta">Period: ${esc(rangeLabel(r))} · ${esc(filterText(c.filters))} · Generated ${esc(fmtDateTime(new Date()))}</div>
+  <h2>Key figures</h2><div class="rp-kpis">
+    ${kp('Requests', fmtInt(m.total), `${fmtInt(m.sent)} with a sample sent`, cmp(m.total, pm && pm.total, 'count'))}
+    ${kp('Sample-sent rate', fmtPct(R.sentRate), `${fmtInt(m.sent)} of ${fmtInt(m.total)}`, cmp(R.sentRate, P.sentRate, 'rate'))}
+    ${kp('Culture before antibiotics', fmtPct(R.cultureBefore), `${fmtInt(m.timing.before)} of ${fmtInt(m.known)} known`, cmp(R.cultureBefore, P.cultureBefore, 'rate'))}
+    ${kp('Laboratory receipt rate', fmtPct(R.receiptRate), `${fmtInt(m.byStatus.confirmed)} of ${fmtInt(m.answeredN)} results`, cmp(R.receiptRate, P.receiptRate, 'rate'))}
+    ${kp('Median laboratory response', fmtHours(m.response.median), m.response.n ? `${fmtInt(m.response.n)} timed requests` : 'No timed requests')}
+    ${kp('Pending samples', fmtInt(m.pending.n), `${fmtInt(m.pending.overdue)} overdue`)}
+  </div>
+  <h2>Requests over time</h2>${img}
+  <h2>Wards</h2><table><thead><tr><th>Ward</th><th>Requests</th><th>Sent</th><th>Culture before</th><th>Received</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="6">No data</td></tr>'}</tbody></table>
+  <h2>Key observations</h2><ul>${observations(c).map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+  <h2>Data quality</h2><ul>${[...$('qualityList').children].map(li => `<li>${esc(li.children[0].textContent + ': ' + li.children[1].textContent)}</li>`).join('')}</ul>
+  <div class="rp-foot">Definitions: culture before antibiotics = samples sent before the first dose ÷ requests with known timing (sent before, sent after, not sent). Receipt rate = received ÷ samples with a laboratory result. Rates from fewer than ${MIN_N} requests are marked "small n". Figures come from the records loaded at the time of generation; deleted requests are excluded and archived requests are included. This report contains no patient names.</div>`;
+}
+function summaryText(c) {
+  const { r, m } = c; const R = m.rates;
+  return [`MeroTrak - ${rangeLabel(r)}`, `Requests: ${fmtInt(m.total)} (${fmtInt(m.sent)} with a sample sent, ${fmtPct(R.sentRate)})`, `Culture before antibiotics: ${fmtPct(R.cultureBefore)}`, `Laboratory receipt rate: ${fmtPct(R.receiptRate)}`, `Median laboratory response: ${fmtHours(m.response.median)}`, `Pending: ${fmtInt(m.pending.n)} (${fmtInt(m.pending.overdue)} overdue)`, '', ...observations(c).map(t => '- ' + t)].join('\n');
+}
 
 export function initStats() {
   const now = new Date(); $('s_month').value = localDateStr(now).slice(0, 7); $('s_month').max = $('s_month').value;
@@ -189,6 +262,9 @@ export function initStats() {
   $('s_overdue').addEventListener('change', () => { localStorage.setItem('merotrak_overdue', $('s_overdue').value); redraw(); });
   $('btnRefreshStats').onclick = () => refreshStats({ force: true });
   $('btnPrint').onclick = () => { document.querySelectorAll('details.chart-table').forEach(d => d.open = false); window.print(); };
+  $('btnReport').onclick = () => { if (!current || $('statsBody').classList.contains('d-none')) return toast('Open the statistics first.', false); $('reportSheet').innerHTML = reportHtml(current); document.body.classList.add('print-report'); setTimeout(() => window.print(), 50); };
+  window.addEventListener('afterprint', () => { document.body.classList.remove('print-report'); $('reportSheet').innerHTML = ''; });
+  $('btnCopy').onclick = () => { if (!current || $('statsBody').classList.contains('d-none')) return toast('Open the statistics first.', false); shareText(summaryText(current)); };
   $('defToggle').onclick = () => { const b = $('defBody'); const open = b.classList.toggle('d-none') === false; $('defToggle').setAttribute('aria-expanded', String(open)); };
   window.addEventListener('beforeprint', () => Object.values(charts).forEach(c => c.resize()));
 }

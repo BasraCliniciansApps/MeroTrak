@@ -22,6 +22,9 @@ export const NAME_MIN_LETTERS = 2;
 export const NAME_MAX = 60;
 export const NAME_ERROR = 'Arabic letters only. Latin letters, digits and symbols are not allowed.';
 export const cleanName = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+// Spelling-insensitive key used only to compare names (duplicate detection): drops diacritics and tatweel,
+// and unifies alef, yaa and taa-marbuta variants. Stored names are never changed by this.
+export const normName = (s) => cleanName(s).replace(/[ً-ْٰـ]/g, '').replace(/[آأإٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
 export const isValidName = (s) => { const v = cleanName(s); return v.length >= NAME_MIN_LETTERS && v.length <= NAME_MAX && NAME_RE.test(v); };
 
 // ---- Statuses ----
@@ -49,7 +52,20 @@ export const REASONS = {
   no_service: 'Service unavailable',
   other: 'Other'
 };
-export const SAMPLE_TYPES = ['Blood', 'Urine', 'Wound swab', 'Sputum / respiratory', 'CSF', 'Stool', 'Other'];
+// Reasons the laboratory can attach when it records a problem with a sample (stored as `labReason`).
+export const LAB_REASONS = {
+  rejected: { never_arrived: 'Sample never arrived', unlabelled: 'Unlabelled or mislabelled', wrong_container: 'Wrong container', insufficient: 'Insufficient volume', other: 'Other' },
+  failed_draw: { difficult_access: 'Difficult venous access', patient_unavailable: 'Patient unavailable', other: 'Other' },
+  failed_culture: { contaminated: 'Contaminated sample', insufficient: 'Insufficient sample', lab_issue: 'Laboratory processing issue', other: 'Other' }
+};
+export const labReasonLabel = (key) => { for (const s of Object.values(LAB_REASONS)) if (s[key]) return s[key]; return key || ''; };
+
+// Small-number guard for rates (a rate from fewer requests than this is flagged) and session timeouts.
+export const MIN_N = 10;
+export const IDLE_MINUTES = 15;    // sign out after this long without interaction
+export const HIDDEN_MINUTES = 10;  // sign out when the app stayed in the background this long
+export const NOTE_MAX = 300; export const LAB_NOTE_MAX = 200;
+export const SAMPLE_TYPES =['Blood', 'Urine', 'Wound swab', 'Sputum / respiratory', 'CSF', 'Stool', 'Other'];
 
 export const PERMS = [
   ['orders', 'Submit requests and view the register'],

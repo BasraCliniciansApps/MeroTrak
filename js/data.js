@@ -8,8 +8,8 @@ const handlers = {};
 export const on = (ev, fn) => { (handlers[ev] = handlers[ev] || []).push(fn); };
 const emit = (ev, ...a) => (handlers[ev] || []).forEach(f => { try { f(...a); } catch (e) { console.error(e); } });
 
-export const WINDOW_DAYS = 60; // recent history kept live; older data is fetched on demand
-export const settings = { wards: [...DEFAULT_WARDS], physicians: [], dupDays: 2 };
+export const WINDOW_DAYS = 14; // recent history kept live (must exceed the duplicate window); older data is fetched on demand
+export const settings = { wards: [...DEFAULT_WARDS], physicians: [], dupDays: 2, labWarnH: 6, labCritH: 24 };
 export const state = { ordersReady: false, settingsReady: false, windowStart: '' };
 
 const win = new Map(), pend = new Map(), extra = new Map();
@@ -32,8 +32,9 @@ export function startData({ lab = false } = {}) {
   unsubs.push(F.onSnapshot(settingsRef, (snap) => {
     const d = snap.exists() ? snap.data() : {};
     settings.wards = Array.isArray(d.wards) && d.wards.length ? d.wards : [...DEFAULT_WARDS];
-    settings.physicians = Array.isArray(d.physicians) ? d.physicians : [];
+    settings.physicians = Array.isArray(d.physicians) ? [...d.physicians].sort((a, b) => a.localeCompare(b, 'ar')) : [];
     settings.dupDays = Number.isFinite(d.dupDays) ? d.dupDays : 2;
+    settings.labWarnH = Number.isFinite(d.labWarnH) ? d.labWarnH : 6; settings.labCritH = Number.isFinite(d.labCritH) ? d.labCritH : 24;
     state.settingsReady = true; emit('settings');
   }, (e) => emit('error', 'settings', e)));
   unsubs.push(F.onSnapshot(F.query(ordersCol, F.where('orderDate', '>=', state.windowStart)), (snap) => {
@@ -69,8 +70,47 @@ export async function ensureRange(from, to) {
 }
 
 export const saveSettings = (patch) => F.setDoc(settingsRef, patch, { merge: true });
+// Change one list in settings from a fresh read, so two administrators editing at once do not overwrite each other.
+export async function mutateList(field, fn) {
+  let cur = [];
+  try { const snap = await F.getDoc(settingsRef); const v = snap.exists() ? snap.data()[field] : null; cur = Array.isArray(v) && (v.length || field !== 'wards') ? v : (field === 'wards' ? [...settings.wards] : []); }
+  catch (e) { cur = [...settings[field]]; }
+  const next = fn([...cur]); return F.setDoc(settingsRef, { [field]: next }, { merge: true });
+}
 export const updateOrder = (id, patch) => F.updateDoc(F.doc(db, 'meropenem_orders', id), patch);
-export const createOrder = (data) => F.addDoc(ordersCol, { ...data, createdAt: F.serverTimestamp() });
+// The id is chosen by the caller so that a retry of the same submission can never create a second record.
+export async function createOrder(d, id) {
+  const ref = F.doc(db, 'meropenem_orders', id);
+  try { await F.setDoc(ref, { ...d, createdAt: F.serverTimestamp() }); }
+  catch (e) {
+    if (e && e.code === 'permission-denied') { // a retry of a write that already succeeded looks like a forbidden update
+      const snap = await F.getDoc(ref).catch(() => null);
+      if (snap && snap.exists() && snap.data().submitterUid === d.submitterUid) return id;
+    }
+    throw e;
+  }
+  return id;
+}
+// Laboratory status change plus an immutable history entry, written together.
+export async function labUpdate(id, patch, event) {
+  const batch = F.writeBatch(db);
+  batch.update(F.doc(db, 'meropenem_orders', id), patch);
+  batch.set(F.doc(db, 'meropenem_orders', id, 'events', autoId()), { ...event, at: F.serverTimestamp() });
+  await batch.commit();
+}
+export async function addNote(id, text, byUid, byName) {
+  const batch = F.writeBatch(db);
+  batch.set(F.doc(db, 'meropenem_orders', id, 'comments', autoId()), { text, byUid, byName, at: F.serverTimestamp() });
+  batch.update(F.doc(db, 'meropenem_orders', id), { lastNoteAt: F.serverTimestamp() });
+  await batch.commit();
+}
+async function subList(id, name) {
+  const snap = await F.getDocs(F.collection(db, 'meropenem_orders', id, name)); const out = []; snap.forEach(d => out.push({ id: d.id, ...d.data() }));
+  return out.sort((a, b) => (toMs(a.at) || 0) - (toMs(b.at) || 0));
+}
+export const listEvents = (id) => subList(id, 'events');
+export const listNotes = (id) => subList(id, 'comments');
+export const autoId = () => { const c = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'; const a = new Uint8Array(20); crypto.getRandomValues(a); return [...a].map(x => c[x % c.length]).join(''); };
 export async function archiveMany(ids) {
   for (let i = 0; i < ids.length; i += 450) {
     const batch = F.writeBatch(db);

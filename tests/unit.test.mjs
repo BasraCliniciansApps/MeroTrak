@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { isValidName, NAME_RE, NAME_STRIP_RE } from '../js/config.js';
-import { normalize, computeMetrics, buildTrend, previousRange, monthRange, toCsv, applyFilters, daysBetween } from '../js/analytics.js';
+import { isValidName, NAME_RE, NAME_STRIP_RE, normName } from '../js/config.js';
+import { normalize, computeMetrics, computeQuality, wilson, buildTrend, previousRange, monthRange, toCsv, applyFilters, daysBetween } from '../js/analytics.js';
 import { buildServiceDetails, parseServiceDetails } from '../js/legacy.js';
 
 // Arabic-only names
@@ -30,13 +30,27 @@ assert.equal(m.total, 7); assert.equal(m.sent, 4); assert.equal(m.notSent, 3);
 assert.equal(m.timing.before, 1); assert.equal(m.timing.after, 1); assert.equal(m.timing.unknown, 2); assert.equal(m.timing.not_sent, 3);
 assert.equal(m.reasons.doctor_refused, 1); assert.equal(m.reasons.no_service, 1); assert.equal(m.reasons.no_tools, 1);
 assert.equal(m.serviceTiming.after, 1); assert.equal(m.serviceHours[14], 1);
-assert.equal(m.rates.sentRate, 4 / 7); assert.equal(m.rates.receiptRate, 2 / 4);
+assert.equal(m.rates.sentRate, 4 / 7);
+assert.equal(m.rates.receiptRate, 2 / 3);            // received / samples with a laboratory result (pending excluded)
+assert.equal(m.rates.receiptOfSent, 2 / 4);
+assert.equal(m.rates.cultureBefore, 1 / 5);          // before / (before + after + not sent); unknown timing excluded
+assert.equal(m.rates.cultureBeforeWorst, 1 / 7); assert.equal(m.rates.cultureBeforeBest, 3 / 7); assert.equal(m.rates.unknownRate, 2 / 7);
+assert.equal(m.known, 5);
 assert.equal(m.response.n, 2); assert.equal(m.response.median, 16);
 assert.equal(m.pending.n, 1); assert.equal(m.pending.overdue, 1);
 assert.equal(m.wards[0].name, 'W1'); assert.equal(m.wards[0].total, 4);
 assert.equal(applyFilters(orders, { wards: new Set(['W2']) }).length, 3);
 const tr = buildTrend(orders, '2026-01-01', '2026-01-31'); assert.equal(tr.keys.length, 31); assert.equal(tr.series[11].total, 3);
 const trY = buildTrend(orders, '2026-01-01', '2026-12-31'); assert.equal(trY.keys.length, 12); assert.equal(trY.series[0].total, 7);
+
+// Wilson interval, name normalisation, data quality
+const w = wilson(5, 10); assert.ok(w.low > 0.23 && w.low < 0.24 && w.high > 0.76 && w.high < 0.77); assert.equal(wilson(0, 0), null);
+assert.equal(normName('أحمد  عَلِيّ'), normName('احمد علي')); assert.equal(normName('فاطمة'), normName('فاطمه')); assert.equal(normName('إبراهيم'), normName('ابراهيم'));
+const q = computeQuality(orders); assert.equal(q.total, 7); assert.equal(q.unknownTiming, 2); assert.equal(q.sentN, 4); assert.equal(q.unspecifiedWard, 0);
+const dupQ = computeQuality([{ patient: 'احمد علي', date: '2026-01-01', sent: true }, { patient: 'أحمد علي', date: '2026-01-01', sent: true }, { patient: 'احمد علي', date: '2026-01-02', sent: true }].map(r => ({ ward: 'w', doctor: 'd', ...r })));
+assert.equal(dupQ.duplicates, 1);
+const lr = computeMetrics([{ id: 1, status: 'rejected', labReason: 'unlabelled', ward: 'W' }, { id: 2, status: 'failed_draw', ward: 'W' }, { id: 3, status: 'confirmed', ward: 'W' }].map(normalize));
+assert.equal(lr.labReasons.unlabelled, 1); assert.equal(lr.labReasons.unspecified, 1);
 
 // ranges
 assert.deepEqual(monthRange('2026-02'), { start: '2026-02-01', end: '2026-02-28' });

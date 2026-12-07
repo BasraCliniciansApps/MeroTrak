@@ -1,7 +1,7 @@
 rules_version = '2';
 
 // MeroTrak — Firestore Security Rules
-// Roles live in /roles/{uid} = { role: "lab" | "admin", name, username, active }.
+// Roles live in /roles/{uid} = { role: "user" | "lab" | "admin", name, username, active, perms }.
 // Only the first admin is created from the Firebase Console; the rest are managed from the app settings.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -14,13 +14,20 @@ service cloud.firestore {
         ? get(roleDoc()).data.role : '';
     }
     function isAdmin() { return signedIn() && role() == 'admin'; }
-    // Full admin has every permission; others only the ones granted in roles/{uid}.perms (legacy role 'lab' = lab).
+    // Full admin has every permission; others only the ones granted in roles/{uid}.perms.
+    // The legacy role 'lab' holds the laboratory and register permissions (the app grants the same).
     function can(p) {
-      return signedIn() && (role() == 'admin' || (role() == 'lab' && p == 'lab')
+      return signedIn() && (role() == 'admin' || (role() == 'lab' && (p == 'lab' || p == 'orders'))
         || (role() != '' && get(roleDoc()).data.get('perms', {}).get(p, false) == true));
     }
     // Everything requires a real account with an active role (anonymous sessions get nothing).
     function member() { return signedIn() && role() != ''; }
+    // Patient data is readable only by accounts that hold at least one working permission.
+    function canReadData() {
+      return can('orders') || can('lab') || can('stats') || can('export') || can('archive') || can('wards');
+    }
+    // The name shown in the audit trail must be the account's own display name (or its email when it has none).
+    function ownName() { return get(roleDoc()).data.get('name', request.auth.token.email); }
 
     // Patient and physician names: Arabic letters, Arabic diacritics and spaces only (mirrors NAME_ALLOWED in js/config.js).
     function validName(v) {
@@ -45,11 +52,12 @@ service cloud.firestore {
 
     match /meropenem_orders/{orderId} {
       function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      function isOwner() { return resource.data.get('submitterUid', '') == request.auth.uid; }
 
-      // Pharmacist (anonymous session) edits own order within 24h, before the lab acts on it.
+      // Pharmacist edits own order within 24h, before the lab acts on it.
       function isOwnerEdit() {
         return can('orders')
-          && resource.data.get('submitterUid', '') == request.auth.uid
+          && isOwner()
           && resource.data.status in ['pending', 'not_sent']
           && request.time < resource.data.createdAt + duration.value(24, 'h')
           && changed().hasOnly(['patientName', 'doctorName', 'ward', 'orderDate', 'status',
@@ -60,11 +68,16 @@ service cloud.firestore {
           && (request.resource.data.doctorName == resource.data.doctorName || validName(request.resource.data.doctorName));
       }
 
-      // Lab staff (or admin) update the sample status only.
+      // Lab staff (or admin) update the sample status only, under their own name, never on removed records.
       function isLabUpdate() {
         return can('lab')
-          && changed().hasOnly(['status', 'updatedAt', 'labBy', 'labAt'])
-          && request.resource.data.status in ['pending', 'confirmed', 'rejected', 'failed_draw', 'failed_culture'];
+          && resource.data.get('isDeleted', false) == false
+          && changed().hasOnly(['status', 'updatedAt', 'labBy', 'labAt', 'labReason', 'labNote'])
+          && request.resource.data.status in ['pending', 'confirmed', 'rejected', 'failed_draw', 'failed_culture']
+          && request.resource.data.labBy == ownName()
+          && request.resource.data.labAt == request.time
+          && (!('labReason' in request.resource.data) || (request.resource.data.labReason is string && request.resource.data.labReason.size() <= 40))
+          && (!('labNote' in request.resource.data) || (request.resource.data.labNote is string && request.resource.data.labNote.size() <= 200));
       }
 
       // Admin archives records (hidden from lists, still counted in statistics).
@@ -72,19 +85,56 @@ service cloud.firestore {
         return can('archive') && changed().hasOnly(['isArchived', 'archivedAt']);
       }
 
-      allow read: if member();
+      // A note on a request stamps the order so the other side can see that something new was written.
+      function isNoteStamp() {
+        return (can('lab') || (can('orders') && isOwner()))
+          && changed().hasOnly(['lastNoteAt'])
+          && request.resource.data.lastNoteAt == request.time;
+      }
+
+      allow read: if canReadData();
 
       allow create: if can('orders')
+        && request.resource.data.keys().hasOnly(['patientName', 'doctorName', 'ward', 'orderDate', 'status', 'sampleTiming',
+                                                  'notSentReason', 'notSentDetails', 'isDeleted', 'isArchived', 'isSmartForm',
+                                                  'submitterId', 'submitterUid', 'createdAt'])
         && request.resource.data.submitterUid == request.auth.uid
         && request.resource.data.status in ['pending', 'not_sent']
         && validName(request.resource.data.patientName)
         && validName(request.resource.data.doctorName)
+        && request.resource.data.ward is string && request.resource.data.ward.size() > 0 && request.resource.data.ward.size() <= 60
+        && request.resource.data.orderDate is string && request.resource.data.orderDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && request.resource.data.isDeleted == false
         && request.resource.data.isArchived == false
+        && request.resource.data.get('isSmartForm', false) == false
         && request.resource.data.createdAt == request.time;
 
-      allow update: if isOwnerEdit() || isLabUpdate() || isAdminArchive();
+      allow update: if isOwnerEdit() || isLabUpdate() || isAdminArchive() || isNoteStamp();
       allow delete: if false;
+
+      // Status history: written only by the laboratory, once, under its own uid; never edited or removed.
+      match /events/{eventId} {
+        allow read: if canReadData();
+        allow create: if can('lab')
+          && request.resource.data.keys().hasOnly(['status', 'by', 'byUid', 'at', 'reason', 'note'])
+          && request.resource.data.byUid == request.auth.uid
+          && request.resource.data.by == ownName()
+          && request.resource.data.at == request.time
+          && request.resource.data.status in ['pending', 'confirmed', 'rejected', 'failed_draw', 'failed_culture'];
+        allow update, delete: if false;
+      }
+
+      // Notes between the laboratory and the person who submitted the request.
+      match /comments/{commentId} {
+        allow read: if canReadData();
+        allow create: if (can('lab') || (can('orders') && get(/databases/$(database)/documents/meropenem_orders/$(orderId)).data.get('submitterUid', '') == request.auth.uid))
+          && request.resource.data.keys().hasOnly(['text', 'byUid', 'byName', 'at'])
+          && request.resource.data.byUid == request.auth.uid
+          && request.resource.data.at == request.time
+          && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 300
+          && request.resource.data.byName is string && request.resource.data.byName.size() <= 60;
+        allow update, delete: if false;
+      }
     }
   }
 }

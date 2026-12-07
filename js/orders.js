@@ -1,22 +1,25 @@
 // Register (new request, list, edit, delete) and the laboratory worklist.
-import { STATUSES, STATUS_META, statusKey, SAMPLE_TYPES, REASONS, wardLabel, fmtDate, fmtDateTime, fmtHours, localDateStr, esc, cleanName } from './config.js';
+import { STATUSES, STATUS_META, statusKey, SAMPLE_TYPES, REASONS, LAB_REASONS, labReasonLabel, NOTE_MAX, LAB_NOTE_MAX, wardLabel, fmtDate, fmtDateTime, fmtHours, localDateStr, esc, cleanName, normName } from './config.js';
 import { SERVICE_TIMINGS, SERVICE_TIME_TOKEN, buildServiceDetails, parseServiceDetails } from './legacy.js';
 import { toMs, addDays } from './analytics.js';
 import { auth } from './fb.js';
 import { F } from './fb.js';
 import * as data from './data.js';
 import { session, hasPerm } from './auth.js';
-import { $, alertBox, confirmBox, setBusy, withProgress, toast, modal, hideModal, showModal, validateName, wireNameField, setFieldError, createCombo, createMultiSelect, emptyState, skeletons } from './ui.js';
+import { notifyNew, setTitleCount } from './alerts.js';
+import { $, alertBox, confirmBox, setBusy, withProgress, withTimeout, shareText, toast, modal, hideModal, showModal, validateName, wireNameField, setFieldError, createCombo, createMultiSelect, emptyState, skeletons } from './ui.js';
 
-const PAGE = 20; let shown = PAGE; let msWard, msStatus, activeLabId = null;
+const PAGE = 20; let shown = PAGE; let msWard, msStatus, msLabWard, activeLabId = null; let labSort = 'age';
 const deviceId = (() => { let d = localStorage.getItem('merotrak_device_id'); if (!d) { d = 'dev_' + Math.random().toString(36).slice(2, 11) + '_' + Date.now(); localStorage.setItem('merotrak_device_id', d); } return d; })();
 
 // ---------- shared sample block ----------
-const SAMPLE_OPTS = [['sent_before', 'Sent: before antibiotics were started'], ['sent_after', 'Sent: after antibiotics were started'], ['sent_unknown', 'Sent: timing relative to antibiotics unknown'], ['not_sent', 'No culture sample sent']];
+const SAMPLE_OPTS = [['sent_before', 'Before antibiotics'], ['sent_after', 'After antibiotics'], ['sent_unknown', 'Timing unknown'], ['not_sent', 'Not sent']];
 const REASON_OPTS = [['doctor_refused', 'Physician declined to send a sample'], ['no_tools', 'Supplies for collecting or culturing unavailable'], ['no_service', 'Culture service unavailable'], ['other', 'Other reason']];
 function sampleBlockHtml(p) {
-  return `<label class="form-label" for="${p}_sample"><i class="bi bi-droplet-half me-1 text-primary"></i>Culture sample</label>
-  <select id="${p}_sample" class="form-select"><option value="" disabled selected>Select sample status</option>${SAMPLE_OPTS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>
+  return `<label class="form-label" id="${p}_sampleLbl"><i class="bi bi-droplet-half me-1 text-primary"></i>Culture sample</label>
+  <input type="hidden" id="${p}_sample" value="">
+  <div class="seg seg-grid" role="radiogroup" aria-labelledby="${p}_sampleLbl" id="${p}_sampleSeg">${SAMPLE_OPTS.map(([v, l]) => `<button type="button" role="radio" aria-checked="false" data-v="${v}">${l}</button>`).join('')}</div>
+  <div class="field-hint">Sent: timing of the sample relative to the first antibiotic dose.</div>
   <div class="field-error" data-error-for="${p}_sample"></div>
   <div id="${p}_reasonBox" class="reason-box d-none">
     <label class="form-label" for="${p}_reason">Reason no sample was sent</label>
@@ -35,14 +38,17 @@ function sampleBlockHtml(p) {
 }
 function bindSampleBlock(p) {
   const sync = () => {
-    const nots = $(`${p}_sample`).value === 'not_sent'; $(`${p}_reasonBox`).classList.toggle('d-none', !nots);
+    const cur = $(`${p}_sample`).value; $(`${p}_sampleSeg`).querySelectorAll('button').forEach(b => { const on = b.dataset.v === cur; b.classList.toggle('active', on); b.setAttribute('aria-checked', String(on)); });
+    const nots = cur === 'not_sent'; $(`${p}_reasonBox`).classList.toggle('d-none', !nots);
     const r = nots ? $(`${p}_reason`).value : '';
     $(`${p}_toolsBox`).classList.toggle('d-none', r !== 'no_tools'); $(`${p}_svcBox`).classList.toggle('d-none', r !== 'no_service'); $(`${p}_otherBox`).classList.toggle('d-none', r !== 'other');
     $(`${p}_toolOther`).classList.toggle('d-none', $(`${p}_toolType`).value !== 'Other');
   };
-  [`${p}_sample`, `${p}_reason`, `${p}_toolType`].forEach(id => $(id).addEventListener('change', sync)); sync(); return sync;
+  [`${p}_sample`, `${p}_reason`, `${p}_toolType`].forEach(id => $(id).addEventListener('change', sync));
+  $(`${p}_sampleSeg`).addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (!b) return; $(`${p}_sample`).value = b.dataset.v; setFieldError(`${p}_sample`, ''); $(`${p}_sample`).dispatchEvent(new Event('change')); });
+  sync(); return sync;
 }
-function resetSample(p) { [`${p}_sample`, `${p}_reason`, `${p}_toolType`].forEach(id => { $(id).selectedIndex = 0; }); [`${p}_toolOther`, `${p}_svcTime`, `${p}_otherReason`].forEach(id => { $(id).value = ''; }); $(`${p}_sample`).dispatchEvent(new Event('change')); }
+function resetSample(p) { $(`${p}_sample`).value = ''; [`${p}_reason`, `${p}_toolType`].forEach(id => { $(id).selectedIndex = 0; }); [`${p}_toolOther`, `${p}_svcTime`, `${p}_otherReason`].forEach(id => { $(id).value = ''; }); $(`${p}_sample`).dispatchEvent(new Event('change')); }
 function readSample(p) {
   let ok = true; const err = (id, m) => { setFieldError(`${p}_${id}`, m); ok = false; };
   ['sample', 'reason', 'toolType', 'svcTime', 'otherReason'].forEach(id => setFieldError(`${p}_${id}`, ''));
@@ -81,15 +87,72 @@ export function refreshLists() {
   $('f_ward').innerHTML = wardOptions(keep.f); $('e_ward').innerHTML = wardOptions(keep.e);
   const seen = new Set(data.settings.wards); data.allOrders().forEach(o => o.ward && seen.add(o.ward));
   msWard.setItems([...seen].map(w => ({ value: w, label: wardLabel(w) })).sort((a, b) => a.label.localeCompare(b.label)));
+  msLabWard.setItems([...seen].map(w => ({ value: w, label: wardLabel(w) })).sort((a, b) => a.label.localeCompare(b.label)));
   const hint = $('doctorHint'); const n = data.settings.physicians.length;
   hint.classList.remove('d-none'); hint.textContent = n ? 'Select a physician from the list.' : 'The physician list is empty. Type the name in Arabic.';
+}
+
+// ---------- remembered ward and physician (per user, on this device) ----------
+const lastKey = () => 'merotrak_last_' + ((auth.currentUser && auth.currentUser.uid) || '');
+const loadLast = () => { try { return JSON.parse(localStorage.getItem(lastKey()) || '{}'); } catch (e) { return {}; } };
+const saveLast = () => { try { localStorage.setItem(lastKey(), JSON.stringify({ ward: $('f_ward').value, doctor: cleanName($('f_doctor').value) })); } catch (e) {} };
+let prefilled = false;
+function prefillLast() {
+  if (prefilled || !data.state.settingsReady || !auth.currentUser) return; prefilled = true;
+  const l = loadLast();
+  if (l.ward && !$('f_ward').value && data.settings.wards.includes(l.ward)) $('f_ward').value = l.ward;
+  if (l.doctor && !cleanName($('f_doctor').value) && (!data.settings.physicians.length || data.settings.physicians.includes(l.doctor))) $('f_doctor').value = l.doctor;
+}
+const setWard = (sel, w) => { sel.innerHTML = wardOptions(w || ''); };
+
+// Patients seen recently on this device's live window (newest first), with ward and date as context.
+function recentPatients() {
+  const seen = new Set(), out = [];
+  for (const o of data.allOrders()) {
+    if (!data.isCounted(o)) continue; const n = cleanName(o.patientName); if (!n) continue; const k = normName(n); if (seen.has(k)) continue; seen.add(k);
+    out.push({ value: n, sub: `${wardLabel(o.ward)} · ${fmtDate(o.orderDate)}` }); if (out.length >= 200) break;
+  }
+  return out;
+}
+function doctorChoices() {
+  const list = data.settings.physicians; const recent = [];
+  for (const o of data.allOrders()) { const n = cleanName(o.doctorName); if (n && list.includes(n) && !recent.includes(n)) recent.push(n); if (recent.length >= 3) break; }
+  return [...recent, ...list.filter(n => !recent.includes(n))];
 }
 
 // ---------- new request ----------
 const parseDay = (s) => Date.parse(s + 'T00:00:00Z');
 function findDuplicates(name, date) {
-  const win = data.settings.dupDays; if (!win) return [];
-  return data.allOrders().filter(o => data.isCounted(o) && cleanName(o.patientName) === name && o.orderDate && Math.abs(parseDay(o.orderDate) - parseDay(date)) <= win * 86400000);
+  const win = data.settings.dupDays; if (!win) return []; const key = normName(name);
+  return data.allOrders().filter(o => data.isCounted(o) && normName(o.patientName) === key && o.orderDate && Math.abs(parseDay(o.orderDate) - parseDay(date)) <= win * 86400000);
+}
+function updateDupWarn() {
+  const n = cleanName($('f_patient').value); const d = n && $('f_date').value ? findDuplicates(n, $('f_date').value) : []; const w = $('dupWarn');
+  w.classList.toggle('d-none', !d.length);
+  if (d.length) w.textContent = `This patient already has ${d.length} request(s) within ${data.settings.dupDays} day(s):\n` + d.slice(0, 3).map(o => `${fmtDate(o.orderDate)} · ${wardLabel(o.ward)} · ${STATUS_META[statusKey(o)].label}`).join('\n');
+}
+function focusFirstError(root) {
+  const el = [...root.querySelectorAll('.field-error')].find(x => x.textContent.trim()); if (!el) return;
+  const id = el.dataset.errorFor; const inp = id && $(id); const target = inp && inp.type !== 'hidden' ? inp : el;
+  target.scrollIntoView({ block: 'center', behavior: 'smooth' }); if (target === inp) inp.focus({ preventScroll: true });
+}
+
+let pendingWrite = null; const savedIds = new Set();
+const formSig = () => JSON.stringify(['f_patient', 'f_doctor', 'f_ward', 'f_date', 'f_sample', 'f_reason', 'f_toolType', 'f_toolOther', 'f_svcTiming', 'f_svcTime', 'f_otherReason'].map(i => cleanName($(i).value)));
+function clearEntry() {
+  $('f_patient').value = ''; resetSample('f'); $('dupWarn').classList.add('d-none'); ['f_patient', 'f_doctor', 'f_ward', 'f_date', 'f_sample'].forEach(i => setFieldError(i, ''));
+  saveLast(); pendingWrite = null; $('pendingNote').classList.add('d-none');
+}
+// Used when the user signs out: nothing typed stays on the screen, and the next user starts clean.
+export function resetOnSignOut() {
+  prefilled = false; pendingWrite = null; listSig = '';
+  ['f_patient', 'f_doctor', 'e_patient', 'e_doctor', 'searchInput', 'e_id'].forEach(i => { if ($(i)) $(i).value = ''; });
+  if ($('f_ward')) $('f_ward').selectedIndex = 0; resetSample('f'); $('dupWarn').classList.add('d-none'); $('pendingNote').classList.add('d-none'); $('f_date').value = localDateStr();
+  ['f_patient', 'f_doctor', 'f_ward', 'f_date', 'f_sample'].forEach(i => setFieldError(i, ''));
+}
+function afterSaved(id) {
+  if (savedIds.has(id)) return; savedIds.add(id); toast('Request submitted.');
+  if (pendingWrite && pendingWrite.id === id && pendingWrite.sig === formSig()) { clearEntry(); $('f_patient').focus({ preventScroll: true }); } else $('pendingNote').classList.add('d-none');
 }
 
 async function submitOrder(e) {
@@ -99,11 +162,11 @@ async function submitOrder(e) {
   ok = validateName($('f_patient'), { label: 'Patient name' }) && ok;
   ok = validateName($('f_doctor'), { label: 'Physician' }) && ok;
   const doc = cleanName($('f_doctor').value);
-  if (ok && data.settings.physicians.length && !data.settings.physicians.includes(doc)) { setFieldError('f_doctor', 'Select a physician from the list.'); ok = false; }
+  if (cleanName($('f_doctor').value) && data.settings.physicians.length && !data.settings.physicians.includes(doc)) { setFieldError('f_doctor', 'Select a physician from the list.'); ok = false; }
   if (!$('f_ward').value) { setFieldError('f_ward', 'Select the ward.'); ok = false; } else setFieldError('f_ward', '');
   const date = $('f_date').value;
   if (!date) { setFieldError('f_date', 'Select the request date.'); ok = false; } else if (date > localDateStr()) { setFieldError('f_date', 'The date cannot be in the future.'); ok = false; } else setFieldError('f_date', '');
-  const s = readSample('f'); ok = s.ok && ok; if (!ok) return;
+  const s = readSample('f'); ok = s.ok && ok; if (!ok) return focusFirstError($('orderForm'));
 
   const patient = cleanName($('f_patient').value);
   const dups = findDuplicates(patient, date);
@@ -113,16 +176,37 @@ async function submitOrder(e) {
     if (!go) return;
   }
   const btn = $('orderSubmit'); setBusy(btn, true, 'Submitting');
+  const sig = formSig(); const id = (pendingWrite && pendingWrite.sig === sig) ? pendingWrite.id : data.autoId();
   try {
-    await withProgress(() => data.createOrder({ patientName: patient, doctorName: doc, ward: $('f_ward').value, orderDate: date, ...s.data, isDeleted: false, isArchived: false, isSmartForm: false, submitterId: deviceId, submitterUid: auth.currentUser.uid }));
-    $('orderForm').reset(); $('f_date').value = localDateStr(); $('f_ward').selectedIndex = 0; resetSample('f'); $('dupWarn').classList.add('d-none'); toast('Request submitted.');
+    // The same id is reused while the form is unchanged, so tapping Submit again can never create a second record.
+    const write = (pendingWrite && pendingWrite.id === id) ? pendingWrite.p : data.createOrder({ patientName: patient, doctorName: doc, ward: $('f_ward').value, orderDate: date, ...s.data, isDeleted: false, isArchived: false, isSmartForm: false, submitterId: deviceId, submitterUid: auth.currentUser.uid }, id);
+    pendingWrite = { id, sig, p: write };
+    const res = await withProgress(() => withTimeout(write, 10000));
+    if (res === 'timeout') {
+      $('pendingNote').classList.remove('d-none');
+      write.then(() => afterSaved(id)).catch(() => { if (pendingWrite && pendingWrite.id === id) pendingWrite = null; $('pendingNote').classList.add('d-none'); toast('The server rejected the request.', false); });
+      return;
+    }
+    afterSaved(id);
   } catch (err) {
+    pendingWrite = null;
     await alertBox('Request not saved', navigator.onLine ? 'The server rejected the request. Check the entries or your permissions and try again.' : 'You are offline. Reconnect and try again.', false);
   } finally { setBusy(btn, false); }
 }
 
+function repeatOrder(id) {
+  const o = data.allOrders().find(x => x.id === id); if (!o || !hasPerm('orders')) return;
+  $('f_patient').value = cleanName(o.patientName); $('f_doctor').value = cleanName(o.doctorName); setWard($('f_ward'), o.ward); $('f_date').value = localDateStr();
+  resetSample('f'); ['f_patient', 'f_doctor', 'f_ward', 'f_date', 'f_sample'].forEach(i => setFieldError(i, '')); pendingWrite = null; $('pendingNote').classList.add('d-none');
+  updateDupWarn(); window.scrollTo({ top: 0, behavior: 'smooth' }); toast('Details copied. Choose the culture sample status.');
+}
+
 // ---------- list ----------
 const todayLabel = "Today's requests";
+const seenNotes = () => { try { return JSON.parse(localStorage.getItem('merotrak_notes_seen') || '{}'); } catch (e) { return {}; } };
+const markSeen = (id, ms) => { const m = seenNotes(); m[id] = Math.max(m[id] || 0, ms || Date.now()); const keys = Object.keys(m); if (keys.length > 400) delete m[keys[0]]; try { localStorage.setItem('merotrak_notes_seen', JSON.stringify(m)); } catch (e) {} };
+const noteState = (o) => { const t = toMs(o.lastNoteAt); if (!t) return ''; return t > (seenNotes()[o.id] || 0) ? 'new' : 'old'; };
+
 function filteredList() {
   const q = $('searchInput').value.trim().toLowerCase(); const wards = msWard.getSelected(); const sts = msStatus.getSelected();
   const from = $('fromDate').value, to = $('toDate').value; const today = localDateStr(); const searching = !!(q || wards.size || sts.size || from || to);
@@ -150,12 +234,17 @@ function cardHtml(o) {
   }
   let audit = '';
   if (o.labBy) { const t = o.labAt && o.labAt.toDate ? fmtDateTime(o.labAt.toDate()) : ''; audit = `<div class="order-note"><i class="bi bi-person-check"></i><span>Updated by <bdi>${esc(o.labBy)}</bdi>${t ? ` · <bdi>${t}</bdi>` : ''}</span></div>`; }
+  let lab = '';
+  if (o.labReason || o.labNote) lab = `<div class="order-note reason"><i class="bi bi-flag-fill"></i><span>${o.labReason ? esc(labReasonLabel(o.labReason)) : 'Laboratory note'}${o.labNote ? ` · <bdi dir="auto">${esc(o.labNote)}</bdi>` : ''}</span></div>`;
+  const ns = noteState(o); const noteTag = ns === 'new' ? '<span class="tag note-new">New note</span>' : ns === 'old' ? '<span class="tag">Notes</span>' : '';
   const labBtn = (sk !== 'not_sent' && hasPerm('lab')) ? `<button class="mini-btn" data-act="lab" data-id="${esc(o.id)}" aria-label="Update laboratory status"><i class="bi bi-pencil-square"></i></button>` : '';
+  const repeatBtn = hasPerm('orders') ? `<button class="mini-btn" data-act="repeat" data-id="${esc(o.id)}" aria-label="Start a new request from this one"><i class="bi bi-arrow-repeat"></i></button>` : '';
+  const detailBtn = `<button class="mini-btn" data-act="detail" data-id="${esc(o.id)}" aria-label="History and notes"><i class="bi bi-chat-left-text"></i></button>`;
   const actions = canEdit ? `<button class="mini-btn" data-act="edit" data-id="${esc(o.id)}" aria-label="Edit request"><i class="bi bi-pencil"></i></button><button class="mini-btn danger" data-act="del" data-id="${esc(o.id)}" aria-label="Delete request"><i class="bi bi-trash3"></i></button>` : '';
   return `<article class="order-card" style="border-left-color:${meta.color}">
     <div class="order-top"><h3 class="order-name rtl-txt" dir="auto">${esc(o.patientName || 'No name')}</h3><div class="order-actions">${actions}</div></div>
     <div class="order-meta"><div><i class="bi bi-person-badge"></i><span class="txt rtl-txt" dir="auto">${esc(o.doctorName || 'Unspecified')}</span></div><div><i class="bi bi-hospital"></i><span class="txt">${esc(wardLabel(o.ward))}</span></div><div><i class="bi bi-calendar3"></i><span class="txt">${esc(fmtDate(o.orderDate))}</span></div><div>${tag}</div></div>
-    <div class="order-foot"><span class="status-badge ${meta.tone}"><i class="bi ${meta.icon}"></i>${meta.label}</span><span class="d-flex align-items-center gap-2">${mine ? '<span class="tag">Your request</span>' : ''}${labBtn}</span></div>${audit}${reason}</article>`;
+    <div class="order-foot"><span class="d-flex align-items-center gap-2 flex-wrap"><span class="status-badge ${meta.tone}"><i class="bi ${meta.icon}"></i>${meta.label}</span>${noteTag}</span><span class="d-flex align-items-center gap-2">${mine ? '<span class="tag">Your request</span>' : ''}${detailBtn}${repeatBtn}${labBtn}</span></div>${audit}${lab}${reason}</article>`;
 }
 
 export function renderList() {
@@ -169,27 +258,104 @@ export function renderList() {
 
 // ---------- laboratory ----------
 const LAB_BUTTONS = ['confirmed', 'rejected', 'failed_draw', 'failed_culture'];
+let alertPrimed = false; const knownPending = new Set();
+function detectNew(pending) {
+  const uid = auth.currentUser && auth.currentUser.uid; let fresh = 0;
+  pending.forEach(o => { if (knownPending.has(o.id)) return; knownPending.add(o.id); const t = toMs(o.createdAt); if (alertPrimed && t && Date.now() - t < 10 * 60000 && o.submitterUid !== uid) fresh++; });
+  if (data.state.ordersReady) alertPrimed = true;
+  if (fresh) { notifyNew(); toast(fresh === 1 ? 'New request waiting for the laboratory.' : `${fresh} new requests waiting for the laboratory.`); }
+}
+export function resetLabState() { knownPending.clear(); alertPrimed = false; setTitleCount(0); }
+const ageLevel = (hours) => hours >= data.settings.labCritH ? 'crit' : hours >= data.settings.labWarnH ? 'warn' : '';
+
 export function renderLab() {
   const host = $('labList'); if (!hasPerm('lab')) return;
   if (!data.state.ordersReady) { host.innerHTML = skeletons(3); return; }
-  const pending = data.allOrders().filter(o => data.isListed(o) && statusKey(o) === 'pending').sort((a, b) => (toMs(a.createdAt) || 0) - (toMs(b.createdAt) || 0));
-  $('labCount').textContent = pending.length; const badge = $('labBadge'); badge.textContent = pending.length; badge.classList.toggle('d-none', !pending.length);
+  const all = data.allOrders().filter(o => data.isListed(o) && statusKey(o) === 'pending');
+  detectNew(all);
+  const wards = msLabWard.getSelected();
+  const pending = all.filter(o => !wards.size || wards.has(o.ward)).sort(labSort === 'ward'
+    ? (a, b) => wardLabel(a.ward).localeCompare(wardLabel(b.ward)) || (toMs(a.createdAt) || 0) - (toMs(b.createdAt) || 0)
+    : (a, b) => (toMs(a.createdAt) || 0) - (toMs(b.createdAt) || 0));
+  $('labCount').textContent = all.length; const badge = $('labBadge'); badge.textContent = all.length; badge.classList.toggle('d-none', !all.length); setTitleCount(all.length);
   host.innerHTML = pending.length ? pending.map(o => {
-    const wait = o.createdAt ? fmtHours((Date.now() - toMs(o.createdAt)) / 3600000) : '';
-    return `<article class="order-card" style="border-left-color:${STATUS_META.pending.color}"><div class="order-top"><h3 class="order-name rtl-txt" dir="auto">${esc(o.patientName)}</h3><span class="tag">${esc(wardLabel(o.ward))}</span></div>
-      <div class="order-meta"><div><i class="bi bi-calendar3"></i><span class="txt">${esc(fmtDate(o.orderDate))}</span></div><div><i class="bi bi-person-badge"></i><span class="txt rtl-txt" dir="auto">${esc(o.doctorName)}</span></div>${wait ? `<div><i class="bi bi-hourglass-split"></i><span class="txt">Waiting ${wait}</span></div>` : ''}</div>
-      <div class="lab-actions">${LAB_BUTTONS.map(s => `<button class="btn btn-status" style="background:${STATUS_META[s].color}" data-act="status" data-id="${esc(o.id)}" data-status="${s}"><i class="bi ${STATUS_META[s].icon} me-2"></i>${STATUS_META[s].short}</button>`).join('')}</div></article>`;
-  }).join('') : emptyState('bi-check2-circle', 'No samples are waiting for the laboratory.');
+    const hrs = o.createdAt ? (Date.now() - toMs(o.createdAt)) / 3600000 : null; const lvl = hrs == null ? '' : ageLevel(hrs);
+    const border = lvl === 'crit' ? '#b91c1c' : lvl === 'warn' ? '#ea580c' : STATUS_META.pending.color;
+    const ns = noteState(o);
+    return `<article class="order-card" style="border-left-color:${border}"><div class="order-top"><h3 class="order-name rtl-txt" dir="auto">${esc(o.patientName)}</h3><span class="tag">${esc(wardLabel(o.ward))}</span></div>
+      <div class="order-meta"><div><i class="bi bi-calendar3"></i><span class="txt">${esc(fmtDate(o.orderDate))}</span></div><div><i class="bi bi-person-badge"></i><span class="txt rtl-txt" dir="auto">${esc(o.doctorName)}</span></div>${hrs != null ? `<div class="age-row age-${lvl || 'ok'}"><i class="bi bi-hourglass-split"></i><span class="txt">Waiting ${fmtHours(hrs)}</span>${lvl === 'crit' ? ' <span class="tag overdue">Overdue</span>' : lvl === 'warn' ? ' <span class="tag late">Waiting long</span>' : ''}</div>` : ''}</div>
+      <div class="lab-actions">${LAB_BUTTONS.map(st => `<button class="btn btn-status" style="background:${STATUS_META[st].color}" data-act="status" data-id="${esc(o.id)}" data-status="${st}"><i class="bi ${STATUS_META[st].icon} me-2"></i>${STATUS_META[st].short}</button>`).join('')}</div>
+      <div class="d-flex justify-content-end mt-2"><button class="mini-btn" data-act="detail" data-id="${esc(o.id)}" aria-label="History and notes"><i class="bi bi-chat-left-text"></i>${ns === 'new' ? '<span class="dot-new"></span>' : ''}</button></div></article>`;
+  }).join('') : emptyState('bi-check2-circle', wards.size && all.length ? 'No waiting samples in the selected wards.' : 'No samples are waiting for the laboratory.');
+}
+
+// Plain-text digest for chat apps: counts per ward only, never patient names.
+function labSummary() {
+  const all = data.allOrders().filter(o => data.isListed(o) && statusKey(o) === 'pending'); const now = Date.now();
+  const byWard = new Map(); let overdue = 0;
+  all.forEach(o => { const h = o.createdAt ? (now - toMs(o.createdAt)) / 3600000 : 0; if (h >= data.settings.labCritH) overdue++; const w = wardLabel(o.ward); const e = byWard.get(w) || { n: 0, max: 0 }; e.n++; e.max = Math.max(e.max, h); byWard.set(w, e); });
+  const lines = [...byWard.entries()].sort((a, b) => b[1].max - a[1].max).map(([w, e]) => `- ${w}: ${e.n} (oldest ${fmtHours(e.max)})`);
+  return `MeroTrak - samples awaiting the laboratory\n${fmtDateTime(new Date())}\nWaiting: ${all.length}${overdue ? ` (${overdue} overdue)` : ''}\n${lines.join('\n') || 'Nothing is waiting.'}`;
+}
+const shareSummary = () => shareText(labSummary());
+
+function askReason(status, o) {
+  return new Promise(async (resolve) => {
+    const opts = Object.entries(LAB_REASONS[status]); let chosen = null;
+    $('reasonTitle').textContent = STATUS_META[status].label; $('reasonPatient').textContent = (o && o.patientName) || ''; $('reasonNote').value = ''; $('reasonError').textContent = '';
+    $('reasonChips').innerHTML = opts.map(([k, l]) => `<button type="button" role="radio" aria-checked="false" data-k="${k}">${esc(l)}</button>`).join('');
+    $('reasonChips').onclick = (e) => { const b = e.target.closest('button[data-k]'); if (!b) return; chosen = b.dataset.k; $('reasonError').textContent = ''; $('reasonChips').querySelectorAll('button').forEach(x => { x.classList.toggle('active', x === b); x.setAttribute('aria-checked', String(x === b)); }); };
+    const done = async (v) => { $('reasonOk').onclick = $('reasonCancel').onclick = null; await hideModal('reasonModal'); resolve(v); };
+    $('reasonOk').onclick = () => { if (!chosen) { $('reasonError').textContent = 'Select a reason.'; return; } done({ reason: chosen, note: $('reasonNote').value.trim().slice(0, LAB_NOTE_MAX) }); };
+    $('reasonCancel').onclick = () => done(null);
+    await showModal('reasonModal');
+  });
 }
 
 async function setLabStatus(id, status) {
-  const o = data.allOrders().find(x => x.id === id);
-  const ok = await confirmBox('Confirm status update', `Record "${STATUS_META[status].label}" for ${o ? (o.patientName || 'this patient') : 'this patient'}?`);
-  if (!ok) return false;
+  const o = data.allOrders().find(x => x.id === id); let reason = null, note = null;
+  if (LAB_REASONS[status]) { const r = await askReason(status, o); if (!r) return false; reason = r.reason; note = r.note || null; }
+  else if (!(await confirmBox('Confirm status update', `Record "${STATUS_META[status].label}" for ${o ? (o.patientName || 'this patient') : 'this patient'}?`))) return false;
+  const by = session.name || session.email || '';
+  const patch = { status, updatedAt: F.serverTimestamp(), labBy: by, labAt: F.serverTimestamp(), labReason: reason || F.deleteField(), labNote: note || F.deleteField() };
+  const event = { status, by, byUid: auth.currentUser.uid, ...(reason ? { reason } : {}), ...(note ? { note } : {}) };
   try {
-    await withProgress(() => data.updateOrder(id, { status, updatedAt: F.serverTimestamp(), labBy: session.name || session.email || '', labAt: F.serverTimestamp() }));
-    data.patchLocal(id, { status, labBy: session.name || session.email || '' }); toast('Status updated.'); return true;
+    const res = await withProgress(() => withTimeout(data.labUpdate(id, patch, event), 10000));
+    if (res === 'timeout') { toast('Not confirmed yet. It will apply when the connection returns.', false); return false; }
+    data.patchLocal(id, { status, labBy: by, labReason: reason || null, labNote: note || null }); toast('Status updated.'); return true;
   } catch (e) { await alertBox('Update failed', navigator.onLine ? 'The server rejected the update. You may not have permission.' : 'You are offline. Reconnect and try again.', false); return false; }
+}
+
+// ---------- history and notes ----------
+let detailId = null;
+async function loadDetail(id) {
+  const o = data.allOrders().find(x => x.id === id); if (!o) return;
+  try {
+    const [events, notes] = await withProgress(() => Promise.all([data.listEvents(id), data.listNotes(id)]));
+    if (detailId !== id) return;
+    const at = (t) => { const ms = toMs(t); return ms ? fmtDateTime(new Date(ms)) : ''; };
+    const rows = [`<li><i class="bi bi-plus-circle"></i><div><strong>Request submitted</strong><small>${esc(at(o.createdAt))}</small></div></li>`];
+    events.forEach(e => rows.push(`<li><i class="bi ${(STATUS_META[e.status] || STATUS_META.pending).icon}"></i><div><strong>${esc((STATUS_META[e.status] || { label: e.status }).label)}</strong><small><bdi>${esc(e.by || '')}</bdi> · ${esc(at(e.at))}</small>${e.reason ? `<span>${esc(labReasonLabel(e.reason))}</span>` : ''}${e.note ? `<span dir="auto">${esc(e.note)}</span>` : ''}</div></li>`));
+    if (!events.length && o.labBy) rows.push(`<li><i class="bi bi-person-check"></i><div><strong>${esc(STATUS_META[statusKey(o)].label)}</strong><small><bdi>${esc(o.labBy)}</bdi> · ${esc(at(o.labAt))}</small></div></li>`);
+    $('detailTimeline').innerHTML = `<ul class="timeline">${rows.join('')}</ul>`;
+    $('detailNotes').innerHTML = notes.length ? notes.map(n => `<div class="note-item"><div class="note-head"><strong><bdi>${esc(n.byName || '')}</bdi></strong><small>${esc(at(n.at))}</small></div><p dir="auto">${esc(n.text)}</p></div>`).join('') : '<div class="combo-empty">No notes yet.</div>';
+    markSeen(id, Math.max(0, ...notes.map(n => toMs(n.at) || 0), toMs(o.lastNoteAt) || 0)); renderList(); renderLab();
+  } catch (e) { $('detailTimeline').innerHTML = `<div class="combo-empty">${navigator.onLine ? 'History could not be loaded.' : 'You are offline.'}</div>`; }
+}
+function openDetail(id) {
+  const o = data.allOrders().find(x => x.id === id); if (!o) return; detailId = id;
+  $('detailTitle').textContent = o.patientName || 'Request'; $('detailMeta').textContent = `${wardLabel(o.ward)} · ${fmtDate(o.orderDate)}`;
+  $('detailTimeline').innerHTML = skeletons(1); $('detailNotes').innerHTML = ''; $('detailNoteText').value = ''; $('detailNoteErr').textContent = '';
+  const can = hasPerm('lab') || (hasPerm('orders') && o.submitterUid === (auth.currentUser && auth.currentUser.uid));
+  $('detailNoteForm').classList.toggle('d-none', !can); modal('detailModal').show(); loadDetail(id);
+}
+async function sendNote() {
+  const t = $('detailNoteText').value.trim(); if (!t) { $('detailNoteErr').textContent = 'Write a note first.'; return; } if (t.length > NOTE_MAX) { $('detailNoteErr').textContent = `Notes are limited to ${NOTE_MAX} characters.`; return; }
+  $('detailNoteErr').textContent = ''; const btn = $('detailNoteSend'); setBusy(btn, true, 'Sending');
+  try {
+    const res = await withProgress(() => withTimeout(data.addNote(detailId, t, auth.currentUser.uid, session.name || session.email || ''), 10000));
+    if (res === 'timeout') toast('Not confirmed yet. It will be sent when the connection returns.', false); else { $('detailNoteText').value = ''; await loadDetail(detailId); }
+  } catch (e) { toast('The note could not be sent.', false); } finally { setBusy(btn, false); }
 }
 
 // ---------- edit / delete ----------
@@ -224,14 +390,26 @@ async function deleteOrder(id) {
 export function initOrders() {
   $('orderSampleBlock').innerHTML = sampleBlockHtml('f'); $('editSampleBlock').innerHTML = sampleBlockHtml('e'); bindSampleBlock('f'); bindSampleBlock('e');
   ['f_patient', 'f_doctor', 'e_patient', 'e_doctor'].forEach(id => wireNameField($(id)));
-  createCombo($('f_doctor'), $('doctorComboList'), { getItems: () => data.settings.physicians });
-  createCombo($('e_doctor'), $('editDoctorComboList'), { getItems: () => data.settings.physicians });
+  createCombo($('f_patient'), $('patientComboList'), { getItems: recentPatients, minChars: 1, limit: 6, onPick: () => { if (!cleanName($('f_doctor').value)) $('f_doctor').focus(); } });
+  createCombo($('f_doctor'), $('doctorComboList'), { getItems: doctorChoices, emptyText: 'No matching physician. Ask an administrator to add it.' });
+  createCombo($('e_doctor'), $('editDoctorComboList'), { getItems: () => data.settings.physicians, emptyText: 'No matching physician. Ask an administrator to add it.' });
   msWard = createMultiSelect($('msOrderWard'), { noun: 'wards', onChange: () => { shown = PAGE; renderList(); } });
   msStatus = createMultiSelect($('msOrderStatus'), { noun: 'statuses', searchable: false, onChange: () => { shown = PAGE; renderList(); } });
+  msLabWard = createMultiSelect($('msLabWard'), { noun: 'wards', onChange: renderLab });
   msStatus.setItems(STATUSES.map(s => ({ value: s, label: STATUS_META[s].label })));
   $('f_date').value = localDateStr(); $('f_date').max = localDateStr(); $('e_date').max = localDateStr();
   $('orderForm').addEventListener('submit', submitOrder); $('editForm').addEventListener('submit', saveEdit); $('editCancel').onclick = async () => { if (await confirmBox('Discard changes', 'Close without saving your changes?', { okText: 'Discard' })) hideModal('editModal'); };
-  $('f_patient').addEventListener('change', () => { const n = cleanName($('f_patient').value); const d = n && $('f_date').value ? findDuplicates(n, $('f_date').value) : []; const w = $('dupWarn'); w.classList.toggle('d-none', !d.length); if (d.length) w.textContent = `This patient already has ${d.length} request(s) within ${data.settings.dupDays} day(s). Check before submitting.`; });
+  // Keyboard flow: Enter moves to the next empty field instead of submitting half-filled forms.
+  $('f_patient').addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; e.preventDefault(); if (!cleanName($('f_doctor').value)) $('f_doctor').focus(); else if (!$('f_ward').value) $('f_ward').focus(); else $('orderSubmit').focus(); });
+  $('f_doctor').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.defaultPrevented) { e.preventDefault(); if (!$('f_ward').value) $('f_ward').focus(); } });
+  // Check on leaving a field, not only on submit.
+  $('f_patient').addEventListener('blur', () => { if (cleanName($('f_patient').value)) validateName($('f_patient'), { label: 'Patient name' }); updateDupWarn(); });
+  $('f_doctor').addEventListener('blur', () => setTimeout(() => {
+    const v = cleanName($('f_doctor').value); if (!v) return; const list = data.settings.physicians; if (!list.length || list.includes(v)) return;
+    const m = list.filter(n => n.includes(v)); if (m.length === 1) { $('f_doctor').value = m[0]; setFieldError('f_doctor', ''); } else setFieldError('f_doctor', 'Select a physician from the list.');
+  }, 120));
+  $('f_ward').addEventListener('change', () => setFieldError('f_ward', ''));
+  $('f_patient').addEventListener('change', updateDupWarn); $('f_date').addEventListener('change', updateDupWarn);
   $('filterToggle').onclick = () => { const b = $('filterBody'); const open = b.classList.toggle('d-none') === false; $('filterToggle').setAttribute('aria-expanded', String(open)); };
   let t; $('searchInput').addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { shown = PAGE; renderList(); }, 150); });
   const dateChange = async () => { shown = PAGE; const f = $('fromDate').value; if (f && f < data.state.windowStart) { try { await withProgress(() => data.ensureRange(f, $('toDate').value)); } catch (e) { toast('Could not load older records.', false); } } renderList(); };
@@ -240,11 +418,15 @@ export function initOrders() {
   $('loadMore').onclick = () => { shown += PAGE; renderList(); };
   $('ordersList').addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]'); if (!b) return; const id = b.dataset.id;
-    if (b.dataset.act === 'edit') openEdit(id); else if (b.dataset.act === 'del') deleteOrder(id);
+    if (b.dataset.act === 'edit') openEdit(id); else if (b.dataset.act === 'del') deleteOrder(id); else if (b.dataset.act === 'detail') openDetail(id); else if (b.dataset.act === 'repeat') repeatOrder(id);
     else if (b.dataset.act === 'lab') { activeLabId = id; $('labModalBody').innerHTML = STATUSES.filter(s => s !== 'not_sent').map(s => `<button class="btn btn-status w-100 mb-2" style="background:${STATUS_META[s].color}" data-status="${s}"><i class="bi ${STATUS_META[s].icon} me-2"></i>${STATUS_META[s].label}</button>`).join(''); modal('labModal').show(); }
   });
   $('labModalBody').addEventListener('click', async (e) => { const b = e.target.closest('[data-status]'); if (!b) return; await hideModal('labModal'); await setLabStatus(activeLabId, b.dataset.status); });
-  $('labList').addEventListener('click', (e) => { const b = e.target.closest('[data-act="status"]'); if (b) setLabStatus(b.dataset.id, b.dataset.status); });
+  $('labList').addEventListener('click', (e) => { const d = e.target.closest('[data-act="detail"]'); if (d) return openDetail(d.dataset.id); const b = e.target.closest('[data-act="status"]'); if (b) setLabStatus(b.dataset.id, b.dataset.status); });
+  $('labSortSeg').addEventListener('click', (e) => { const b = e.target.closest('button[data-sort]'); if (!b) return; labSort = b.dataset.sort; $('labSortSeg').querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b)); renderLab(); });
+  $('labShare').onclick = shareSummary; $('detailNoteSend').onclick = sendNote;
   data.on('orders', () => { renderList(); renderLab(); refreshLists(); });
-  data.on('settings', refreshLists);
+  data.on('settings', () => { refreshLists(); prefillLast(); });
+  // Ages and the overdue colours move on even when no data arrives.
+  setInterval(() => { if (auth.currentUser && hasPerm('lab') && $('view-lab').classList.contains('active') && !document.querySelector('.modal.show')) renderLab(); }, 60000);
 }

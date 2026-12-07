@@ -1,6 +1,6 @@
 // Pure analytics (no DOM, no Firebase) so it can be unit-tested in Node.
 // Everything is computed from the supplied records; nothing is hardcoded from real data.
-import { statusKey, REASONS } from './config.js';
+import { statusKey, REASONS, normName } from './config.js';
 import { parseServiceDetails, SERVICE_TIMINGS } from './legacy.js';
 
 const HOUR = 3600 * 1000;
@@ -44,9 +44,17 @@ export function normalize(o) {
   const responseHours = (answered && createdMs && labMs && labMs >= createdMs) ? (labMs - createdMs) / HOUR : null;
   return {
     id: o.id, raw: o, status, sent, timing, reason,
-    ward: String(o.ward || '').trim(), doctor: String(o.doctorName || '').trim(), date: String(o.orderDate || ''),
-    details: o.notSentDetails || '', createdMs, responseHours
+    ward: String(o.ward || '').trim(), doctor: String(o.doctorName || '').trim(), patient: String(o.patientName || '').trim(), date: String(o.orderDate || ''),
+    details: o.notSentDetails || '', createdMs, responseHours, answered, labReason: o.labReason || null
   };
+}
+
+// Wilson score interval for a proportion k/n (95% by default). Returns null when n is 0.
+export function wilson(k, n, z = 1.96) {
+  if (!n) return null;
+  const p = k / n, z2 = z * z, den = 1 + z2 / n;
+  const c = (p + z2 / (2 * n)) / den, h = z * Math.sqrt(p * (1 - p) / n + z2 / (4 * n * n)) / den;
+  return { low: Math.max(0, c - h), high: Math.min(1, c + h) };
 }
 
 export function applyFilters(list, f = {}) {
@@ -79,13 +87,13 @@ export function computeMetrics(records, opts = {}) {
   const serviceHours = Array(24).fill(0);
   const sampleTypes = new Map();
   const wards = new Map(); const doctors = new Map();
-  const responses = []; const pendingAges = [];
+  const responses = []; const pendingAges = []; const labReasons = {};
 
   const bump = (map, key, r) => {
-    if (!map.has(key)) map.set(key, { name: key, total: 0, sent: 0, before: 0, notSent: 0, received: 0, rejected: 0, failed: 0, pending: 0 });
+    if (!map.has(key)) map.set(key, { name: key, total: 0, sent: 0, before: 0, after: 0, unknown: 0, notSent: 0, received: 0, rejected: 0, failed: 0, pending: 0 });
     const e = map.get(key); e.total++;
     if (r.sent) e.sent++; else e.notSent++;
-    if (r.timing === 'before') e.before++;
+    if (r.timing === 'before') e.before++; else if (r.timing === 'after') e.after++; else if (r.timing === 'unknown') e.unknown++;
     if (r.status === 'confirmed') e.received++;
     if (r.status === 'rejected') e.rejected++;
     if (r.status === 'failed_draw' || r.status === 'failed_culture') e.failed++;
@@ -110,6 +118,7 @@ export function computeMetrics(records, opts = {}) {
     bump(wards, r.ward || 'Unspecified', r);
     bump(doctors, r.doctor || 'Unspecified', r);
     if (r.responseHours != null) responses.push(r.responseHours);
+    if (r.status === 'rejected' || r.status === 'failed_draw' || r.status === 'failed_culture') { const k = r.labReason || 'unspecified'; labReasons[k] = (labReasons[k] || 0) + 1; }
     if (r.status === 'pending') {
       const created = r.createdMs || (r.date ? utc(r.date) : null);
       if (created) pendingAges.push(Math.max(0, (nowMs - created) / HOUR));
@@ -119,9 +128,12 @@ export function computeMetrics(records, opts = {}) {
   const sent = sentRecs.length;
   const answered = byStatus.confirmed + byStatus.rejected + byStatus.failed_draw + byStatus.failed_culture;
   const overdue = pendingAges.filter(a => a > overdueHours).length;
+  // Culture-before-antibiotic compliance: requests with a known outcome (sent before, sent after, or not sent).
+  // Samples sent with unknown timing are reported separately and bracket the true value (best/worst case).
+  const known = timing.before + timing.after + timing.not_sent;
 
   return {
-    total, sent, notSent: total - sent, byStatus, timing, reasons, serviceTiming, serviceHours,
+    total, sent, notSent: total - sent, byStatus, timing, reasons, serviceTiming, serviceHours, labReasons, known, answeredN: answered,
     sampleTypes: [...sampleTypes.values()].sort((a, b) => b.count - a.count),
     wards: [...wards.values()].sort((a, b) => b.total - a.total),
     doctors: [...doctors.values()].sort((a, b) => b.total - a.total),
@@ -129,11 +141,33 @@ export function computeMetrics(records, opts = {}) {
       sentRate: ratio(sent, total),
       beforeRate: ratio(timing.before, total),
       beforeOfSent: ratio(timing.before, sent),
-      receiptRate: ratio(byStatus.confirmed, sent),
+      cultureBefore: ratio(timing.before, known),
+      cultureBeforeWorst: ratio(timing.before, total),
+      cultureBeforeBest: ratio(timing.before + timing.unknown, total),
+      unknownRate: ratio(timing.unknown, total),
+      receiptRate: ratio(byStatus.confirmed, answered),   // of samples with a laboratory result (pending excluded)
+      receiptOfSent: ratio(byStatus.confirmed, sent),
       answered: ratio(answered, sent)
     },
     response: { n: responses.length, median: median(responses), mean: responses.length ? responses.reduce((a, b) => a + b, 0) / responses.length : null, buckets: bucketize(responses, RESPONSE_BUCKETS) },
     pending: { n: pendingAges.length, overdue, overdueHours, buckets: bucketize(pendingAges, AGING_BUCKETS) }
+  };
+}
+
+// Data-quality indicators for a set of normalised records (everything computed from the data).
+export function computeQuality(records) {
+  const total = records.length; const sent = records.filter(r => r.sent);
+  const notSent = total - sent.length;
+  const answered = records.filter(r => r.answered);
+  const seen = new Map(); let duplicates = 0;
+  records.forEach(r => { if (!r.patient || !r.date) return; const k = normName(r.patient) + '|' + r.date; if (seen.has(k)) duplicates++; else seen.set(k, 1); });
+  return {
+    total,
+    unknownTiming: sent.filter(r => r.timing === 'unknown').length, sentN: sent.length,
+    untimedAnswers: answered.filter(r => r.responseHours == null).length, answeredN: answered.length,
+    otherReason: records.filter(r => r.reason === 'other').length, notSentN: notSent,
+    unspecifiedWard: records.filter(r => !r.ward).length, unspecifiedDoctor: records.filter(r => !r.doctor).length,
+    duplicates
   };
 }
 

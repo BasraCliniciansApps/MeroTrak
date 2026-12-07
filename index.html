@@ -84,13 +84,16 @@
           <div class="form-grid">
             <div class="field">
               <label class="form-label" for="f_patient">Patient name</label>
-              <input type="text" id="f_patient" class="form-control name-input" dir="rtl" maxlength="60" autocomplete="off" placeholder="Arabic letters only" data-name-field>
+              <div class="combo" id="patientCombo">
+                <input type="text" id="f_patient" class="form-control name-input" dir="rtl" lang="ar" enterkeyhint="next" maxlength="60" autocomplete="off" placeholder="Arabic letters only" data-name-field role="combobox" aria-expanded="false" aria-controls="patientComboList">
+                <div class="combo-list d-none" id="patientComboList" role="listbox"></div>
+              </div>
               <div class="field-error" data-error-for="f_patient"></div>
             </div>
             <div class="field">
               <label class="form-label" for="f_doctor">Physician</label>
               <div class="combo" id="doctorCombo">
-                <input type="text" id="f_doctor" class="form-control name-input" dir="rtl" maxlength="60" autocomplete="off" placeholder="Search or select physician" data-name-field role="combobox" aria-expanded="false" aria-controls="doctorComboList">
+                <input type="text" id="f_doctor" class="form-control name-input" dir="rtl" lang="ar" enterkeyhint="next" maxlength="60" autocomplete="off" placeholder="Search or select physician" data-name-field role="combobox" aria-expanded="false" aria-controls="doctorComboList">
                 <i class="bi bi-chevron-down combo-caret"></i>
                 <div class="combo-list d-none" id="doctorComboList" role="listbox"></div>
               </div>
@@ -110,7 +113,8 @@
           </div>
           <div id="orderSampleBlock" class="sample-block"></div>
           <div id="dupWarn" class="alert-box warn d-none" role="alert"></div>
-          <button type="submit" class="btn btn-primary w-100 mt-3" id="orderSubmit"><i class="bi bi-send me-2"></i>Submit request</button>
+          <div id="pendingNote" class="alert-box warn d-none" role="status">Waiting for the server to confirm. Keep the app open and do not submit again.</div>
+          <div class="submit-bar"><button type="submit" class="btn btn-primary w-100" id="orderSubmit"><i class="bi bi-send me-2"></i>Submit request</button></div>
         </form>
       </div>
 
@@ -142,10 +146,19 @@
     <!-- ===== Laboratory ===== -->
     <section id="view-lab" class="view no-print" aria-labelledby="labHeading">
       <div class="section-title"><h2 id="labHeading">Laboratory worklist</h2><span class="count-pill" id="labCount">0</span></div>
+      <div class="panel"><div class="panel-body">
+        <div class="form-grid">
+          <div class="field"><label class="form-label">Ward</label><div id="msLabWard"></div></div>
+          <div class="field"><label class="form-label">Sort by</label><div class="seg" id="labSortSeg"><button type="button" data-sort="age" class="active">Oldest first</button><button type="button" data-sort="ward">Ward</button></div></div>
+        </div>
+        <button type="button" class="btn btn-outline-secondary w-100 mt-3" id="labShare"><i class="bi bi-share me-2"></i>Share pending summary</button>
+      </div></div>
       <ul class="hint-list mb-3">
         <li>Only requests with a sample on the way appear here.</li>
         <li>Requests recorded as "Not sent" need no laboratory action.</li>
-        <li>Each status change asks for confirmation and records your name and the time.</li>
+        <li>Each status change records your name and the time.</li>
+        <li>Orange and red mark requests that have waited longer than the limits in Settings.</li>
+        <li>The summary lists wards and waiting times only, never patient names.</li>
       </ul>
       <div id="labList"></div>
     </section>
@@ -154,6 +167,8 @@
     <section id="view-stats" class="view" aria-labelledby="statsHeading">
       <div class="section-title no-print"><h2 id="statsHeading">Statistics</h2>
         <div class="d-flex gap-2">
+          <button class="btn btn-outline-secondary btn-sm" id="btnReport"><i class="bi bi-file-earmark-text me-1"></i>Report</button>
+          <button class="btn btn-outline-secondary btn-sm" id="btnCopy"><i class="bi bi-share me-1"></i>Share</button>
           <button class="btn btn-outline-secondary btn-sm" id="btnPrint"><i class="bi bi-printer me-1"></i>Print</button>
           <button class="btn btn-outline-secondary btn-sm" id="btnExportStats" data-perm="export"><i class="bi bi-filetype-csv me-1"></i>Export</button>
         </div>
@@ -203,12 +218,15 @@
           <div class="chart-card"><div class="chart-head"><h3>Service gap: time of day type</h3><p class="def">When the culture service was unavailable (official hours, after hours, holiday).</p></div><div class="chart-box"><canvas id="ch_svcTiming"></canvas></div><details class="chart-table"><summary>View data table</summary><div></div></details></div>
           <div class="chart-card"><div class="chart-head"><h3>Service gap: hour of request</h3><p class="def">Hour of day when a request met an unavailable culture service.</p></div><div class="chart-box"><canvas id="ch_svcHours"></canvas></div><details class="chart-table"><summary>View data table</summary><div></div></details></div>
           <div class="chart-card"><div class="chart-head"><h3>Missing supplies by sample type</h3><p class="def">Sample types that could not be collected because supplies were unavailable.</p></div><div class="chart-box"><canvas id="ch_tools"></canvas></div><details class="chart-table"><summary>View data table</summary><div></div></details></div>
+          <div class="chart-card"><div class="chart-head"><h3>Laboratory problem reasons</h3><p class="def">Reasons recorded when a sample was not received or failed.</p></div><div class="chart-box"><canvas id="ch_labReasons"></canvas></div><details class="chart-table"><summary>View data table</summary><div></div></details></div>
           <div class="chart-card"><div class="chart-head"><h3>Laboratory response time</h3><p class="def">Time from request submission to the laboratory status update.</p></div><div class="chart-box"><canvas id="ch_response"></canvas></div><details class="chart-table"><summary>View data table</summary><div></div></details></div>
           <div class="chart-card"><div class="chart-head"><h3>Pending requests by age</h3><p class="def">Requests still awaiting a laboratory update, grouped by how long they have waited.</p></div><div class="chart-box"><canvas id="ch_aging"></canvas></div><details class="chart-table"><summary>View data table</summary><div></div></details></div>
         </div>
 
         <div class="panel mt-3" id="tblWardsPanel"><div class="panel-head"><h2><i class="bi bi-hospital me-2"></i>Ward summary</h2></div><div class="panel-body p-0"><table class="data-table" id="tblWards"></table></div></div>
         <div class="panel" id="tblDoctorsPanel" data-perm="adminStats"><div class="panel-head"><h2><i class="bi bi-person-lines-fill me-2"></i>Physician summary</h2></div><div class="panel-body p-0"><table class="data-table" id="tblDoctors"></table></div></div>
+
+        <div class="panel mt-3 no-print" id="qualityPanel"><div class="panel-head"><h2><i class="bi bi-shield-check me-2"></i>Data quality</h2></div><div class="panel-body"><ul class="quality-list" id="qualityList"></ul></div></div>
 
         <div class="panel no-print">
           <button class="panel-head panel-toggle" id="defToggle" type="button" aria-expanded="false" aria-controls="defBody"><h2><i class="bi bi-book me-2"></i>Metric definitions</h2><i class="bi bi-chevron-down chev"></i></button>
@@ -246,6 +264,33 @@
     </div></div>
   </div>
 
+  <!-- ===== Request history and notes ===== -->
+  <div class="modal fade" id="detailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+      <div class="modal-header"><div><h2 class="modal-title rtl-txt" id="detailTitle" dir="auto"></h2><div class="text-muted small" id="detailMeta"></div></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body">
+        <h3 class="set-sub">History</h3><div id="detailTimeline"></div>
+        <h3 class="set-sub mt-3">Notes</h3><div id="detailNotes"></div>
+        <div id="detailNoteForm" class="mt-2">
+          <textarea id="detailNoteText" class="form-control" rows="2" maxlength="300" placeholder="Write a note for the laboratory or the requester"></textarea>
+          <div class="field-error" id="detailNoteErr"></div>
+          <button type="button" class="btn btn-primary w-100 mt-2" id="detailNoteSend"><i class="bi bi-send me-2"></i>Send note</button>
+        </div>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- ===== Laboratory problem reason ===== -->
+  <div class="modal fade" id="reasonModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content"><div class="modal-body">
+      <h2 class="dlg-title text-center" id="reasonTitle"></h2><div class="text-center text-muted small mb-3 rtl-txt" id="reasonPatient" dir="auto"></div>
+      <div class="chips" id="reasonChips" role="radiogroup" aria-label="Reason"></div>
+      <div class="field-error" id="reasonError"></div>
+      <textarea id="reasonNote" class="form-control mt-3" rows="2" maxlength="200" placeholder="Optional note"></textarea>
+      <div class="d-flex gap-2 mt-3"><button type="button" class="btn btn-outline-secondary flex-fill" id="reasonCancel">Cancel</button><button type="button" class="btn btn-primary flex-fill" id="reasonOk">Confirm</button></div>
+    </div></div></div>
+  </div>
+
   <!-- ===== Edit request ===== -->
   <div class="modal fade" id="editModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
     <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
@@ -278,8 +323,9 @@
           <div class="field"><label class="form-label" for="x_from">From</label><input type="date" id="x_from" class="form-control"></div>
           <div class="field"><label class="form-label" for="x_to">To</label><input type="date" id="x_to" class="form-control"></div>
           <div class="field switch-field"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="x_archived" checked><label class="form-check-label" for="x_archived">Include archived records</label></div></div>
+          <div class="field switch-field"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="x_deid" checked><label class="form-check-label" for="x_deid">Leave out patient names</label></div></div>
         </div>
-        <ul class="hint-list mt-2"><li>Deleted requests are never exported.</li><li>The file opens directly in Excel.</li></ul>
+        <ul class="hint-list mt-2"><li>Deleted requests are never exported.</li><li>The file opens directly in Excel.</li><li>Names are left out by default to protect patient privacy.</li></ul>
         <div class="field-error" id="exportError"></div>
         <button class="btn btn-primary w-100 mt-2" id="exportGo"><i class="bi bi-download me-2"></i>Download CSV</button>
       </div>
@@ -358,6 +404,19 @@
               <select id="setDupDays" class="form-select"><option value="0">Off</option><option value="1">1 day</option><option value="2">2 days</option><option value="3">3 days</option><option value="7">7 days</option></select></div>
           </div>
           <ul class="hint-list mt-2"><li>Warns when the same patient already has a request inside this window.</li></ul>
+          <div class="form-grid one-col mt-3">
+            <div class="field"><label class="form-label" for="setLabWarn">Laboratory list: waiting long after</label>
+              <select id="setLabWarn" class="form-select"><option value="2">2 hours</option><option value="4">4 hours</option><option value="6">6 hours</option><option value="12">12 hours</option></select></div>
+            <div class="field"><label class="form-label" for="setLabCrit">Laboratory list: overdue after</label>
+              <select id="setLabCrit" class="form-select"><option value="12">12 hours</option><option value="24">24 hours</option><option value="48">48 hours</option><option value="72">72 hours</option></select></div>
+          </div>
+          <ul class="hint-list mt-2"><li>These limits colour the waiting requests on the laboratory list.</li></ul>
+        </section>
+
+        <section class="set-section" data-perm="lab">
+          <h3><i class="bi bi-bell me-2"></i>Laboratory alerts</h3>
+          <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="setAlerts"><label class="form-check-label" for="setAlerts">Sound and vibration for new requests</label></div>
+          <ul class="hint-list mt-2"><li>Works while MeroTrak is open on this device.</li></ul>
         </section>
 
         <section class="set-section" data-perm="users">
@@ -389,10 +448,11 @@
     </div></div>
   </div>
 
+  <div id="reportSheet" class="report-sheet" aria-hidden="true"></div>
+  <div id="updateBar" class="update-bar d-none no-print" role="status"><span>A new version of MeroTrak is ready.</span><button type="button" class="btn btn-light btn-sm" id="updateReload">Reload</button></div>
   <div id="toastHost" class="toast-host" aria-live="polite"></div>
 
   <script src="vendor/bootstrap.bundle.min.js"></script>
-  <script src="vendor/chart.umd.js"></script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

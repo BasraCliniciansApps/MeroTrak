@@ -35,14 +35,26 @@ Administrators have every permission and manage users in Settings. Permissions a
 4. Open the app, sign in, and create other users from Settings.
 
 ## Data model
-- `meropenem_orders/{id}`: `patientName`, `doctorName`, `ward`, `orderDate` (YYYY-MM-DD), `status` (`pending`, `confirmed`, `rejected`, `failed_draw`, `failed_culture`, `not_sent`; legacy `doctor_refused` is read as `not_sent`), `sampleTiming` (`before`, `after`, `unknown`), `notSentReason`, `notSentDetails`, `isDeleted`, `isArchived`, `createdAt`, `submitterUid`, `labBy`, `labAt`, `updatedAt`.
+- `meropenem_orders/{id}`: `patientName`, `doctorName`, `ward`, `orderDate` (YYYY-MM-DD), `status` (`pending`, `confirmed`, `rejected`, `failed_draw`, `failed_culture`, `not_sent`; legacy `doctor_refused` is read as `not_sent`), `sampleTiming` (`before`, `after`, `unknown`), `notSentReason`, `notSentDetails`, `isDeleted`, `isArchived`, `createdAt`, `submitterUid`, `labBy`, `labAt`, `updatedAt`, and optionally `labReason`, `labNote`, `lastNoteAt`.
+- `meropenem_orders/{id}/events/{id}`: immutable status history written by the laboratory (`status`, `by`, `byUid`, `at`, `reason`, `note`).
+- `meropenem_orders/{id}/comments/{id}`: notes between the laboratory and the requester (`text`, `byUid`, `byName`, `at`).
 - `roles/{uid}`: `role` (`admin` or `user`), `perms`, `name`, `username`, `active`.
-- `settings/lab_config`: `wards`, `physicians`, `dupDays`.
+- `settings/lab_config`: `wards`, `physicians`, `dupDays`, `labWarnH`, `labCritH` (laboratory list colour limits, in hours).
 
 Stored values are never renamed. Legacy values (Arabic ward names, service-gap labels) are mapped to English only for display in `js/legacy.js`.
 
+## Behaviour worth knowing
+- **Entry:** after a request is saved the ward, physician and date stay for the next entry; the patient and sample are cleared and the cursor returns to the patient field. Recent patients appear as suggestions, and the repeat button on a card copies its details (never the sample status).
+- **Saving:** each submission has a fixed id, so a retry can never create a second record. If the server does not answer within 10 seconds the form shows a waiting note and keeps the data.
+- **Sessions:** the app signs out after `IDLE_MINUTES` without interaction and after `HIDDEN_MINUTES` in the background (both in `js/config.js`), and clears typed patient data. A deactivated or changed account takes effect immediately.
+- **Laboratory:** requests are coloured by waiting time (limits in Settings). Rejected and failed samples take a reason from `LAB_REASONS` in `js/config.js`. Every status change writes a history event. Sound and vibration for new requests work only while the app is open; background push would need a server.
+- **Statistics:** "Culture before antibiotics" = before / (before + after + not sent); samples with unknown timing are excluded and reported separately. Receipt rate = received / samples with a result. Rows with fewer than `MIN_N` requests are greyed and show a 95% Wilson interval. The Report button prints a one-page summary without patient names.
+- **CSV:** patient names are left out by default (a switch includes them).
+- **Statistics library:** Chart.js loads when the Statistics tab is first opened.
+
 ## Development
 - `js/analytics.js` holds the pure statistics logic; run `node tests/unit.test.mjs`.
-- `python3 tests/e2e.py` runs a headless-browser smoke test against an in-memory Firebase stub (needs Playwright and Chrome).
+- `python3 tests/e2e.py` and `python3 tests/e2e_session.py` run headless-browser tests against an in-memory Firebase stub (need Playwright and Chrome).
+- Rules are verified by reading only (the Firestore emulator is not available here). After editing `firestore.rules`, test in Rules Playground before publishing.
 - Bump `VERSION` in `sw.js` on each release so devices refresh their cache.
 - Known limits: the administrator cannot reset another user's password or delete their sign-in account from the app (this needs a Cloud Function); deleting a user removes access, and deactivating is the recommended alternative.
