@@ -46,10 +46,16 @@ const delta = (cur, prev, mode, goodUp = true) => {
 const kpi = (label, value, sub, d = '', accent = false) => `<div class="kpi ${accent ? 'accent' : ''}"><div class="kpi-label">${esc(label)}</div><div class="kpi-value">${value}</div><div class="kpi-sub">${sub}</div>${d}</div>`;
 const trunc = (s, n = 26) => { s = String(s); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 
+// Wide charts keep a readable bar width and scroll sideways; the newest period is shown first.
+function fitScroll(id, count, px, focus = count - 1) {
+  const box = $(id).parentElement, wrap = box.closest('.chart-scroll'); if (!wrap) return; wrap.dataset.focus = focus; wrap.dataset.px = px;
+  const w = count * px; box.style.width = w > wrap.clientWidth ? w + 'px' : '100%';
+}
 function drawChart(id, cfg, table, hasData) {
   if (charts[id]) { charts[id].destroy(); delete charts[id]; }
   const box = $(id).parentElement; box.querySelector('.no-data')?.remove();
   if (hasData) charts[id] = new Chart($(id).getContext('2d'), cfg);
+  const wrap = $(id).closest('.chart-scroll'); if (wrap) requestAnimationFrame(() => { wrap.scrollLeft = Math.max(0, (Number(wrap.dataset.focus) + 1) * Number(wrap.dataset.px) + 40 - wrap.clientWidth); });
   else { const d = document.createElement('div'); d.className = 'no-data'; d.textContent = 'No data for this selection'; box.appendChild(d); }
   const host = $(id).closest('.chart-card').querySelector('.chart-table > div');
   host.innerHTML = table ? `<table><thead><tr>${table[0].map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${table.slice(1).map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '';
@@ -78,8 +84,11 @@ function renderAll(r, m, pm, trend, filters, q, excluded) {
   // Trend
   const lbl = trend.keys.map(k => trend.monthly ? new Date(k + '-01T00:00:00Z').toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' }) : k.slice(8) + '/' + k.slice(5, 7));
   const keys = ['before', 'after', 'unknown', 'not_sent'];
-  drawChart('ch_trend', { type: 'bar', data: { labels: lbl, datasets: keys.map(k => ({ label: TIMING_META[k].label, data: trend.series.map(s => s[k]), backgroundColor: TIMING_META[k].color, borderColor: '#fff', borderWidth: 1, borderRadius: 2 })) },
-    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { title: (i) => trend.keys[i[0].dataIndex], footer: (i) => `Total: ${trend.series[i[0].dataIndex].total}` } } }, scales: { x: { stacked: true, grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12 } }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, grid: { color: GRID }, border: { display: false } } } } },
+  const lastData = trend.series.reduce((a, s, i) => s.total > 0 ? i : a, trend.keys.length - 1);
+  fitScroll('ch_trend', trend.keys.length, 40, lastData);
+  $('trendLegend').innerHTML = keys.map(k => `<span class="lg"><i style="background:${TIMING_META[k].color}"></i>${esc(TIMING_META[k].label)}</span>`).join('');
+  drawChart('ch_trend', { type: 'bar', data: { labels: lbl, datasets: keys.map(k => ({ label: TIMING_META[k].label, data: trend.series.map(s => s[k]), backgroundColor: TIMING_META[k].color, borderColor: '#fff', borderWidth: 1, borderRadius: 3, maxBarThickness: 40 })) },
+    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: false }, tooltip: { callbacks: { title: (i) => trend.keys[i[0].dataIndex], footer: (i) => `Total: ${trend.series[i[0].dataIndex].total}` } } }, scales: { x: { stacked: true, grid: { display: false }, ticks: { maxRotation: 0, autoSkip: false, font: { size: 11 } } }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, grid: { color: GRID }, border: { display: false } } } } },
     [['Period', ...keys.map(k => TIMING_META[k].label), 'Total'], ...trend.keys.map((k, i) => [k, ...keys.map(x => trend.series[i][x]), trend.series[i].total])], m.total > 0);
 
   // Compliance
@@ -117,6 +126,7 @@ function renderAll(r, m, pm, trend, filters, q, excluded) {
   // Service gap
   drawChart('ch_svcTiming', { type: 'bar', data: { labels: ['Official hours', 'After hours', 'Holiday'], datasets: [{ data: SERVICE_TIMINGS.map(t => m.serviceTiming[t.key]), backgroundColor: PRIMARY, borderRadius: 4 }] }, options: barOpts(false) },
     [['Period', 'Requests'], ...SERVICE_TIMINGS.map(t => [t.label, m.serviceTiming[t.key]])], m.reasons.no_service > 0);
+  fitScroll('ch_svcHours', 24, 30);
   drawChart('ch_svcHours', { type: 'bar', data: { labels: m.serviceHours.map((_, h) => String(h).padStart(2, '0')), datasets: [{ data: m.serviceHours, backgroundColor: PRIMARY, borderRadius: 3 }] },
     options: { ...barOpts(false), scales: { y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: GRID }, border: { display: false } }, x: { grid: { display: false }, ticks: { autoSkip: true, maxTicksLimit: 12 }, title: { display: true, text: 'Hour of day' } } } } },
     [['Hour', 'Requests'], ...m.serviceHours.map((c, h) => [String(h).padStart(2, '0') + ':00', c]).filter(r => r[1])], m.serviceHours.some(Boolean));
@@ -221,7 +231,7 @@ function filterText(f) {
 function reportHtml(c) {
   const { r, m, pm, q } = c; const R = m.rates; const P = pm ? pm.rates : {}; const cmp = (cur, prev, mode) => pm && cur != null && prev != null ? ` <span>${mode === 'rate' ? `${(cur - prev) * 100 >= 0 ? '+' : ''}${((cur - prev) * 100).toFixed(1)} pp` : `${cur - prev >= 0 ? '+' : ''}${fmtInt(cur - prev)}`} vs previous</span>` : '';
   const kp = (label, value, sub, extra = '') => `<div class="rp-kpi"><span>${esc(label)}</span><b>${value}</b><span>${sub}</span>${extra}</div>`;
-  const img = charts.ch_trend ? `<img alt="Requests over time" src="${charts.ch_trend.toBase64Image('image/png', 1)}">` : '';
+  const img = charts.ch_trend ? `<img alt="Requests over time" src="${charts.ch_trend.toBase64Image('image/png', 1)}"><p class="small">${['before', 'after', 'unknown', 'not_sent'].map(k => esc(TIMING_META[k].label)).join(' · ')}</p>` : '';
   const rows = m.wards.slice(0, 15).map(w => { const known = w.before + w.after + w.notSent; return `<tr><td>${esc(wardLabel(w.name))}</td><td>${w.total}</td><td>${pctOf(w.sent, w.total)}</td><td>${pctOf(w.before, known)}</td><td>${pctOf(w.received, w.received + w.rejected + w.failed)}</td><td>${w.total < MIN_N ? 'small n' : ''}</td></tr>`; }).join('');
   return `<h1>MeroTrak monthly report</h1><div class="rp-meta">Period: ${esc(rangeLabel(r))} · ${esc(filterText(c.filters))} · Generated ${esc(fmtDateTime(new Date()))}</div>
   <h2>Key figures</h2><div class="rp-kpis">

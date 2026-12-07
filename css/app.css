@@ -363,3 +363,10 @@ button, .btn, select, input { touch-action: manipulation; }
 .day-head { margin: 16px 2px 8px; font-size: .75rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--slate-500); }
 .day-head:first-child { margin-top: 4px; }
 .filter-btn { display: flex; align-items: center; justify-content: space-between; }
+
+/* wide charts scroll sideways */
+.chart-scroll { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+.chart-scroll .chart-box { min-width: 100%; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 8px; font-size: .75rem; color: var(--slate-600); }
+.chart-legend .lg { display: inline-flex; align-items: center; gap: 6px; }
+.chart-legend .lg i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
