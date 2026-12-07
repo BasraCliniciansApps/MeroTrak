@@ -51,6 +51,7 @@ function fitScroll(id, count, px, focus = count - 1) {
   const box = $(id).parentElement, wrap = box.closest('.chart-scroll'); if (!wrap) return; wrap.dataset.focus = focus; wrap.dataset.px = px;
   const w = count * px; box.style.width = w > wrap.clientWidth ? w + 'px' : '100%';
 }
+const showAll = {};
 function drawChart(id, cfg, table, hasData) {
   if (charts[id]) { charts[id].destroy(); delete charts[id]; }
   const box = $(id).parentElement; box.querySelector('.no-data')?.remove();
@@ -115,10 +116,13 @@ function renderAll(r, m, pm, trend, filters, q, excluded) {
 
   // Wards / physicians
   const entityChart = (id, boxId, list, label) => {
-    const rows = topN(list, 10); $(boxId).style.height = Math.max(240, rows.length * 34 + 40) + 'px';
+    const all = !!showAll[id]; const rows = all ? list : topN(list, 10);
+    const card = $(id).closest('.chart-card'); let sb = card.querySelector('.show-all');
+    if (!sb) { sb = document.createElement('button'); sb.type = 'button'; sb.className = 'btn btn-sm btn-outline-secondary show-all mt-2'; card.querySelector('.chart-table').before(sb); }
+    sb.classList.toggle('d-none', list.length <= 10); sb.textContent = all ? 'Show top 10' : `Show all (${list.length})`; sb.onclick = () => { showAll[id] = !showAll[id]; entityChart(id, boxId, list, label); }; $(boxId).style.height = Math.max(240, rows.length * 34 + 40) + 'px';
     drawChart(id, { type: 'bar', data: { labels: rows.map(w => label(w.name)), datasets: [{ data: rows.map(w => w.total), backgroundColor: PRIMARY, borderRadius: 4 }] },
       options: { ...barOpts(true), plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${c.raw} requests`, afterLabel: (c) => { const w = rows[c.dataIndex]; return `Sample sent: ${pctOf(w.sent, w.total)}\nCulture before antibiotics: ${pctOf(w.before, w.before + w.after + w.notSent)}`; } } } } } },
-      [['Name', 'Requests', 'Sample sent', 'Culture before antibiotics'], ...rows.map(w => [label(w.name), w.total, pctOf(w.sent, w.total), pctOf(w.before, w.before + w.after + w.notSent)])], list.length > 0);
+      [['Name', 'Requests', 'Sample sent', 'Culture before antibiotics'], ...list.map(w => [label(w.name), w.total, pctOf(w.sent, w.total), pctOf(w.before, w.before + w.after + w.notSent)])], list.length > 0);
   };
   entityChart('ch_wards', 'box_wards', m.wards, wardLabel);
   if (hasPerm('adminStats')) entityChart('ch_doctors', 'box_doctors', m.doctors, (n) => n);
