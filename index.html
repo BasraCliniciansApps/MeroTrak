@@ -11,7 +11,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="MeroTrak">
-    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3063/3063823.png">
+    <link rel="apple-touch-icon" href="icon.png">
 
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
@@ -77,6 +77,17 @@
     </style>
 </head>
 <body>
+    <div id="appLogin" style="position:fixed;inset:0;z-index:1045;background:#f4f6fb;display:flex;align-items:center;justify-content:center;padding:20px;">
+        <form id="appLoginForm" class="card border-0 shadow p-4 text-center" style="width:100%;max-width:340px;" autocomplete="on">
+            <div class="text-primary mb-2" style="font-size:3rem;"><i class="bi bi-shield-plus"></i></div>
+            <h5 class="fw-bold mb-1">MeroTrak</h5>
+            <div class="text-muted fs-7 mb-3">تسجيل الدخول</div>
+            <input type="text" id="appLoginUser" class="form-control text-center fw-bold mb-2" dir="ltr" placeholder="اسم المستخدم" autocapitalize="none" autocomplete="username">
+            <input type="password" id="appLoginPass" class="form-control text-center fw-bold mb-3" dir="ltr" placeholder="كلمة المرور" autocomplete="current-password">
+            <div id="appLoginError" class="text-danger fs-7 fw-bold mb-2 d-none"></div>
+            <button type="submit" id="appLoginBtn" class="btn btn-primary fw-bold w-100"><i class="bi bi-box-arrow-in-right me-1"></i> دخول</button>
+        </form>
+    </div>
     <header class="app-header">
         <div class="d-flex align-items-center gap-2">
             <i class="bi bi-shield-plus fs-3"></i>
@@ -90,9 +101,9 @@
     </header>
     <div class="container mt-3">
         <nav class="top-nav no-print">
-            <a href="javascript:void(0)" class="nav-item active" onclick="window.switchTab('tab-main', this)"><i class="bi bi-ui-checks"></i><span>الطلبات والسجل</span></a>
-            <a href="javascript:void(0)" class="nav-item" onclick="window.switchTab('tab-lab', this)"><i class="bi bi-virus"></i><span>قائمة المختبر</span></a>
-            <a href="javascript:void(0)" class="nav-item" onclick="window.switchTab('tab-stats', this)"><i class="bi bi-bar-chart-fill"></i><span>الإحصائيات</span></a>
+            <a href="javascript:void(0)" class="nav-item active" data-tab="tab-main" data-perm="orders" onclick="window.switchTab('tab-main', this)"><i class="bi bi-ui-checks"></i><span>الطلبات والسجل</span></a>
+            <a href="javascript:void(0)" class="nav-item" data-tab="tab-lab" data-perm="lab" onclick="window.switchTab('tab-lab', this)"><i class="bi bi-virus"></i><span>قائمة المختبر</span></a>
+            <a href="javascript:void(0)" class="nav-item" data-tab="tab-stats" data-perm="stats" onclick="window.switchTab('tab-stats', this)"><i class="bi bi-bar-chart-fill"></i><span>الإحصائيات</span></a>
         </nav>
         
         <div id="tab-main" class="tab-content active no-print">
@@ -186,7 +197,7 @@
         </div>
         
         <div id="tab-lab" class="tab-content no-print">
-            <div id="lab-login-section" class="text-center mt-5">
+            <div id="lab-login-section" class="text-center mt-5 d-none">
                 <i class="bi bi-shield-lock text-primary" style="font-size: 4rem;"></i>
                 <h5 class="fw-bold mt-3 mb-4">تسجيل دخول المختبر</h5>
                 <button class="btn btn-primary fw-bold px-5 py-2 rounded-pill" onclick="window.loginLab()"><i class="bi bi-box-arrow-in-right me-1"></i> دخول</button>
@@ -195,7 +206,7 @@
                 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 card p-3 border shadow-sm gap-2">
                     <h5 class="fw-bold text-dark mb-0"><i class="bi bi-virus text-primary me-1"></i> قائمة المختبر</h5>
                     <div class="action-buttons">
-                        <button class="btn btn-light border text-dark fw-bold rounded-pill shadow-sm" onclick="window.changeLabPasscode()"><i class="bi bi-key-fill text-warning"></i> الرمز السري</button>
+                        <button class="btn btn-light border text-dark fw-bold rounded-pill shadow-sm" onclick="window.changeMyPassword()"><i class="bi bi-key-fill text-warning"></i> كلمة المرور</button>
                         <button class="btn btn-danger fw-bold rounded-pill shadow-sm" onclick="window.logoutLab()"><i class="bi bi-box-arrow-left"></i> خروج</button>
                     </div>
                 </div>
@@ -327,10 +338,10 @@
                 </div>
             </div>
 
-            <div id="adminLockedView" class="locked-overlay no-print" onclick="window.unlockAdminStats()">
+            <div id="adminLockedView" class="locked-overlay no-print">
                 <i class="bi bi-shield-lock-fill text-secondary" style="font-size: 3rem;"></i>
                 <h5 class="fw-bold mt-3 text-dark">إحصائيات خاصة بالإدارة</h5>
-                <p class="text-muted fs-7">اضغط هنا لإدخال كلمة مرور الإدارة</p>
+                <p class="text-muted fs-7">هذا القسم متاح للمخوّلين فقط.</p>
             </div>
 
             <div id="adminUnlockedView" class="d-none">
@@ -338,8 +349,7 @@
                     <div class="card-header bg-danger bg-opacity-10 p-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
                         <h6 class="mb-0 text-danger fw-bold fs-5"><i class="bi bi-unlock-fill me-2"></i> قسم الإدارة (سري)</h6>
                         <div class="action-buttons">
-                            <button class="btn btn-light border text-dark fw-bold rounded-pill shadow-sm" onclick="window.changeAdminPasscode()"><i class="bi bi-key-fill text-secondary"></i> تغيير كلمة مرور الإدارة</button>
-                            <button class="btn btn-danger fw-bold rounded-pill shadow-sm" onclick="window.lockAdminStats()"><i class="bi bi-lock-fill"></i> قفل</button>
+                            <button class="btn btn-light border text-dark fw-bold rounded-pill shadow-sm" onclick="window.changeMyPassword()"><i class="bi bi-key-fill text-secondary"></i> تغيير كلمة المرور</button>
                         </div>
                     </div>
                     <div class="card-body p-3">
@@ -403,6 +413,9 @@
     
     <div class="modal fade" id="customPromptModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static"><div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content border-0 shadow-lg"><div class="modal-body text-center p-4"><div class="mb-3 text-primary fs-1"><i class="bi bi-shield-lock"></i></div><h6 id="promptTitle" class="fw-bold mb-2"></h6><p id="promptText" class="text-muted fs-7 mb-3"></p><input type="password" id="promptInput" class="form-control text-center mb-3 fw-bold" dir="auto"><div class="d-flex gap-2"><button class="btn btn-light w-50 fw-bold border" id="promptCancelBtn">إلغاء</button><button class="btn btn-primary w-50 fw-bold" id="promptConfirmBtn">تأكيد</button></div></div></div></div></div>
     
+    <div class="modal fade" id="permsModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static"><div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content border-0 shadow-lg"><div class="modal-body p-4"><h6 class="fw-bold mb-1 text-center">صلاحيات المستخدم</h6><div id="permsModalName" class="text-center text-muted fs-7 mb-3"></div><div id="permsModalBody" class="mb-3"></div><div class="d-flex gap-2"><button class="btn btn-light w-50 fw-bold border" id="permsCancelBtn">إلغاء</button><button class="btn btn-primary w-50 fw-bold" id="permsSaveBtn">حفظ</button></div></div></div></div></div>
+
+
     <div class="modal fade" id="customAlertModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content border-0 shadow-lg"><div class="modal-body text-center p-4"><div id="alertIcon" class="mb-3 fs-1"></div><h6 id="alertTitle" class="fw-bold mb-2"></h6><p id="alertText" class="text-muted fs-7 mb-4"></p><button class="btn w-100 fw-bold" id="alertOkBtn" data-bs-dismiss="modal">موافق</button></div></div></div></div>
     
     <div class="modal fade" id="customConfirmModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content border-0 shadow-lg"><div class="modal-body text-center p-4"><div class="mb-3 fs-1 text-danger"><i class="bi bi-exclamation-triangle-fill"></i></div><h6 id="confirmTitle" class="fw-bold mb-2"></h6><p id="confirmText" class="text-muted fs-7 mb-4"></p><div class="d-flex gap-2"><button class="btn btn-light w-50 fw-bold border" id="confirmCancelBtn" data-bs-dismiss="modal">إلغاء</button><button class="btn btn-danger w-50 fw-bold" id="confirmOkBtn">نعم</button></div></div></div></div></div>
@@ -469,7 +482,7 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body p-4">
-                    <div class="mb-4">
+                    <div class="mb-4" data-perm="export">
                         <h6 class="fw-bold fs-7 text-secondary mb-2"><i class="bi bi-file-earmark-excel-fill text-success me-1"></i> تصدير البيانات (Excel/CSV)</h6>
                         <button class="btn btn-outline-success w-100 fw-bold btn-sm py-2" onclick="window.exportToExcel()">
                             <i class="bi bi-download me-1"></i> تصدير جميع السجلات النشطة
@@ -478,7 +491,7 @@
                     
                     <hr class="text-muted opacity-25">
 
-                    <div class="mb-4">
+                    <div class="mb-4" data-perm="wards">
                         <h6 class="fw-bold fs-7 text-secondary mb-2"><i class="bi bi-hospital-fill text-info me-1"></i> إدارة قائمة الردهات</h6>
                         <div class="d-flex gap-2 mb-2">
                             <input type="text" id="newWardInput" class="form-control form-control-sm" placeholder="اسم الردهة الجديدة...">
@@ -489,17 +502,44 @@
 
                     <hr class="text-muted opacity-25">
 
-                    <div class="mb-4">
-                        <h6 class="fw-bold fs-7 text-secondary mb-2"><i class="bi bi-key-fill text-warning me-1"></i> الحماية والأمان</h6>
-                        <button class="btn btn-light border w-100 fw-bold btn-sm py-2 text-dark" onclick="window.changeSettingsPasscode()">تغيير كلمة مرور الإعدادات</button>
+                    <div class="mb-4" data-perm="users">
+                        <h6 class="fw-bold fs-7 text-secondary mb-2"><i class="bi bi-people-fill text-primary me-1"></i> إدارة المستخدمين</h6>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6"><input type="text" id="newUserName" class="form-control form-control-sm" placeholder="الاسم الظاهر"></div>
+                            <div class="col-6"><input type="text" id="newUserLogin" class="form-control form-control-sm" dir="ltr" placeholder="username" autocapitalize="none" autocomplete="off"></div>
+                            <div class="col-6"><input type="text" id="newUserPass" class="form-control form-control-sm" dir="ltr" placeholder="كلمة المرور" autocomplete="off"></div>
+                            <div class="col-6">
+                                <select id="newUserRole" class="form-select form-select-sm" onchange="window.onNewRoleChange()">
+                                    <option value="user">مستخدم بصلاحيات محددة</option>
+                                    <option value="admin">إدارة كاملة</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div id="newUserPerms" class="border rounded-3 p-2 mb-2"></div>
+                        <button class="btn btn-primary btn-sm fw-bold w-100 mb-2" onclick="window.addUser()"><i class="bi bi-person-plus-fill me-1"></i> إضافة مستخدم</button>
+                        <ul class="list-group list-group-flush border rounded-3 fs-7" id="usersList" style="max-height: 200px; overflow-y: auto;"></ul>
+                        <span class="fs-8 text-muted d-block mt-1">كلمة المرور 6 أحرف على الأقل.</span>
+                        <span class="fs-8 text-muted d-block">يغيّر مستخدم المختبر كلمة مروره بنفسه من لوحة المختبر.</span>
+                        <span class="fs-8 text-muted d-block">التعطيل يمنع الدخول فوراً دون حذف الحساب.</span>
                     </div>
 
                     <hr class="text-muted opacity-25">
 
-                    <div class="mb-2">
+                    <div class="mb-4">
+                        <h6 class="fw-bold fs-7 text-secondary mb-2"><i class="bi bi-key-fill text-warning me-1"></i> الحماية والأمان</h6>
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-light border w-50 fw-bold btn-sm py-2 text-dark" onclick="window.changeMyPassword()">تغيير كلمة المرور</button>
+                            <button class="btn btn-outline-danger w-50 fw-bold btn-sm py-2" onclick="window.logoutAll()">تسجيل الخروج</button>
+                        </div>
+                    </div>
+
+                    <hr class="text-muted opacity-25">
+
+                    <div class="mb-2" data-perm="archive">
                         <h6 class="fw-bold fs-7 text-danger mb-2"><i class="bi bi-trash3-fill me-1"></i> إدارة السجلات (خطر)</h6>
-                        <button class="btn btn-danger w-100 fw-bold btn-sm py-2" onclick="window.archiveAllRecords()">أرشفة / تصفير جميع السجلات المعروضة</button>
-                        <span class="fs-8 text-muted d-block text-center mt-1">(لن تحذف نهائياً، بل ستختفي من الشاشات فقط)</span>
+                        <button class="btn btn-danger w-100 fw-bold btn-sm py-2" onclick="window.archiveAllRecords()">أرشفة جميع السجلات المعروضة</button>
+                        <span class="fs-8 text-muted d-block text-center mt-1">تختفي من السجل وقائمة المختبر فقط.</span>
+                        <span class="fs-8 text-muted d-block text-center">تبقى محسوبة ضمن الإحصائيات والتقارير.</span>
                     </div>
 
                 </div>
@@ -604,8 +644,8 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getFirestore, collection, addDoc, onSnapshot, doc, updateDoc, query, orderBy, serverTimestamp, setDoc, writeBatch } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
-        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, doc, getDoc, deleteDoc, updateDoc, query, orderBy, serverTimestamp, setDoc, writeBatch, deleteField } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, updatePassword, EmailAuthProvider, reauthenticateWithCredential } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
         
         const firebaseConfig = {
             apiKey: "AIzaSyAgDh0aZ-mht93lBo_i5sN0j-rDgBcFj70",
@@ -633,7 +673,13 @@
         const ordersRef = collection(db, "meropenem_orders");
         const settingsRef = doc(db, "settings", "lab_config");
         
-        let labPasscode = "1234"; let systemAdminPass = "admin123"; let settingsPasscode = "414423";
+        // الصلاحيات تُدار عبر Firebase Auth + مجموعة roles/{uid} = { role: 'lab' | 'admin' }
+        let currentRole = null; let currentUserEmail = null; let currentUserName = null; let currentPerms = {};
+        // الصلاحيات: الإدارة الكاملة تملك كل شيء، والمستخدم العادي يملك ما تحدده له الإدارة فقط
+        const PERMS = [['orders', 'تقديم الطلبات والسجل'], ['lab', 'قائمة المختبر وتحديث الحالة'], ['stats', 'الإحصائيات'], ['adminStats', 'الإحصائيات الإدارية (السرية)'], ['export', 'تصدير البيانات'], ['wards', 'إدارة الردهات'], ['archive', 'أرشفة السجلات']];
+        const hasPerm = (k) => currentRole === 'admin' || (currentRole !== null && currentPerms[k] === true);
+        const USER_DOMAIN = 'merotrak.app'; // اسم المستخدم البسيط يتحول داخلياً إلى username@merotrak.app
+        const toLoginEmail = (s) => { s = (s || '').trim().toLowerCase(); return s.includes('@') ? s : `${s}@${USER_DOMAIN}`; };
         let defaultWards = ['الأطفال', 'الإنعاش', 'الباطنية - رجال', 'الباطنية - نساء', 'الجراحة العامة - رجال', 'الجراحة العامة - نساء', 'الجناح الخاص - رجال', 'الجناح الخاص - نساء', 'الخدج الأولى', 'الخدج الثانية', 'العناية المركزة', 'النسائية - خاص', 'النسائية - عام', 'جملة عصبية - رجال', 'جملة عصبية - نساء', 'صالة الولادة', 'كسور - رجال', 'كسور - نساء'];
         let wardsList = [];
         let allOrders = [];
@@ -651,6 +697,16 @@
         installModal = new bootstrap.Modal(document.getElementById('installModal'));
         infoModal = new bootstrap.Modal(document.getElementById('infoModal'));
         settingsModal = new bootstrap.Modal(document.getElementById('settingsModal'));
+
+        // إخفاء نافذة وانتظار اكتمال الإغلاق قبل فتح نافذة أخرى (تجنب تعارض النوافذ)
+        function hideModal(modal, elId) {
+            return new Promise(resolve => {
+                const el = document.getElementById(elId);
+                if (!el.classList.contains('show')) { resolve(); return; }
+                el.addEventListener('hidden.bs.modal', () => resolve(), { once: true });
+                modal.hide();
+            });
+        }
 
         document.addEventListener('DOMContentLoaded', () => {
             const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone || document.referrer.includes('android-app://');
@@ -673,21 +729,198 @@
         }
 
         document.getElementById('l_orderDate').value = getLocalDateString();
-        document.getElementById('reportMonth').value = new Date().toISOString().slice(0, 7);
+        document.getElementById('reportMonth').value = getLocalDateString().slice(0, 7);
         const yearSelect = document.getElementById('reportYear');
         const currentYear = new Date().getFullYear().toString();
         for (let y = 2024; y <= 2035; y++) { const opt = document.createElement('option');
             opt.value = y; opt.innerText = y; if (y.toString() === currentYear) opt.selected = true; yearSelect.appendChild(opt);
         }
 
-        async function ensureAnonymousUser() {
+        async function loadRole(user) {
+            if (!user || user.isAnonymous) { currentRole = null; currentUserEmail = null; currentUserName = null; currentPerms = {}; return null; }
             try {
-                if (auth.currentUser) return auth.currentUser;
-                const cred = await signInAnonymously(auth);
-                return cred.user;
-            } catch (err) { console.error("Auth Error:", err); throw err; }
+                const snap = await getDoc(doc(db, 'roles', user.uid));
+                const d = snap.exists() ? snap.data() : null;
+                currentRole = (d && d.active !== false) ? (d.role || null) : null;
+                currentPerms = (currentRole === 'lab') ? { lab: true, orders: true } : ((d && d.perms) || {});
+                currentUserName = d ? (d.name || null) : null;
+            } catch (e) { currentRole = null; currentUserName = null; currentPerms = {}; }
+            currentUserEmail = user.email || null;
+            return currentRole;
         }
-        ensureAnonymousUser().catch(e => console.log("Init auth info:", e.message));
+
+        // التحقق من الصلاحية (المستخدم مسجّل دخوله مسبقاً)
+        async function requirePerm(keys) {
+            if (keys.some(hasPerm)) return true;
+            await showAlert('مرفوض', 'لا تملك صلاحية الوصول لهذا القسم.', false);
+            return false;
+        }
+
+        // ---------- شاشة الدخول وتطبيق الصلاحيات ----------
+        let loginErrorMsg = '';
+        function showLoginScreen(msg) {
+            const err = document.getElementById('appLoginError');
+            err.innerText = msg || ''; err.classList.toggle('d-none', !msg);
+            document.getElementById('appLogin').classList.remove('d-none');
+            document.getElementById('appLoginBtn').disabled = false;
+        }
+
+        document.getElementById('appLoginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const u = document.getElementById('appLoginUser').value; const p = document.getElementById('appLoginPass').value;
+            if (!u.trim() || !p) { showLoginScreen('يرجى إدخال اسم المستخدم وكلمة المرور.'); return; }
+            document.getElementById('appLoginBtn').disabled = true; loginErrorMsg = '';
+            try { await signInWithEmailAndPassword(auth, toLoginEmail(u), p); document.getElementById('appLoginPass').value = ''; }
+            catch (err) { showLoginScreen('اسم المستخدم أو كلمة المرور غير صحيحة.'); }
+        });
+
+        function applyAccess() {
+            document.querySelectorAll('.top-nav [data-perm]').forEach(el => el.classList.toggle('d-none', !hasPerm(el.dataset.perm)));
+            const first = [...document.querySelectorAll('.top-nav [data-perm]')].find(el => !el.classList.contains('d-none'));
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active')); document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            if (first) { document.getElementById(first.dataset.tab).classList.add('active'); first.classList.add('active'); }
+            isLabLoggedIn = hasPerm('lab');
+            document.getElementById('lab-dashboard-section').classList.toggle('d-none', !isLabLoggedIn);
+            isAdminUnlocked = hasPerm('adminStats');
+            document.getElementById('adminLockedView').classList.toggle('d-none', isAdminUnlocked); document.getElementById('adminUnlockedView').classList.toggle('d-none', !isAdminUnlocked);
+            if (isLabLoggedIn) window.renderLabInbox();
+            if (hasPerm('stats')) window.loadAnalytics();
+        }
+
+        function resetPrivilegedUI() {
+            isLabLoggedIn = false; isAdminUnlocked = false;
+            document.getElementById('lab-dashboard-section').classList.add('d-none');
+            document.getElementById('adminLockedView').classList.remove('d-none'); document.getElementById('adminUnlockedView').classList.add('d-none');
+        }
+
+        // ---------- إدارة المستخدمين (للإدارة فقط) ----------
+        let usersList = []; let unsubUsers = null; let secondaryAuth = null;
+        // تطبيق ثانوي لإنشاء الحسابات الجديدة دون تسجيل خروج الأدمن الحالي
+        function getSecondaryAuth() {
+            if (!secondaryAuth) secondaryAuth = getAuth(initializeApp(firebaseConfig, 'secondary'));
+            return secondaryAuth;
+        }
+
+        function startUsersListener() {
+            if (unsubUsers) return;
+            unsubUsers = onSnapshot(collection(db, 'roles'), (snap) => {
+                usersList = snap.docs.map(d => ({ uid: d.id, ...d.data() }));
+                renderUsers();
+            }, () => {});
+        }
+
+        function renderUsers() {
+            const ul = document.getElementById('usersList'); if (!ul) return;
+            const me = auth.currentUser ? auth.currentUser.uid : null;
+            const sorted = [...usersList].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ar'));
+            ul.innerHTML = sorted.map(u => {
+                const isMe = u.uid === me;
+                const up = u.role === 'lab' ? { lab: true } : (u.perms || {});
+                const permLabels = u.role === 'admin' ? 'كل الصلاحيات' : (PERMS.filter(([k]) => up[k]).map(([, l]) => l).join(' · ') || 'بدون صلاحيات');
+                const roleBadge = u.role === 'admin' ? '<span class="badge bg-dark">إدارة</span>' : '<span class="badge bg-info text-dark">مستخدم</span>';
+                const controls = isMe
+                    ? '<span class="badge bg-success">أنت</span>'
+                    : `<div class="form-check form-switch m-0" title="تفعيل / تعطيل"><input class="form-check-input" type="checkbox" role="switch" ${u.active !== false ? 'checked' : ''} onchange="window.toggleUser('${u.uid}', this.checked)"></div>
+                       <i class="bi bi-pencil-fill text-secondary icon-btn" onclick="window.editUserPerms('${u.uid}')" title="تعديل الصلاحيات"></i>
+                       <i class="bi bi-trash3-fill text-danger icon-btn" onclick="window.deleteUser('${u.uid}')" title="حذف المستخدم"></i>`;
+                return `<li class="list-group-item d-flex justify-content-between align-items-center gap-2 ${u.active === false ? 'opacity-50' : ''}">
+                    <div class="text-truncate"><div class="fw-bold text-truncate">${escapeHTML(u.name || '')}</div><div class="fs-8 text-muted text-truncate" dir="ltr">${escapeHTML(u.username || u.email || '')}</div><div class="fs-8 text-primary text-truncate">${escapeHTML(permLabels)}</div></div>
+                    <div class="d-flex align-items-center gap-2 flex-shrink-0">${roleBadge}${controls}</div></li>`;
+            }).join('') || '<li class="list-group-item text-center text-muted">لا يوجد مستخدمون.</li>';
+        }
+
+        const permSwitchesHtml = (prefix, perms) => PERMS.map(([k, label]) => `<div class="form-check form-switch d-flex align-items-center gap-2 mb-1 ps-0"><input class="form-check-input m-0 flex-shrink-0" type="checkbox" role="switch" id="${prefix}_${k}" ${perms[k] ? 'checked' : ''}><label class="form-check-label fs-7" for="${prefix}_${k}">${label}</label></div>`).join('');
+        const readPerms = (prefix) => Object.fromEntries(PERMS.map(([k]) => [k, document.getElementById(`${prefix}_${k}`).checked]));
+        function renderNewUserPerms() { document.getElementById('newUserPerms').innerHTML = permSwitchesHtml('np', { orders: true }); window.onNewRoleChange(); }
+        window.onNewRoleChange = () => { document.getElementById('newUserPerms').classList.toggle('d-none', document.getElementById('newUserRole').value === 'admin'); };
+
+        window.editUserPerms = async (uid) => {
+            const u = usersList.find(x => x.uid === uid); if (!u) return;
+            await hideModal(settingsModal, 'settingsModal');
+            document.getElementById('permsModalName').innerText = u.name || u.username || '';
+            const cur = u.role === 'lab' ? { lab: true } : (u.perms || {});
+            const body = document.getElementById('permsModalBody');
+            body.innerHTML = `<select id="pm_role" class="form-select form-select-sm mb-2"><option value="user" ${u.role !== 'admin' ? 'selected' : ''}>مستخدم بصلاحيات محددة</option><option value="admin" ${u.role === 'admin' ? 'selected' : ''}>إدارة كاملة</option></select><div id="pm_perms" class="border rounded-3 p-2 ${u.role === 'admin' ? 'd-none' : ''}">${permSwitchesHtml('pm', cur)}</div>`;
+            document.getElementById('pm_role').onchange = (e) => document.getElementById('pm_perms').classList.toggle('d-none', e.target.value === 'admin');
+            const m = bootstrap.Modal.getOrCreateInstance(document.getElementById('permsModal'));
+            const save = document.getElementById('permsSaveBtn'), cancel = document.getElementById('permsCancelBtn');
+            const done = async () => { save.onclick = null; cancel.onclick = null; await hideModal(m, 'permsModal'); settingsModal.show(); };
+            cancel.onclick = done;
+            save.onclick = async () => {
+                const role = document.getElementById('pm_role').value;
+                try { await updateDoc(doc(db, 'roles', uid), { role, perms: role === 'admin' ? {} : readPerms('pm') }); } catch (e) { await showAlert('خطأ', 'تعذر حفظ الصلاحيات.', false); }
+                await done();
+            };
+            m.show();
+        };
+
+        window.addUser = async () => {
+            if (currentRole !== 'admin') return;
+            const name = document.getElementById('newUserName').value.trim();
+            const uname = document.getElementById('newUserLogin').value.trim().toLowerCase();
+            const pass = document.getElementById('newUserPass').value;
+            const role = document.getElementById('newUserRole').value;
+            if (!name || !uname || !pass) { await hideModal(settingsModal, 'settingsModal'); await showAlert('تنبيه', 'يرجى تعبئة جميع الحقول.', false); settingsModal.show(); return; }
+            let err = '';
+            if (!/^[a-z0-9._-]{3,30}$/.test(uname)) err = 'اسم المستخدم: حروف إنكليزية صغيرة وأرقام فقط (3 أحرف على الأقل).';
+            else if (pass.length < 6) err = 'كلمة المرور 6 أحرف على الأقل.';
+            else if (usersList.some(u => u.username === uname)) err = 'اسم المستخدم موجود مسبقاً.';
+            await hideModal(settingsModal, 'settingsModal');
+            if (err) { await showAlert('تنبيه', err, false); settingsModal.show(); return; }
+            const email = `${uname}@${USER_DOMAIN}`;
+            try {
+                const sec = getSecondaryAuth();
+                let cred;
+                try { cred = await createUserWithEmailAndPassword(sec, email, pass); }
+                catch (e) {
+                    // حساب محذوف سابقاً من القائمة: يُعاد تفعيله إذا طابقت كلمة المرور
+                    if (e.code === 'auth/email-already-in-use') cred = await signInWithEmailAndPassword(sec, email, pass);
+                    else throw e;
+                }
+                const newUid = cred.user.uid;
+                await signOut(sec);
+                await setDoc(doc(db, 'roles', newUid), { role, perms: role === 'admin' ? {} : readPerms('np'), name, username: uname, email, active: true, createdAt: serverTimestamp(), createdBy: currentUserEmail || '' });
+                ['newUserName', 'newUserLogin', 'newUserPass'].forEach(id => document.getElementById(id).value = '');
+                await showAlert('نجاح', 'تمت إضافة المستخدم بنجاح.');
+            } catch (e) {
+                const used = ['auth/email-already-in-use', 'auth/invalid-credential', 'auth/wrong-password'].includes(e.code);
+                await showAlert('خطأ', used ? 'اسم المستخدم مستخدم سابقاً. اختر اسماً آخر.' : 'تعذر إنشاء المستخدم: ' + (e.message || ''), false);
+            }
+            settingsModal.show();
+        };
+
+        window.toggleUser = async (uid, active) => {
+            try { await updateDoc(doc(db, 'roles', uid), { active }); }
+            catch (e) { await hideModal(settingsModal, 'settingsModal'); await showAlert('خطأ', 'تعذر تحديث المستخدم.', false); settingsModal.show(); }
+        };
+
+        window.deleteUser = async (uid) => {
+            const u = usersList.find(x => x.uid === uid); if (!u) return;
+            await hideModal(settingsModal, 'settingsModal');
+            const ok = await askConfirm('حذف مستخدم', `هل أنت متأكد من حذف المستخدم (${u.name || u.username})؟ سيفقد صلاحية الدخول فوراً.`);
+            if (ok) { try { await deleteDoc(doc(db, 'roles', uid)); } catch (e) { await showAlert('خطأ', 'تعذر حذف المستخدم.', false); } }
+            settingsModal.show();
+        };
+
+        window.logoutAll = async () => {
+            if (unsubUsers) { unsubUsers(); unsubUsers = null; } usersList = [];
+            try { await signOut(auth); } catch (e) {}
+            currentRole = null; currentUserEmail = null; currentUserName = null; currentPerms = {}; resetPrivilegedUI();
+            await hideModal(settingsModal, 'settingsModal');
+        };
+
+        window.changeMyPassword = async () => {
+            const user = auth.currentUser;
+            if (!user || user.isAnonymous) return;
+            const oldP = await askPrompt('تغيير كلمة المرور', 'أدخل كلمة المرور الحالية:'); if (oldP === null) return;
+            const newP = await askPrompt('كلمة مرور جديدة', 'أدخل كلمة المرور الجديدة (6 أحرف على الأقل):'); if (newP === null) return;
+            if (newP.length < 6) { await showAlert('مرفوض', 'يجب أن تتكون كلمة المرور من 6 أحرف على الأقل.', false); return; }
+            try {
+                await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, oldP));
+                await updatePassword(user, newP);
+                await showAlert('نجاح', 'تم تغيير كلمة المرور بنجاح.');
+            } catch (e) { await showAlert('مرفوض', 'كلمة المرور الحالية غير صحيحة.', false); }
+        };
 
         function escapeHTML(str) {
             if (!str) return '';
@@ -698,7 +931,7 @@
             const createOptions = (withAll = false, disabledSelect = false) => {
                 let opts = disabledSelect ? `<option value="" selected disabled>اختر الردهة...</option>` : '';
                 if(withAll) opts += `<option value="">جميع الردهات</option>`;
-                wardsList.forEach(w => opts += `<option value="${w}">${w}</option>`);
+                wardsList.forEach(w => opts += `<option value="${escapeHTML(w)}">${escapeHTML(w)}</option>`);
                 return opts;
             };
             
@@ -730,34 +963,33 @@
             if(confirmed) { wardsList.splice(idx, 1); await setDoc(settingsRef, { wards: wardsList }, { merge: true }); }
         };
 
-        window.openSettings = () => {
-            askPrompt('الإعدادات', 'أدخل كلمة مرور الإعدادات:').then(pass => {
-                if(pass !== settingsPasscode) { if(pass!==null) showAlert('مرفوض', 'كلمة المرور خاطئة', false); return; }
-                settingsModal.show();
-            });
-        };
-
-        window.changeSettingsPasscode = () => {
-            askPrompt('تغيير الرمز', 'أدخل الرمز الجديد للإعدادات:', 'text').then(async n => {
-                if(n) { await setDoc(settingsRef, { settingsPass: n.trim() }, { merge: true }); showAlert('نجاح', 'تم تغيير كلمة مرور الإعدادات!'); }
-            });
+        window.openSettings = async () => {
+                        document.querySelectorAll('#settingsModal [data-perm]').forEach(el => el.classList.toggle('d-none', !(el.dataset.perm === 'users' ? currentRole === 'admin' : hasPerm(el.dataset.perm))));
+            if (currentRole === 'admin') { startUsersListener(); renderNewUserPerms(); }
+            settingsModal.show();
+            // تنظيف الرموز القديمة المخزنة بشكل مكشوف في قاعدة البيانات
+            if (hasPerm('wards')) updateDoc(settingsRef, { passcode: deleteField(), adminPass: deleteField(), settingsPass: deleteField() }).catch(() => {});
         };
 
         window.archiveAllRecords = async () => {
-            const confirmed = await askConfirm('أرشفة السجلات', 'هل أنت متأكد من تصفير وأرشفة جميع السجلات الحالية؟ (ستختفي من الشاشة ولكنها محفوظة بالخلفية)');
-            if(confirmed) {
-                const batch = writeBatch(db);
-                const activeOrders = allOrders.filter(o => !o.isDeleted && !o.isSmartForm);
-                if(activeOrders.length === 0) { showAlert('تنبيه', 'لا توجد سجلات معروضة لتصفيرها.', false); return; }
-                activeOrders.forEach(o => { batch.update(doc(db, "meropenem_orders", o.id), { isDeleted: true }); });
-                try { await batch.commit(); showAlert('نجاح', 'تم تصفير وأرشفة السجلات بنجاح!'); settingsModal.hide(); } 
-                catch(e) { showAlert('خطأ', 'حدث خطأ أثناء الأرشفة.', false); }
-            }
+            await hideModal(settingsModal, 'settingsModal');
+            const confirmed = await askConfirm('أرشفة السجلات', 'هل أنت متأكد من أرشفة جميع السجلات المعروضة؟ ستختفي من السجل وقائمة المختبر، وتبقى محسوبة في الإحصائيات.');
+            if (!confirmed) { settingsModal.show(); return; }
+            const activeOrders = allOrders.filter(o => !o.isDeleted && !o.isArchived && !o.isSmartForm);
+            if (activeOrders.length === 0) { await showAlert('تنبيه', 'لا توجد سجلات معروضة لأرشفتها.', false); return; }
+            try {
+                for (let i = 0; i < activeOrders.length; i += 450) {
+                    const batch = writeBatch(db);
+                    activeOrders.slice(i, i + 450).forEach(o => batch.update(doc(db, "meropenem_orders", o.id), { isArchived: true, archivedAt: serverTimestamp() }));
+                    await batch.commit();
+                }
+                await showAlert('نجاح', 'تمت أرشفة السجلات بنجاح.');
+            } catch (e) { await showAlert('خطأ', 'حدث خطأ أثناء الأرشفة.', false); }
         };
 
         window.exportToExcel = () => {
             let csv = '\uFEFFاسم المريض,الطبيب المسؤول,الردهة,التاريخ,حالة المختبر,توقيت العينة,سبب عدم الإرسال\n';
-            const activeOrders = allOrders.filter(o => !o.isDeleted && !o.isSmartForm);
+            const activeOrders = allOrders.filter(o => !o.isDeleted && !o.isArchived && !o.isSmartForm);
             activeOrders.forEach(o => {
                 const pName = (o.patientName||'').replace(/,/g, ' '); const dName = (o.doctorName||'').replace(/,/g, ' '); const wName = (o.ward||'').replace(/,/g, ' '); const oDate = o.orderDate || '';
                 let labStatus = ''; 
@@ -785,9 +1017,9 @@
         window.toggleEditReasonDetails = () => { const val = document.getElementById('edit_l_noSampleReason').value;
             document.getElementById('editToolsBlock').classList.toggle('d-none', val !== 'no_tools'); document.getElementById('editServiceBlock').classList.toggle('d-none', val !== 'no_service'); document.getElementById('editOtherBlock').classList.toggle('d-none', val !== 'other'); };
 
-        function askPrompt(title, text, type = 'password') { return new Promise(resolve => { document.getElementById('promptTitle').innerText = title; document.getElementById('promptText').innerText = text; const input = document.getElementById('promptInput'); input.type = type; input.value = ''; const btnConfirm = document.getElementById('promptConfirmBtn'); const btnCancel = document.getElementById('promptCancelBtn'); const cleanup = () => { btnConfirm.onclick = null; btnCancel.onclick = null; input.onkeyup = null; promptModal.hide(); }; btnConfirm.onclick = () => { resolve(input.value); cleanup(); }; btnCancel.onclick = () => { resolve(null); cleanup(); }; input.onkeyup = (e) => { if(e.key === 'Enter') { resolve(input.value); cleanup(); } }; promptModal.show(); setTimeout(() => input.focus(), 500); }); }
-        function showAlert(title, text, isSuccess = true) { return new Promise(resolve => { document.getElementById('alertTitle').innerText = title; document.getElementById('alertText').innerText = text; const icon = document.getElementById('alertIcon'); const btn = document.getElementById('alertOkBtn'); if(isSuccess) { icon.innerHTML = '<i class="bi bi-check-circle-fill text-success"></i>'; btn.className = 'btn btn-success w-100 fw-bold'; } else { icon.innerHTML = '<i class="bi bi-x-circle-fill text-danger"></i>'; btn.className = 'btn btn-danger w-100 fw-bold'; } const cleanup = () => { btn.onclick = null; alertModal.hide(); }; btn.onclick = () => { resolve(); cleanup(); }; alertModal.show(); }); }
-        function askConfirm(title, text) { return new Promise(resolve => { document.getElementById('confirmTitle').innerText = title; document.getElementById('confirmText').innerText = text; const btnOk = document.getElementById('confirmOkBtn'); const btnCancel = document.getElementById('confirmCancelBtn'); const cleanup = () => { btnOk.onclick = null; btnCancel.onclick = null; confirmModal.hide(); }; btnOk.onclick = () => { resolve(true); cleanup(); }; btnCancel.onclick = () => { resolve(false); cleanup(); }; confirmModal.show(); }); }
+        function askPrompt(title, text, type = 'password') { return new Promise(resolve => { document.getElementById('promptTitle').innerText = title; document.getElementById('promptText').innerText = text; const input = document.getElementById('promptInput'); input.type = type; input.value = ''; const btnConfirm = document.getElementById('promptConfirmBtn'); const btnCancel = document.getElementById('promptCancelBtn'); const finish = async (val) => { btnConfirm.onclick = null; btnCancel.onclick = null; input.onkeyup = null; await hideModal(promptModal, 'customPromptModal'); resolve(val); }; btnConfirm.onclick = () => finish(input.value); btnCancel.onclick = () => finish(null); input.onkeyup = (e) => { if(e.key === 'Enter') finish(input.value); }; promptModal.show(); setTimeout(() => input.focus(), 500); }); }
+        function showAlert(title, text, isSuccess = true) { return new Promise(resolve => { document.getElementById('alertTitle').innerText = title; document.getElementById('alertText').innerText = text; const icon = document.getElementById('alertIcon'); const btn = document.getElementById('alertOkBtn'); if(isSuccess) { icon.innerHTML = '<i class="bi bi-check-circle-fill text-success"></i>'; btn.className = 'btn btn-success w-100 fw-bold'; } else { icon.innerHTML = '<i class="bi bi-x-circle-fill text-danger"></i>'; btn.className = 'btn btn-danger w-100 fw-bold'; } btn.onclick = async () => { btn.onclick = null; await hideModal(alertModal, 'customAlertModal'); resolve(); }; alertModal.show(); }); }
+        function askConfirm(title, text) { return new Promise(resolve => { document.getElementById('confirmTitle').innerText = title; document.getElementById('confirmText').innerText = text; const btnOk = document.getElementById('confirmOkBtn'); const btnCancel = document.getElementById('confirmCancelBtn'); const finish = async (val) => { btnOk.onclick = null; btnCancel.onclick = null; await hideModal(confirmModal, 'customConfirmModal'); resolve(val); }; btnOk.onclick = () => finish(true); btnCancel.onclick = () => finish(false); confirmModal.show(); }); }
 
         window.switchTab = (tabId, element) => { document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active')); document.querySelectorAll('.nav-item').forEach(nav => nav.classList.remove('active'));
             document.getElementById(tabId).classList.add('active'); element.classList.add('active'); if (tabId === 'tab-stats' && isAdminUnlocked) window.loadAnalytics(); };
@@ -797,21 +1029,22 @@
         window.toggleReportInputs = () => { const type = document.getElementById('reportType').value; if (type === 'monthly') { document.getElementById('monthlyInputContainer').classList.remove('d-none'); document.getElementById('yearlyInputContainer').classList.add('d-none'); } else { document.getElementById('monthlyInputContainer').classList.add('d-none');
             document.getElementById('yearlyInputContainer').classList.remove('d-none'); } window.loadAnalytics(); };
 
-        onSnapshot(settingsRef, (docSnap) => { 
+        let unsubSettings = null;
+        function startSettingsListener() {
+        if (unsubSettings) unsubSettings();
+        unsubSettings = onSnapshot(settingsRef, (docSnap) => { 
             if (docSnap.exists()) { 
                 let data = docSnap.data();
-                labPasscode = data.passcode || "1234"; 
-                systemAdminPass = data.adminPass || "admin123"; 
-                settingsPasscode = data.settingsPass || "414423";
                 if(data.wards && Array.isArray(data.wards)) { wardsList = data.wards; } else { wardsList = defaultWards; }
             } else { wardsList = defaultWards; }
             renderWardsSelect();
         }, (error) => { console.error("Settings error:", error); });
+        }
 
         document.getElementById('legacyForm').addEventListener('submit', async (e) => {
             e.preventDefault();
-            let user;
-            try { user = await ensureAnonymousUser(); } catch (authError) { await showAlert('خطأ في المصادقة', 'عذراً، فشل الاتصال بخادم الجلسة.', false); return; }
+            const user = auth.currentUser;
+            if (!user || !hasPerm('orders')) { await showAlert('مرفوض', 'لا تملك صلاحية تقديم الطلبات.', false); return; }
             try {
                 let status = 'pending'; let sampleTiming = null; let notSentReason = null; let notSentDetails = null;
                 const sStatus = document.getElementById('l_sampleStatus').value;
@@ -834,7 +1067,7 @@
                     ward: document.getElementById('l_ward').value, 
                     orderDate: document.getElementById('l_orderDate').value, 
                     status: status, sampleTiming: sampleTiming, notSentReason: notSentReason, notSentDetails: notSentDetails,
-                    isDeleted: false, isSmartForm: false, submitterId: currentDeviceId, createdAt: serverTimestamp() 
+                    isDeleted: false, isArchived: false, isSmartForm: false, submitterId: currentDeviceId, submitterUid: user.uid, createdAt: serverTimestamp()
                 });
 
                 document.getElementById('legacyForm').reset(); document.getElementById('l_orderDate').value = getLocalDateString(); window.toggleAddSampleStatus(); 
@@ -852,7 +1085,10 @@
 
         const q = query(ordersRef, orderBy("createdAt", "desc"));
         
-        onSnapshot(q, (snapshot) => { 
+        let unsubOrders = null;
+        function startOrdersListener() {
+        if (unsubOrders) unsubOrders();
+        unsubOrders = onSnapshot(q, (snapshot) => {
             allOrders = []; snapshot.forEach((docSnap) => { allOrders.push({ id: docSnap.id, ...docSnap.data() }); }); 
             allOrders.sort((a, b) => {
                 let timeA = new Date(); let timeB = new Date();
@@ -862,8 +1098,24 @@
             });
             window.renderMainOrders(); if(isLabLoggedIn) window.renderLabInbox(); window.loadAnalytics();
         }, (error) => { document.getElementById('ordersContainer').innerHTML = '<div class="card p-4 text-center text-danger fw-bold">حدث خطأ في تحميل السجل.</div>'; });
+        }
 
-        onAuthStateChanged(auth, (user) => { if(user) window.renderMainOrders(); });
+        // القراءة تتطلب جلسة دخول (مجهولة أو بحساب)، لذا يبدأ الاستماع بعد المصادقة
+        onAuthStateChanged(auth, async (user) => {
+            if (user && user.isAnonymous) { try { await signOut(auth); } catch (e) {} return; } // جلسات مجهولة قديمة
+            if (!user) {
+                if (unsubOrders) { unsubOrders(); unsubOrders = null; } if (unsubSettings) { unsubSettings(); unsubSettings = null; }
+                allOrders = []; currentRole = null; currentPerms = {}; resetPrivilegedUI();
+                document.getElementById('ordersContainer').innerHTML = ''; document.getElementById('labInboxContainer').innerHTML = '';
+                showLoginScreen(loginErrorMsg); loginErrorMsg = '';
+                return;
+            }
+            await loadRole(user);
+            if (!currentRole) { loginErrorMsg = 'هذا الحساب غير مفعّل أو لا يملك صلاحية.'; await signOut(auth); return; }
+            document.getElementById('appLogin').classList.add('d-none');
+            startSettingsListener(); startOrdersListener();
+            applyAccess();
+        });
 
         window.renderMainOrders = () => {
             const searchVal = String(document.getElementById('searchInput').value || '').toLowerCase();
@@ -872,7 +1124,7 @@
             let isSearching = searchVal || wardVal || sDate || eDate;
 
             const filtered = allOrders.filter(o => {
-                if (!o || o.isDeleted || o.isSmartForm) return false; 
+                if (!o || o.isDeleted || o.isArchived || o.isSmartForm) return false;
                 const pName = String(o.patientName || '').toLowerCase(); const dName = String(o.doctorName || '').toLowerCase(); const wName = String(o.ward || ''); const oDate = String(o.orderDate || '');
                 const matchName = pName.includes(searchVal) || dName.includes(searchVal); const matchWard = wardVal ? wName === wardVal : true;
                 let matchDate = true;
@@ -913,7 +1165,7 @@
                 let orderTime = new Date();
                 if (o.createdAt && typeof o.createdAt.toDate === 'function') { orderTime = o.createdAt.toDate(); } else if (o.createdAt) { orderTime = new Date(o.createdAt); }
                 const hoursDiff = (new Date() - orderTime) / (1000 * 60 * 60);
-                const isMyOrder = (o.submitterId === currentDeviceId);
+                const isMyOrder = (o.submitterId === currentDeviceId) || (!!o.submitterUid && o.submitterUid === auth.currentUser?.uid);
                 const canEditOrDelete = isMyOrder && (o.status === 'pending' || o.status === 'not_sent') && (hoursDiff < 24);
 
                 let reasonHtml = '';
@@ -923,6 +1175,12 @@
                     else if (o.notSentReason === 'no_service') { reasonText = 'عدم توفر الخدمة'; detailsText = o.notSentDetails ? `(${escapeHTML(o.notSentDetails)})` : ''; }
                     else if (o.notSentReason === 'other') { reasonText = 'أخرى'; detailsText = o.notSentDetails ? `(${escapeHTML(o.notSentDetails)})` : ''; }
                     reasonHtml = `<div class="fs-8 text-danger mt-2 fw-bold bg-danger bg-opacity-10 p-2 rounded border border-danger border-opacity-25"><i class="bi bi-info-circle-fill me-1"></i>السبب: ${reasonText} ${detailsText}</div>`;
+                }
+
+                let labAuditHtml = '';
+                if (o.labBy) {
+                    const t = (o.labAt && typeof o.labAt.toDate === 'function') ? o.labAt.toDate().toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+                    labAuditHtml = `<div class="fs-8 text-muted mt-1"><i class="bi bi-person-check me-1"></i>حدّث الحالة: <span dir="auto">${escapeHTML(o.labBy)}</span>${t ? ` · <span dir="ltr">${t}</span>` : ''}</div>`;
                 }
 
                 let labUpdateIcon = isNotSent ? '' : `<i class="bi bi-pencil-fill text-dark ms-2 icon-btn border bg-white rounded shadow-sm" onclick="window.openLabModal('${o.id}')" title="تحديث حالة المختبر"></i>`;
@@ -946,6 +1204,7 @@
                             </div>
                             <div class="fs-8 text-muted">${isMyOrder ? '<i class="bi bi-shield-check text-success"></i> طلبك الخاص' : ''}</div>
                         </div>
+                        ${labAuditHtml}
                         ${reasonHtml}
                     </div>`;
             }).join('');
@@ -1008,47 +1267,34 @@
             } catch (err) { await showAlert('مرفوض', 'تم رفض العملية من السيرفر! عذراً، لا تملك الصلاحية أو انتهت مدة التعديل.', false); }
         });
 
-        window.openLabModal = (id) => {
-            askPrompt('المختبر', 'أدخل رمز المختبر لتعديل الحالة:').then(pass => {
-                if(pass !== labPasscode) { if(pass!==null) showAlert('مرفوض', 'الرمز خاطئ', false); return; }
-                activeActionId = id; labStatusModal.show();
-            });
+        const LAB_STATUS_LABELS = { confirmed: 'إستُلمت العينة ✅', rejected: 'لم تُستلم العينة ❌', failed_draw: 'تعذر سحب العينة 💉', failed_culture: 'تعذر الزرع 🧫', pending: 'بانتظار الوصول ⏳' };
+
+        // تحديث حالة المختبر مع تأكيد مسبق وتسجيل اسم الموظف ووقت التحديث
+        async function setLabStatus(id, status) {
+            const o = allOrders.find(x => x.id === id);
+            const ok = await askConfirm('تأكيد تحديث الحالة', `تسجيل الحالة (${LAB_STATUS_LABELS[status]}) للمريض (${o ? (o.patientName || '') : ''})؟`);
+            if (!ok) return false;
+            try {
+                await updateDoc(doc(db, "meropenem_orders", id), { status: status, updatedAt: serverTimestamp(), labBy: currentUserName || currentUserEmail || '', labAt: serverTimestamp() });
+                return true;
+            } catch (e) { await showAlert('خطأ', 'فشل التحديث من السيرفر: ' + e.message, false); return false; }
+        }
+
+        window.openLabModal = async (id) => {
+            if (!(await requirePerm(['lab']))) return;
+            activeActionId = id; labStatusModal.show();
         };
 
-        window.applyLabStatus = async (status) => { 
-            try { await updateDoc(doc(db, "meropenem_orders", activeActionId), { status: status, updatedAt: serverTimestamp() }); labStatusModal.hide(); showAlert('نجاح', 'تم تحديث حالة العينة بنجاح'); } catch(e) { showAlert('خطأ', 'فشل التحديث من السيرفر: ' + e.message, false); }
-        };
-        
-        window.changeLabPasscode = () => {
-            askPrompt('تغيير الرمز', 'أدخل رمز المختبر الحالي:').then(async old => {
-                if(old === null) return;
-                if(old !== labPasscode) { await showAlert('مرفوض', 'الرمز الحالي خاطئ', false); return; }
-                const n = await askPrompt('رمز جديد', 'الرمز الجديد:', 'text');
-                if(n) { await setDoc(settingsRef, { passcode: n.trim() }, { merge: true }); showAlert('نجاح', 'تم تغيير رمز المختبر!'); }
-            });
+        window.applyLabStatus = async (status) => {
+            await hideModal(labStatusModal, 'labStatusModal');
+            if (await setLabStatus(activeActionId, status)) await showAlert('نجاح', 'تم تحديث حالة العينة بنجاح.');
         };
 
-        window.changeAdminPasscode = () => {
-            askPrompt('تغيير الرمز', 'أدخل رمز الإدارة الحالي:').then(async old => {
-                if(old === null) return;
-                if(old !== systemAdminPass) { await showAlert('مرفوض', 'الرمز الحالي خاطئ', false); return; }
-                const n = await askPrompt('رمز جديد', 'الرمز الجديد:', 'text');
-                if(n) { await setDoc(settingsRef, { adminPass: n.trim() }, { merge: true }); systemAdminPass = n.trim(); showAlert('نجاح', 'تم تغيير رمز الإدارة!'); }
-            });
-        };
+        window.logoutLab = () => window.logoutAll();
 
-        window.loginLab = () => {
-            askPrompt('دخول المختبر', 'أدخل رمز المختبر:').then(pass => {
-                if(pass !== labPasscode) { if(pass!==null) showAlert('مرفوض', 'الرمز خاطئ', false); return; }
-                isLabLoggedIn = true; document.getElementById('lab-login-section').classList.add('d-none'); document.getElementById('lab-dashboard-section').classList.remove('d-none'); window.renderLabInbox();
-            });
-        };
-
-        window.logoutLab = () => { isLabLoggedIn = false; document.getElementById('lab-dashboard-section').classList.add('d-none'); document.getElementById('lab-login-section').classList.remove('d-none'); };
-
-        window.renderLabInbox = () => { 
+        window.renderLabInbox = () => {
             const cont = document.getElementById('labInboxContainer');
-            let pendingOrders = allOrders.filter(o => !o.isDeleted && !o.isSmartForm && o.status === 'pending');
+            let pendingOrders = allOrders.filter(o => !o.isDeleted && !o.isArchived && !o.isSmartForm && o.status === 'pending');
             if (pendingOrders.length === 0) { cont.innerHTML = '<div class="text-center text-muted py-4"><i class="bi bi-check-circle fs-1"></i><p>لا توجد مهام جديدة.</p></div>'; return; } 
             
             cont.innerHTML = pendingOrders.map(o => { 
@@ -1071,18 +1317,9 @@
         };
 
         window.updateLabInbox = async (id, status) => { 
-            try { await updateDoc(doc(db, "meropenem_orders", id), { status: status, updatedAt: serverTimestamp() }); } catch (e) { await showAlert('خطأ', e.message, false); } 
+            await setLabStatus(id, status);
         };
 
-        window.unlockAdminStats = () => {
-            askPrompt('كلمة مرور الإدارة', 'يرجى إدخال كلمة المرور للوصول إلى الإحصائيات السرية:').then(pass => {
-                if (pass === null) return;
-                if (pass === systemAdminPass) { isAdminUnlocked = true; document.getElementById('adminLockedView').classList.add('d-none'); document.getElementById('adminUnlockedView').classList.remove('d-none'); window.loadAnalytics(); } 
-                else { showAlert('مرفوض', 'كلمة المرور خاطئة', false); }
-            });
-        };
-
-        window.lockAdminStats = () => { isAdminUnlocked = false; document.getElementById('adminLockedView').classList.remove('d-none'); document.getElementById('adminUnlockedView').classList.add('d-none'); };
 
         window.loadAnalytics = () => {
             const reportType = document.getElementById('reportType').value;

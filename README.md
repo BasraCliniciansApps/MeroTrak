@@ -1,39 +1,64 @@
-# 💊 MeroTrack - Antimicrobial Stewardship & Meropenem Tracking System
+# 💊 MeroTrak - Antimicrobial Stewardship & Meropenem Tracking System
 
-**MeroTrack** is a lightweight, real-time Progressive Web Application (PWA) designed to bridge the communication gap between hospital inpatient pharmacies and the Microbiology Laboratory. It tracks **Meropenem** prescription requests, ensures compliance with culture sample submission protocols prior to antibiotic dispensing, and provides monthly analytics for Antimicrobial Stewardship Programs (ASP).
+**MeroTrak** is a lightweight, real-time Progressive Web Application (PWA) that bridges the communication gap between hospital pharmacies and the Microbiology Laboratory. It tracks **Meropenem** requests, follows up whether a culture sample was sent (and whether it was sent before or after starting antibiotics), and provides monthly/yearly analytics for Antimicrobial Stewardship Programs (ASP).
 
 ---
 
 ## 🌟 Key Features
 
-- **Pharmacy Request Entry:** Streamlined form for inpatient pharmacists to record patient details, Statistical Number (MRN), treating physician, ward/department, and prescription date.
-- **Smart Duplicate Detection:** Algorithms automatically detect duplicate entries within a 30-day window using normalized patient names or Statistical Numbers (MRNs) to prevent redundant culture orders.
-- **Microbiology Lab Verification:** Secure confirmation or rejection of culture sample receipts protected by passcode access.
-- **Time-Elapsed Delay Indicators:** Visual color-coded status badges alerting staff to pending samples (>24 hours orange warning, >48 hours critical red alert).
-- **Physician Sample Refusal Tracking:** Dedicated option to log explicit physician decisions to dispense without a culture sample, maintaining administrative transparency.
-- **Monthly Analytics & Dashboard (`stats.html`):**
-  - KPI summary cards (Total Orders, Confirmed, Rejected, Pending, Doctor Refusals).
-  - Interactive charts powered by **Chart.js** (Status Distribution, Prescribing Wards, Top Prescribing Physicians).
-  - Professional Non-Compliance Analysis table evaluating physician sample submission rates.
-- **Soft Delete & Audit Protection:** Prevents accidental or unauthorized data loss through soft-deletion backed by dedicated passcodes and Firestore rules.
-- **Mobile-First & PWA Enabled:** Card-based UI optimized for mobile devices with single-tap home screen installation.
+- **Request Entry:** patient name, treating physician, ward, order date, and culture-sample status (sent before / after antibiotics / unknown timing / not sent).
+- **Not-Sent Reasons:** physician refusal, missing collection tools (with sample type), culture service unavailable (working hours / after hours / holiday + time), or other.
+- **Microbiology Lab Inbox:** lab staff sign in with their own account and mark each sample as received, not received, failed draw, or failed culture. Every update asks for confirmation and records **who** updated it and **when**.
+- **Own-Order Editing:** the submitting device can edit or delete its own order within 24 hours, before the lab acts on it.
+- **Archiving:** admins can archive displayed records; archived records leave the lists but **stay counted in statistics**.
+- **Analytics (Statistics tab):** KPI cards, status/reasons/timing/ward charts (public), plus an admin-only section (physician charts, service-gap timing, missing tools, physician non-compliance table). Printable.
+- **CSV Export** and **ward list management** (admin only).
+- **Mobile-first PWA** with home-screen installation.
 
 ---
 
-## 🛠️ Tech Stack & Dependencies
+## 🔐 Access Control
 
-- **Frontend:** HTML5, CSS3, JavaScript (ES6 Modules), Bootstrap 5.3 (RTL)
-- **Icons & Visuals:** Bootstrap Icons, Chart.js
-- **Backend & Database:** Google Firebase Firestore (Realtime Cloud Database)
-- **Hosting & Deployment:** GitHub Pages (PWA / Web App)
+Everyone signs in on the first screen (no anonymous access). **One admin** sees everything and creates every other user from **Settings → User management**, choosing exactly which sections each user can open.
+
+| Permission | Gives access to |
+|-----------|-----------------|
+| `orders` | Submit requests and view the log (edit own order within 24h) |
+| `lab` | Lab list and updating sample status |
+| `stats` | Statistics tab |
+| `adminStats` | Admin-only statistics section |
+| `export` / `wards` / `archive` | CSV export / ward list / archiving |
+
+Permissions are enforced on the server by `firestore.rules`, not only in the UI.
+
+### First-time setup (Firebase Console, project `merotrak`)
+
+Only **one** Firebase user is needed: the main admin. All other users are created from the app.
+
+1. **Authentication → Sign-in method:** enable **Email/Password** (**Anonymous** can now be disabled).
+2. **Authentication → Users:** add the admin's email and password. Copy the **UID**.
+3. **Firestore → Data:** create collection `roles`; add a document whose ID is the admin UID with `role` = `admin` (and optionally `name`).
+4. **Firestore → Rules:** paste the contents of `firestore.rules` and publish.
+5. In the app: **Settings → User management** to add users (username + password) and choose exactly which sections each one can access (editable later with the pencil icon). They sign in with the plain username; internally it maps to `username@merotrak.app`.
+
+Notes: a disabled user loses access immediately. Deleting a user removes the role (access) but the sign-in account stays in Firebase Authentication. Users change their own password from the app.
+
+---
+
+## 🛠️ Tech Stack
+
+- **Frontend:** HTML5, CSS3, JavaScript (ES Modules), Bootstrap 5.3 (RTL), Bootstrap Icons, Chart.js
+- **Backend:** Google Firebase (Firestore + Authentication)
+- **Hosting:** GitHub Pages
 
 ---
 
 ## 📁 Repository Structure
 
 ```text
-├── index.html        # Main Application Interface (Pharmacy Order Entry & Lab Actions)
-├── stats.html        # Monthly Analytics & Reporting Dashboard
-├── manifest.json     # PWA Web App Manifest Configuration
-├── icon.png          # Application Icon (512x512 PNG)
-└── README.md         # Project Documentation
+├── index.html        # Application (orders, lab inbox, statistics, settings)
+├── firestore.rules   # Firestore security rules
+├── manifest.json     # PWA manifest
+├── icon.png          # Application icon
+└── README.md         # Documentation
+```

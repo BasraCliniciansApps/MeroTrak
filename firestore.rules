@@ -1,0 +1,79 @@
+rules_version = '2';
+
+// MeroTrak — Firestore Security Rules
+// Roles live in /roles/{uid} = { role: "lab" | "admin", name, username, active }.
+// Only the first admin is created from the Firebase Console; the rest are managed from the app settings.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function roleDoc() { return /databases/$(database)/documents/roles/$(request.auth.uid); }
+    // A disabled account (active == false) has no role at all.
+    function role() {
+      return (exists(roleDoc()) && get(roleDoc()).data.get('active', true) == true)
+        ? get(roleDoc()).data.role : '';
+    }
+    function isAdmin() { return signedIn() && role() == 'admin'; }
+    // Full admin has every permission; others only the ones granted in roles/{uid}.perms (legacy role 'lab' = lab).
+    function can(p) {
+      return signedIn() && (role() == 'admin' || (role() == 'lab' && p == 'lab')
+        || (role() != '' && get(roleDoc()).data.get('perms', {}).get(p, false) == true));
+    }
+    // Everything requires a real account with an active role (anonymous sessions get nothing).
+    function member() { return signedIn() && role() != ''; }
+
+    // Users read their own role; admins read and manage all roles (but never their own,
+    // so an admin cannot lock themselves out). The first admin is created from the Console.
+    match /roles/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create, update: if isAdmin() && request.auth.uid != uid
+        && request.resource.data.role in ['user', 'lab', 'admin'];
+      allow delete: if isAdmin() && request.auth.uid != uid;
+    }
+
+    // Wards list: readable by everyone, editable by admin only.
+    match /settings/lab_config {
+      allow read: if member();
+      allow write: if can('wards');
+    }
+
+    match /meropenem_orders/{orderId} {
+      function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+      // Pharmacist (anonymous session) edits own order within 24h, before the lab acts on it.
+      function isOwnerEdit() {
+        return can('orders')
+          && resource.data.get('submitterUid', '') == request.auth.uid
+          && resource.data.status in ['pending', 'not_sent']
+          && request.time < resource.data.createdAt + duration.value(24, 'h')
+          && changed().hasOnly(['patientName', 'doctorName', 'ward', 'orderDate', 'status',
+                                'sampleTiming', 'notSentReason', 'notSentDetails', 'isDeleted'])
+          && request.resource.data.status in ['pending', 'not_sent'];
+      }
+
+      // Lab staff (or admin) update the sample status only.
+      function isLabUpdate() {
+        return can('lab')
+          && changed().hasOnly(['status', 'updatedAt', 'labBy', 'labAt'])
+          && request.resource.data.status in ['pending', 'confirmed', 'rejected', 'failed_draw', 'failed_culture'];
+      }
+
+      // Admin archives records (hidden from lists, still counted in statistics).
+      function isAdminArchive() {
+        return can('archive') && changed().hasOnly(['isArchived', 'archivedAt']);
+      }
+
+      allow read: if member();
+
+      allow create: if can('orders')
+        && request.resource.data.submitterUid == request.auth.uid
+        && request.resource.data.status in ['pending', 'not_sent']
+        && request.resource.data.isDeleted == false
+        && request.resource.data.isArchived == false
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if isOwnerEdit() || isLabUpdate() || isAdminArchive();
+      allow delete: if false;
+    }
+  }
+}
