@@ -1,6 +1,6 @@
 import { hasPerm, initAuth, session } from './auth.js';
 import * as data from './data.js';
-import { initOrders, renderList, renderLab, refreshLists, resetOnSignOut, resetLabState } from './orders.js';
+import { initOrders, loadSearchRange, renderList, renderLab, refreshLists, resetOnSignOut, resetLabState } from './orders.js';
 import { initStats, refreshStats, statsRange } from './stats.js';
 import { initExport, openExport } from './export.js';
 import { initUsers } from './users.js';
@@ -27,7 +27,7 @@ function showTab(tab) {
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === `view-${tab}`));
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   window.scrollTo({ top: 0 });
-  if (tab === 'stats') refreshStats(); if (tab === 'lab') renderLab(); if (tab === 'search') renderList();
+  if (tab === 'stats') refreshStats(); if (tab === 'lab') renderLab(); if (tab === 'search') { renderList(); loadSearchRange(); }
 }
 
 function onSignedIn() {

@@ -232,7 +232,7 @@ const noteState = (o) => { const t = toMs(o.lastNoteAt); if (!t) return ''; retu
 const orderDocName = (o) => { const n = cleanName(o.doctorName); const al = data.settings.doctorAliases; return Object.prototype.hasOwnProperty.call(al, n) ? al[n] : n; };
 function filteredList() {
   const q = normName($('searchInput').value); const wards = msWard.getSelected(); const sts = msStatus.getSelected(); const docs = msDoctor.getSelected(); const tms = msTiming.getSelected();
-  const from = $('fromDate').value, to = $('toDate').value; const arch = $('showArchived').checked; const floor = data.state.windowStart || '';
+  const from = $('fromDate').value, to = $('toDate').value; const arch = $('showArchived').checked; const floor = addDays(localDateStr(), -SEARCH_DAYS);
   const list = data.allOrders().filter(o => {
     if (!(arch ? data.isCounted(o) : data.isListed(o))) return false;
     if (q && !(normName(o.patientName).includes(q) || normName(orderDocName(o)).includes(q))) return false;
@@ -271,6 +271,12 @@ function cardHtml(o) {
     <div class="order-foot"><span class="d-flex align-items-center gap-2 flex-wrap"><span class="status-badge ${meta.tone}"><i class="bi ${meta.icon}"></i>${meta.label}</span>${noteTag}</span><span class="d-flex align-items-center gap-2">${mine ? '<span class="tag">Your request</span>' : ''}${detailBtn}${repeatBtn}${labBtn}</span></div>${audit}${lab}${reason}</article>`;
 }
 
+export const SEARCH_DAYS = 90;
+// Opening the Search tab loads the last SEARCH_DAYS days (older ones are fetched once and cached).
+export async function loadSearchRange() {
+  if (!hasPerm('orders') || !auth.currentUser) return;
+  try { await withProgress(() => data.ensureRange(addDays(localDateStr(), -SEARCH_DAYS), '')); } catch (e) { toast('Could not load older requests.', false); }
+}
 const dayLabel = (d) => { const t = localDateStr(); if (d === t) return 'Today · ' + fmtDate(d); const y = new Date(Date.parse(t + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10); return d === y ? 'Yesterday · ' + fmtDate(d) : fmtDate(d); };
 export function renderList() {
   renderRecent();
@@ -279,11 +285,11 @@ export function renderList() {
   const { list, searching } = filteredList();
   $('listTitle').textContent = searching ? 'Matching requests' : 'All requests'; $('listCount').textContent = list.length;
   let last = null;
-  host.innerHTML = list.length ? list.slice(0, shown).map(o => { const d = String(o.orderDate || ''); const head = d !== last ? `<div class="day-head">${d ? esc(dayLabel(d)) : 'No date'}</div>` : ''; last = d; return head + cardHtml(o); }).join('') : emptyState('bi-inbox', searching ? 'No requests match these filters.' : 'No requests in the last 14 days.');
+  host.innerHTML = list.length ? list.slice(0, shown).map(o => { const d = String(o.orderDate || ''); const head = d !== last ? `<div class="day-head">${d ? esc(dayLabel(d)) : 'No date'}</div>` : ''; last = d; return head + cardHtml(o); }).join('') : emptyState('bi-inbox', searching ? 'No requests match these filters.' : `No requests in the last ${SEARCH_DAYS} days.`);
   $('loadMore').classList.toggle('d-none', list.length <= shown);
   const nf = [msWard, msStatus, msDoctor, msTiming].filter(m => m.getSelected().size).length + ($('fromDate').value || $('toDate').value ? 1 : 0) + ($('showArchived').checked ? 1 : 0);
   $('filterCount').textContent = nf; $('filterCount').classList.toggle('d-none', !nf);
-  const from = $('fromDate').value; $('rangeHint').textContent = from || $('toDate').value ? 'Showing the selected date range.' : `Showing the last ${data.WINDOW_DAYS} days. Choose a start date to see earlier requests.`;
+  const from = $('fromDate').value; $('rangeHint').textContent = from || $('toDate').value ? 'Showing the selected date range.' : `Showing the last ${SEARCH_DAYS} days. Choose a start date to see earlier requests.`;
 }
 // Register tab: the last few requests this person submitted, so a saved entry can be confirmed at a glance.
 function renderRecent() {
