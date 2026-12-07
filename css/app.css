@@ -358,3 +358,8 @@ button, .btn, select, input { touch-action: manipulation; }
 .dr-list .acts .btn { white-space: nowrap; }
 .dr-sub { font-size: .8125rem; font-weight: 700; margin: 16px 0 6px; color: var(--slate-600); }
 .dr-from { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--slate-50, #f6f8fa); font-weight: 700; margin-bottom: 10px; }
+
+/* search tab */
+.day-head { margin: 16px 2px 8px; font-size: .75rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--slate-500); }
+.day-head:first-child { margin-top: 4px; }
+.filter-btn { display: flex; align-items: center; justify-content: space-between; }

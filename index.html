@@ -118,29 +118,34 @@
         </form>
       </div>
 
-      <div class="panel" data-perm="orders">
-        <button class="panel-head panel-toggle" id="filterToggle" type="button" aria-expanded="false" aria-controls="filterBody">
-          <h2><i class="bi bi-funnel me-2"></i>Search and filters</h2><i class="bi bi-chevron-down chev"></i>
-        </button>
-        <div id="filterBody" class="panel-body d-none">
-          <div class="form-grid">
-            <div class="field"><label class="form-label" for="searchInput">Search</label><input type="search" id="searchInput" class="form-control" placeholder="Patient or physician" autocomplete="off"></div>
-            <div class="field"><label class="form-label">Ward</label><div id="msOrderWard"></div></div>
-            <div class="field"><label class="form-label">Status</label><div id="msOrderStatus"></div></div>
-            <div class="field"><label class="form-label" for="fromDate">From</label><input type="date" id="fromDate" class="form-control"></div>
-            <div class="field"><label class="form-label" for="toDate">To</label><input type="date" id="toDate" class="form-control"></div>
-            <div class="field align-end"><button type="button" class="btn btn-outline-secondary w-100" id="resetFilters"><i class="bi bi-x-circle me-2"></i>Clear filters</button></div>
-          </div>
-          <ul class="hint-list">
-            <li>Without a date filter, only today's requests are shown.</li>
-            <li>Choose a date range to review earlier requests.</li>
-          </ul>
-        </div>
-      </div>
+      <div class="section-title" data-perm="orders"><h2>Your latest requests</h2></div>
+      <div id="recentList" data-perm="orders"></div>
+    </section>
 
-      <div class="section-title" data-perm="orders"><h2 id="listTitle">Today's requests</h2><span class="count-pill" id="listCount">0</span></div>
-      <div id="ordersList" data-perm="orders"></div>
-      <div class="text-center mt-2" data-perm="orders"><button class="btn btn-outline-secondary d-none" id="loadMore" type="button">Show more</button></div>
+    <!-- ===== Search ===== -->
+    <section id="view-search" class="view no-print" aria-labelledby="searchHeading">
+      <div class="panel" data-perm="orders"><div class="panel-body">
+        <div class="field"><label class="form-label" for="searchInput" id="searchHeading">Search requests</label><input type="search" id="searchInput" class="form-control" placeholder="Patient or physician name" autocomplete="off" enterkeyhint="search"></div>
+        <button type="button" class="btn btn-outline-primary w-100 mt-2 filter-btn" id="filterToggle" aria-expanded="false" aria-controls="filterBody"><span><i class="bi bi-funnel me-2"></i>Filters</span><span class="count-pill d-none" id="filterCount">0</span></button>
+        <div id="filterBody" class="d-none">
+        <div class="form-grid mt-3">
+          <div class="field"><label class="form-label">Ward</label><div id="msOrderWard"></div></div>
+          <div class="field"><label class="form-label">Status</label><div id="msOrderStatus"></div></div>
+          <div class="field"><label class="form-label">Physician</label><div id="msOrderDoctor"></div></div>
+          <div class="field"><label class="form-label">Culture sample</label><div id="msOrderTiming"></div></div>
+          <div class="field"><label class="form-label" for="fromDate">From</label><input type="date" id="fromDate" class="form-control"></div>
+          <div class="field"><label class="form-label" for="toDate">To</label><input type="date" id="toDate" class="form-control"></div>
+        </div>
+        <div class="d-flex align-items-center justify-content-between gap-2 mt-3">
+          <div class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" role="switch" id="showArchived"><label class="form-check-label" for="showArchived">Include archived</label></div>
+          <button type="button" class="btn btn-outline-secondary" id="resetFilters"><i class="bi bi-x-circle me-2"></i>Clear filters</button>
+        </div>
+        </div>
+        <ul class="hint-list mt-3"><li id="rangeHint">Showing the last 14 days. Choose a start date to see earlier requests.</li></ul>
+      </div></div>
+      <div class="section-title"><h2 id="listTitle">All requests</h2><span class="count-pill" id="listCount">0</span></div>
+      <div id="ordersList"></div>
+      <div class="text-center mt-2"><button class="btn btn-outline-secondary d-none" id="loadMore" type="button">Show more</button></div>
     </section>
 
     <!-- ===== Laboratory ===== -->
@@ -239,6 +244,7 @@
 
   <nav class="bottom-nav no-print" aria-label="Main navigation">
     <button class="nav-btn active" data-tab="orders" data-perm="orders"><i class="bi bi-card-checklist"></i><span>Register</span></button>
+    <button class="nav-btn" data-tab="search" data-perm="orders"><i class="bi bi-search"></i><span>Search</span></button>
     <button class="nav-btn" data-tab="lab" data-perm="lab"><i class="bi bi-virus"></i><span>Laboratory</span><b class="nav-badge d-none" id="labBadge">0</b></button>
     <button class="nav-btn" data-tab="stats" data-perm="stats"><i class="bi bi-bar-chart-line"></i><span>Statistics</span></button>
   </nav>

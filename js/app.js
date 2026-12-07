@@ -18,7 +18,8 @@ function hideSplash() {
 }
 setTimeout(hideSplash, 8000); // failsafe if sign-in never resolves
 
-const TABS = ['orders', 'lab', 'stats'];
+const TABS = ['orders', 'search', 'lab', 'stats'];
+const TAB_PERM = { orders: 'orders', search: 'orders', lab: 'lab', stats: 'stats' };
 let activeTab = 'orders';
 
 function showTab(tab) {
@@ -26,14 +27,14 @@ function showTab(tab) {
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === `view-${tab}`));
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   window.scrollTo({ top: 0 });
-  if (tab === 'stats') refreshStats(); if (tab === 'lab') renderLab();
+  if (tab === 'stats') refreshStats(); if (tab === 'lab') renderLab(); if (tab === 'search') renderList();
 }
 
 function onSignedIn() {
   hideSplash();
   applyPermVisibility(document);
   data.startData({ lab: hasPerm('lab') });
-  const first = TABS.find(t => hasPerm(t === 'orders' ? 'orders' : t));
+  const first = TABS.find(t => hasPerm(TAB_PERM[t]));
   if (first) showTab(first); else { document.querySelectorAll('.view').forEach(v => v.classList.remove('active')); }
   renderList(); renderLab(); refreshLists();
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -44,7 +45,7 @@ function onSignedOut() {
   hideSplash();
   data.stopData(); stopUsers(); resetOnSignOut(); resetLabState();
   document.querySelectorAll('.modal.show').forEach(m => bootstrap.Modal.getInstance(m)?.hide());
-  $('ordersList').innerHTML = ''; $('labList').innerHTML = ''; $('statsBody').classList.add('d-none'); $('labBadge').classList.add('d-none');
+  $('ordersList').innerHTML = ''; $('recentList').innerHTML = ''; $('labList').innerHTML = ''; $('statsBody').classList.add('d-none'); $('labBadge').classList.add('d-none');
 }
 
 function setNet() {

@@ -9,7 +9,7 @@ import { session, hasPerm } from './auth.js';
 import { notifyNew, setTitleCount } from './alerts.js';
 import { $, alertBox, confirmBox, over, setBusy, withProgress, withTimeout, shareText, toast, modal, hideModal, showModal, validateName, wireNameField, setFieldError, createCombo, createMultiSelect, emptyState, skeletons } from './ui.js';
 
-const PAGE = 20; let shown = PAGE; let msWard, msStatus, msLabWard, activeLabId = null; let labSort = 'age';
+const PAGE = 20; let shown = PAGE; let msWard, msStatus, msDoctor, msTiming, msLabWard, activeLabId = null; let labSort = 'age';
 const deviceId = (() => { let d = localStorage.getItem('merotrak_device_id'); if (!d) { d = 'dev_' + Math.random().toString(36).slice(2, 11) + '_' + Date.now(); localStorage.setItem('merotrak_device_id', d); } return d; })();
 
 // ---------- shared sample block ----------
@@ -82,12 +82,14 @@ function wardOptions(selected) {
 }
 let listSig = '';
 export function refreshLists() {
-  const sig = JSON.stringify([data.settings.wards, data.settings.physicians.length, data.allOrders().length]); if (sig === listSig) return; listSig = sig;
+  const sig = JSON.stringify([data.settings.wards, data.settings.physicians.length, Object.keys(data.settings.doctorAliases).length, data.allOrders().length]); if (sig === listSig) return; listSig = sig;
   const keep = { f: $('f_ward').value, e: $('e_ward').value };
   $('f_ward').innerHTML = wardOptions(keep.f); $('e_ward').innerHTML = wardOptions(keep.e);
   const seen = new Set(data.settings.wards); data.allOrders().forEach(o => o.ward && seen.add(o.ward));
   msWard.setItems([...seen].map(w => ({ value: w, label: wardLabel(w) })).sort((a, b) => a.label.localeCompare(b.label)));
   msLabWard.setItems([...seen].map(w => ({ value: w, label: wardLabel(w) })).sort((a, b) => a.label.localeCompare(b.label)));
+  const al = data.settings.doctorAliases; const dn = new Set(data.settings.physicians); data.allOrders().forEach(o => { const n = orderDocName(o); if (n) dn.add(n); });
+  msDoctor.setItems([...dn].sort((x, y) => x.localeCompare(y, 'ar')).map(n => ({ value: n, label: n })));
   const hint = $('doctorHint'); const n = data.settings.physicians.length;
   hint.classList.remove('d-none'); hint.textContent = n ? 'Pick from the list, or type a new name to add it.' : 'The physician list is empty. Type the name in Arabic.';
 }
@@ -227,18 +229,20 @@ const seenNotes = () => { try { return JSON.parse(localStorage.getItem('merotrak
 const markSeen = (id, ms) => { const m = seenNotes(); m[id] = Math.max(m[id] || 0, ms || Date.now()); const keys = Object.keys(m); if (keys.length > 400) delete m[keys[0]]; try { localStorage.setItem('merotrak_notes_seen', JSON.stringify(m)); } catch (e) {} };
 const noteState = (o) => { const t = toMs(o.lastNoteAt); if (!t) return ''; return t > (seenNotes()[o.id] || 0) ? 'new' : 'old'; };
 
+const orderDocName = (o) => { const n = cleanName(o.doctorName); const al = data.settings.doctorAliases; return Object.prototype.hasOwnProperty.call(al, n) ? al[n] : n; };
 function filteredList() {
-  const q = $('searchInput').value.trim().toLowerCase(); const wards = msWard.getSelected(); const sts = msStatus.getSelected();
-  const from = $('fromDate').value, to = $('toDate').value; const today = localDateStr(); const searching = !!(q || wards.size || sts.size || from || to);
+  const q = normName($('searchInput').value); const wards = msWard.getSelected(); const sts = msStatus.getSelected(); const docs = msDoctor.getSelected(); const tms = msTiming.getSelected();
+  const from = $('fromDate').value, to = $('toDate').value; const arch = $('showArchived').checked; const floor = data.state.windowStart || '';
   const list = data.allOrders().filter(o => {
-    if (!data.isListed(o)) return false;
-    if (q && !(String(o.patientName || '').toLowerCase().includes(q) || String(o.doctorName || '').toLowerCase().includes(q))) return false;
+    if (!(arch ? data.isCounted(o) : data.isListed(o))) return false;
+    if (q && !(normName(o.patientName).includes(q) || normName(orderDocName(o)).includes(q))) return false;
     if (wards.size && !wards.has(o.ward)) return false; if (sts.size && !sts.has(statusKey(o))) return false;
+    if (docs.size && !docs.has(orderDocName(o))) return false; if (tms.size && !tms.has(o.sampleTiming || '')) return false;
     const d = String(o.orderDate || '');
     if (from || to) return (!from || d >= from) && (!to || d <= to);
-    return searching ? true : d === today;
-  });
-  return { list, searching: !!(from || to || q || wards.size || sts.size), ranged: !!(from || to) };
+    return !floor || d >= floor;
+  }).sort((a, b) => String(b.orderDate || '').localeCompare(String(a.orderDate || '')) || (toMs(b.createdAt) || 0) - (toMs(a.createdAt) || 0));
+  return { list, searching: !!(from || to || q || wards.size || sts.size || docs.size || tms.size || arch) };
 }
 
 function cardHtml(o) {
@@ -267,13 +271,26 @@ function cardHtml(o) {
     <div class="order-foot"><span class="d-flex align-items-center gap-2 flex-wrap"><span class="status-badge ${meta.tone}"><i class="bi ${meta.icon}"></i>${meta.label}</span>${noteTag}</span><span class="d-flex align-items-center gap-2">${mine ? '<span class="tag">Your request</span>' : ''}${detailBtn}${repeatBtn}${labBtn}</span></div>${audit}${lab}${reason}</article>`;
 }
 
+const dayLabel = (d) => { const t = localDateStr(); if (d === t) return 'Today · ' + fmtDate(d); const y = new Date(Date.parse(t + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10); return d === y ? 'Yesterday · ' + fmtDate(d) : fmtDate(d); };
 export function renderList() {
+  renderRecent();
   const host = $('ordersList');
   if (!data.state.ordersReady) { host.innerHTML = skeletons(3); return; }
   const { list, searching } = filteredList();
-  $('listTitle').textContent = searching ? 'Matching requests' : todayLabel; $('listCount').textContent = list.length;
-  host.innerHTML = list.length ? list.slice(0, shown).map(cardHtml).join('') : emptyState('bi-inbox', searching ? 'No requests match these filters.' : 'No requests have been submitted today.');
+  $('listTitle').textContent = searching ? 'Matching requests' : 'All requests'; $('listCount').textContent = list.length;
+  let last = null;
+  host.innerHTML = list.length ? list.slice(0, shown).map(o => { const d = String(o.orderDate || ''); const head = d !== last ? `<div class="day-head">${d ? esc(dayLabel(d)) : 'No date'}</div>` : ''; last = d; return head + cardHtml(o); }).join('') : emptyState('bi-inbox', searching ? 'No requests match these filters.' : 'No requests in the last 14 days.');
   $('loadMore').classList.toggle('d-none', list.length <= shown);
+  const nf = [msWard, msStatus, msDoctor, msTiming].filter(m => m.getSelected().size).length + ($('fromDate').value || $('toDate').value ? 1 : 0) + ($('showArchived').checked ? 1 : 0);
+  $('filterCount').textContent = nf; $('filterCount').classList.toggle('d-none', !nf);
+  const from = $('fromDate').value; $('rangeHint').textContent = from || $('toDate').value ? 'Showing the selected date range.' : `Showing the last ${data.WINDOW_DAYS} days. Choose a start date to see earlier requests.`;
+}
+// Register tab: the last few requests this person submitted, so a saved entry can be confirmed at a glance.
+function renderRecent() {
+  const host = $('recentList'); if (!host) return; if (!data.state.ordersReady) { host.innerHTML = skeletons(2); return; }
+  const uid = auth.currentUser && auth.currentUser.uid;
+  const mine = data.allOrders().filter(o => data.isListed(o) && o.submitterUid === uid).sort((a, b) => (toMs(b.createdAt) || 0) - (toMs(a.createdAt) || 0)).slice(0, 5);
+  host.innerHTML = mine.length ? mine.map(cardHtml).join('') : emptyState('bi-inbox', 'Requests you submit appear here.');
 }
 
 // ---------- laboratory ----------
@@ -416,6 +433,11 @@ export function initOrders() {
   createCombo($('e_doctor'), $('editDoctorComboList'), { getItems: () => data.settings.physicians, emptyText: 'New name. It will be added to the list when you save.' });
   msWard = createMultiSelect($('msOrderWard'), { noun: 'wards', onChange: () => { shown = PAGE; renderList(); } });
   msStatus = createMultiSelect($('msOrderStatus'), { noun: 'statuses', searchable: false, onChange: () => { shown = PAGE; renderList(); } });
+  msDoctor = createMultiSelect($('msOrderDoctor'), { noun: 'physicians', onChange: () => { shown = PAGE; renderList(); } });
+  msTiming = createMultiSelect($('msOrderTiming'), { noun: 'samples', searchable: false, onChange: () => { shown = PAGE; renderList(); } });
+  msTiming.setItems([{ value: 'before', label: 'Before antibiotics' }, { value: 'after', label: 'After antibiotics' }, { value: 'unknown', label: 'Timing unknown' }]);
+  $('filterToggle').onclick = () => { const b = $('filterBody'); const open = b.classList.toggle('d-none') === false; $('filterToggle').setAttribute('aria-expanded', String(open)); };
+  $('showArchived').addEventListener('change', () => { shown = PAGE; renderList(); });
   msLabWard = createMultiSelect($('msLabWard'), { noun: 'wards', onChange: renderLab });
   msStatus.setItems(STATUSES.map(s => ({ value: s, label: STATUS_META[s].label })));
   $('f_date').value = localDateStr(); $('f_date').max = localDateStr(); $('e_date').max = localDateStr();
@@ -427,17 +449,17 @@ export function initOrders() {
   $('f_patient').addEventListener('blur', () => { if (cleanName($('f_patient').value)) validateName($('f_patient'), { label: 'Patient name' }); updateDupWarn(); });
   $('f_ward').addEventListener('change', () => { setFieldError('f_ward', ''); updateDupWarn(); });
   $('f_patient').addEventListener('change', updateDupWarn); $('f_date').addEventListener('change', updateDupWarn);
-  $('filterToggle').onclick = () => { const b = $('filterBody'); const open = b.classList.toggle('d-none') === false; $('filterToggle').setAttribute('aria-expanded', String(open)); };
   let t; $('searchInput').addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { shown = PAGE; renderList(); }, 150); });
   const dateChange = async () => { shown = PAGE; const f = $('fromDate').value; if (f && f < data.state.windowStart) { try { await withProgress(() => data.ensureRange(f, $('toDate').value)); } catch (e) { toast('Could not load older records.', false); } } renderList(); };
   $('fromDate').addEventListener('change', dateChange); $('toDate').addEventListener('change', dateChange);
-  $('resetFilters').onclick = () => { $('searchInput').value = ''; $('fromDate').value = ''; $('toDate').value = ''; msWard.clear(); msStatus.clear(); shown = PAGE; renderList(); };
+  $('resetFilters').onclick = () => { $('searchInput').value = ''; $('fromDate').value = ''; $('toDate').value = ''; msWard.clear(); msStatus.clear(); msDoctor.clear(); msTiming.clear(); $('showArchived').checked = false; shown = PAGE; renderList(); };
   $('loadMore').onclick = () => { shown += PAGE; renderList(); };
-  $('ordersList').addEventListener('click', (e) => {
+  const onCard = (e) => {
     const b = e.target.closest('[data-act]'); if (!b) return; const id = b.dataset.id;
     if (b.dataset.act === 'edit') openEdit(id); else if (b.dataset.act === 'del') deleteOrder(id); else if (b.dataset.act === 'detail') openDetail(id); else if (b.dataset.act === 'repeat') repeatOrder(id);
     else if (b.dataset.act === 'lab') { activeLabId = id; $('labModalBody').innerHTML = STATUSES.filter(s => s !== 'not_sent').map(s => `<button class="btn btn-status w-100 mb-2" style="background:${STATUS_META[s].color}" data-status="${s}"><i class="bi ${STATUS_META[s].icon} me-2"></i>${STATUS_META[s].label}</button>`).join(''); modal('labModal').show(); }
-  });
+  };
+  $('ordersList').addEventListener('click', onCard); $('recentList').addEventListener('click', onCard);
   $('labModalBody').addEventListener('click', async (e) => { const b = e.target.closest('[data-status]'); if (!b) return; await hideModal('labModal'); await setLabStatus(activeLabId, b.dataset.status); });
   $('labList').addEventListener('click', (e) => { const d = e.target.closest('[data-act="detail"]'); if (d) return openDetail(d.dataset.id); const b = e.target.closest('[data-act="status"]'); if (b) setLabStatus(b.dataset.id, b.dataset.status); });
   $('labSortSeg').addEventListener('click', (e) => { const b = e.target.closest('button[data-sort]'); if (!b) return; labSort = b.dataset.sort; $('labSortSeg').querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b)); renderLab(); });
