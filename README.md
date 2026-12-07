@@ -22,8 +22,8 @@
 | Who | How | Can do |
 |-----|-----|--------|
 | Pharmacist / any device | Automatic anonymous session | Submit orders, view records, edit own order (24h) |
-| Lab staff | Email + password, role `lab` | Update sample status |
-| Admin | Email + password, role `admin` | Everything above + admin statistics, settings, wards, archiving |
+| Staff user | Username + password, role `user` | Only what the admin grants: lab status, admin statistics, export, wards, archiving |
+| Admin | Email + password, role `admin` | Everything, plus user management |
 
 Permissions are enforced on the server by `firestore.rules`, not only in the UI.
 
@@ -35,7 +35,7 @@ Only **one** Firebase user is needed: the main admin. All other users are create
 2. **Authentication → Users:** add the admin's email and password. Copy the **UID**.
 3. **Firestore → Data:** create collection `roles`; add a document whose ID is the admin UID with `role` = `admin` (and optionally `name`).
 4. **Firestore → Rules:** paste the contents of `firestore.rules` and publish.
-5. In the app: **Settings → User management** to add lab staff (username + password). They sign in with the plain username; internally it maps to `username@merotrak.app`.
+5. In the app: **Settings → User management** to add users (username + password) and choose exactly which sections each one can access (editable later with the pencil icon). They sign in with the plain username; internally it maps to `username@merotrak.app`.
 
 Notes: a disabled user loses access immediately. Deleting a user removes the role (access) but the sign-in account stays in Firebase Authentication. Users change their own password from the app.
 

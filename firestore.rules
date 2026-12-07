@@ -14,21 +14,25 @@ service cloud.firestore {
         ? get(roleDoc()).data.role : '';
     }
     function isAdmin() { return signedIn() && role() == 'admin'; }
-    function isLab() { return signedIn() && role() in ['lab', 'admin']; }
+    // Full admin has every permission; others only the ones granted in roles/{uid}.perms (legacy role 'lab' = lab).
+    function can(p) {
+      return signedIn() && (role() == 'admin' || (role() == 'lab' && p == 'lab')
+        || (role() != '' && get(roleDoc()).data.get('perms', {}).get(p, false) == true));
+    }
 
     // Users read their own role; admins read and manage all roles (but never their own,
     // so an admin cannot lock themselves out). The first admin is created from the Console.
     match /roles/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow create, update: if isAdmin() && request.auth.uid != uid
-        && request.resource.data.role in ['lab', 'admin'];
+        && request.resource.data.role in ['user', 'lab', 'admin'];
       allow delete: if isAdmin() && request.auth.uid != uid;
     }
 
     // Wards list: readable by everyone, editable by admin only.
     match /settings/lab_config {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if can('wards');
     }
 
     match /meropenem_orders/{orderId} {
@@ -47,14 +51,14 @@ service cloud.firestore {
 
       // Lab staff (or admin) update the sample status only.
       function isLabUpdate() {
-        return isLab()
+        return can('lab')
           && changed().hasOnly(['status', 'updatedAt', 'labBy', 'labAt'])
           && request.resource.data.status in ['pending', 'confirmed', 'rejected', 'failed_draw', 'failed_culture'];
       }
 
       // Admin archives records (hidden from lists, still counted in statistics).
       function isAdminArchive() {
-        return isAdmin() && changed().hasOnly(['isArchived', 'archivedAt']);
+        return can('archive') && changed().hasOnly(['isArchived', 'archivedAt']);
       }
 
       allow read: if signedIn();

@@ -403,6 +403,8 @@
     
     <div class="modal fade" id="customPromptModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static"><div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content border-0 shadow-lg"><div class="modal-body text-center p-4"><div class="mb-3 text-primary fs-1"><i class="bi bi-shield-lock"></i></div><h6 id="promptTitle" class="fw-bold mb-2"></h6><p id="promptText" class="text-muted fs-7 mb-3"></p><input type="password" id="promptInput" class="form-control text-center mb-3 fw-bold" dir="auto"><div class="d-flex gap-2"><button class="btn btn-light w-50 fw-bold border" id="promptCancelBtn">إلغاء</button><button class="btn btn-primary w-50 fw-bold" id="promptConfirmBtn">تأكيد</button></div></div></div></div></div>
     
+    <div class="modal fade" id="permsModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static"><div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content border-0 shadow-lg"><div class="modal-body p-4"><h6 class="fw-bold mb-1 text-center">صلاحيات المستخدم</h6><div id="permsModalName" class="text-center text-muted fs-7 mb-3"></div><div id="permsModalBody" class="mb-3"></div><div class="d-flex gap-2"><button class="btn btn-light w-50 fw-bold border" id="permsCancelBtn">إلغاء</button><button class="btn btn-primary w-50 fw-bold" id="permsSaveBtn">حفظ</button></div></div></div></div></div>
+
     <div class="modal fade" id="loginModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static"><div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content border-0 shadow-lg"><div class="modal-body text-center p-4"><div class="mb-3 text-primary fs-1"><i class="bi bi-person-lock"></i></div><h6 id="loginTitle" class="fw-bold mb-3"></h6><input type="text" id="loginEmail" class="form-control text-center mb-2 fw-bold" dir="ltr" placeholder="اسم المستخدم" autocapitalize="none" autocomplete="username"><input type="password" id="loginPassword" class="form-control text-center mb-3 fw-bold" dir="ltr" placeholder="كلمة المرور" autocomplete="current-password"><div class="d-flex gap-2"><button class="btn btn-light w-50 fw-bold border" id="loginCancelBtn">إلغاء</button><button class="btn btn-primary w-50 fw-bold" id="loginConfirmBtn">دخول</button></div></div></div></div></div>
 
     <div class="modal fade" id="customAlertModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content border-0 shadow-lg"><div class="modal-body text-center p-4"><div id="alertIcon" class="mb-3 fs-1"></div><h6 id="alertTitle" class="fw-bold mb-2"></h6><p id="alertText" class="text-muted fs-7 mb-4"></p><button class="btn w-100 fw-bold" id="alertOkBtn" data-bs-dismiss="modal">موافق</button></div></div></div></div>
@@ -471,7 +473,7 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body p-4">
-                    <div class="mb-4">
+                    <div class="mb-4" data-perm="export">
                         <h6 class="fw-bold fs-7 text-secondary mb-2"><i class="bi bi-file-earmark-excel-fill text-success me-1"></i> تصدير البيانات (Excel/CSV)</h6>
                         <button class="btn btn-outline-success w-100 fw-bold btn-sm py-2" onclick="window.exportToExcel()">
                             <i class="bi bi-download me-1"></i> تصدير جميع السجلات النشطة
@@ -480,7 +482,7 @@
                     
                     <hr class="text-muted opacity-25">
 
-                    <div class="mb-4">
+                    <div class="mb-4" data-perm="wards">
                         <h6 class="fw-bold fs-7 text-secondary mb-2"><i class="bi bi-hospital-fill text-info me-1"></i> إدارة قائمة الردهات</h6>
                         <div class="d-flex gap-2 mb-2">
                             <input type="text" id="newWardInput" class="form-control form-control-sm" placeholder="اسم الردهة الجديدة...">
@@ -491,19 +493,20 @@
 
                     <hr class="text-muted opacity-25">
 
-                    <div class="mb-4">
+                    <div class="mb-4" data-perm="users">
                         <h6 class="fw-bold fs-7 text-secondary mb-2"><i class="bi bi-people-fill text-primary me-1"></i> إدارة المستخدمين</h6>
                         <div class="row g-2 mb-2">
                             <div class="col-6"><input type="text" id="newUserName" class="form-control form-control-sm" placeholder="الاسم الظاهر"></div>
                             <div class="col-6"><input type="text" id="newUserLogin" class="form-control form-control-sm" dir="ltr" placeholder="username" autocapitalize="none" autocomplete="off"></div>
                             <div class="col-6"><input type="text" id="newUserPass" class="form-control form-control-sm" dir="ltr" placeholder="كلمة المرور" autocomplete="off"></div>
                             <div class="col-6">
-                                <select id="newUserRole" class="form-select form-select-sm">
-                                    <option value="lab">مختبر</option>
-                                    <option value="admin">إدارة</option>
+                                <select id="newUserRole" class="form-select form-select-sm" onchange="window.onNewRoleChange()">
+                                    <option value="user">مستخدم بصلاحيات محددة</option>
+                                    <option value="admin">إدارة كاملة</option>
                                 </select>
                             </div>
                         </div>
+                        <div id="newUserPerms" class="border rounded-3 p-2 mb-2"></div>
                         <button class="btn btn-primary btn-sm fw-bold w-100 mb-2" onclick="window.addUser()"><i class="bi bi-person-plus-fill me-1"></i> إضافة مستخدم</button>
                         <ul class="list-group list-group-flush border rounded-3 fs-7" id="usersList" style="max-height: 200px; overflow-y: auto;"></ul>
                         <span class="fs-8 text-muted d-block mt-1">كلمة المرور 6 أحرف على الأقل.</span>
@@ -523,7 +526,7 @@
 
                     <hr class="text-muted opacity-25">
 
-                    <div class="mb-2">
+                    <div class="mb-2" data-perm="archive">
                         <h6 class="fw-bold fs-7 text-danger mb-2"><i class="bi bi-trash3-fill me-1"></i> إدارة السجلات (خطر)</h6>
                         <button class="btn btn-danger w-100 fw-bold btn-sm py-2" onclick="window.archiveAllRecords()">أرشفة جميع السجلات المعروضة</button>
                         <span class="fs-8 text-muted d-block text-center mt-1">تختفي من السجل وقائمة المختبر فقط.</span>
@@ -662,7 +665,10 @@
         const settingsRef = doc(db, "settings", "lab_config");
         
         // الصلاحيات تُدار عبر Firebase Auth + مجموعة roles/{uid} = { role: 'lab' | 'admin' }
-        let currentRole = null; let currentUserEmail = null; let currentUserName = null;
+        let currentRole = null; let currentUserEmail = null; let currentUserName = null; let currentPerms = {};
+        // الصلاحيات: الإدارة الكاملة تملك كل شيء، والمستخدم العادي يملك ما تحدده له الإدارة فقط
+        const PERMS = [['lab', 'تحديث حالة المختبر'], ['stats', 'الإحصائيات الإدارية'], ['export', 'تصدير البيانات'], ['wards', 'إدارة الردهات'], ['archive', 'أرشفة السجلات']];
+        const hasPerm = (k) => currentRole === 'admin' || (currentRole !== null && currentPerms[k] === true);
         const USER_DOMAIN = 'merotrak.app'; // اسم المستخدم البسيط يتحول داخلياً إلى username@merotrak.app
         const toLoginEmail = (s) => { s = (s || '').trim().toLowerCase(); return s.includes('@') ? s : `${s}@${USER_DOMAIN}`; };
         let defaultWards = ['الأطفال', 'الإنعاش', 'الباطنية - رجال', 'الباطنية - نساء', 'الجراحة العامة - رجال', 'الجراحة العامة - نساء', 'الجناح الخاص - رجال', 'الجناح الخاص - نساء', 'الخدج الأولى', 'الخدج الثانية', 'العناية المركزة', 'النسائية - خاص', 'النسائية - عام', 'جملة عصبية - رجال', 'جملة عصبية - نساء', 'صالة الولادة', 'كسور - رجال', 'كسور - نساء'];
@@ -732,13 +738,14 @@
         ensureAnonymousUser().catch(e => console.log("Init auth info:", e.message));
 
         async function loadRole(user) {
-            if (!user || user.isAnonymous) { currentRole = null; currentUserEmail = null; currentUserName = null; return null; }
+            if (!user || user.isAnonymous) { currentRole = null; currentUserEmail = null; currentUserName = null; currentPerms = {}; return null; }
             try {
                 const snap = await getDoc(doc(db, 'roles', user.uid));
                 const d = snap.exists() ? snap.data() : null;
                 currentRole = (d && d.active !== false) ? (d.role || null) : null;
+                currentPerms = (currentRole === 'lab') ? { lab: true } : ((d && d.perms) || {});
                 currentUserName = d ? (d.name || null) : null;
-            } catch (e) { currentRole = null; currentUserName = null; }
+            } catch (e) { currentRole = null; currentUserName = null; currentPerms = {}; }
             currentUserEmail = user.email || null;
             return currentRole;
         }
@@ -758,15 +765,16 @@
         }
 
         // يتحقق من الصلاحية، ويطلب تسجيل الدخول عند الحاجة
-        async function requireRole(allowed, title) {
-            if (currentRole && allowed.includes(currentRole)) return true;
+        async function requirePerm(keys, title) {
+            const ok = () => keys.some(hasPerm);
+            if (ok()) return true;
             const creds = await askLogin(title);
             if (!creds) return false;
             if (!creds.email || !creds.pass) { await showAlert('مرفوض', 'يرجى إدخال اسم المستخدم وكلمة المرور.', false); return false; }
             try {
                 const cred = await signInWithEmailAndPassword(auth, toLoginEmail(creds.email), creds.pass);
                 const role = await loadRole(cred.user);
-                if (!role || !allowed.includes(role)) {
+                if (!role || !ok()) {
                     await signOut(auth); currentRole = null; await ensureAnonymousUser();
                     await showAlert('مرفوض', 'هذا الحساب لا يملك الصلاحية المطلوبة.', false);
                     return false;
@@ -806,16 +814,44 @@
             const sorted = [...usersList].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ar'));
             ul.innerHTML = sorted.map(u => {
                 const isMe = u.uid === me;
-                const roleBadge = u.role === 'admin' ? '<span class="badge bg-dark">إدارة</span>' : '<span class="badge bg-info text-dark">مختبر</span>';
+                const up = u.role === 'lab' ? { lab: true } : (u.perms || {});
+                const permLabels = u.role === 'admin' ? 'كل الصلاحيات' : (PERMS.filter(([k]) => up[k]).map(([, l]) => l).join(' · ') || 'بدون صلاحيات');
+                const roleBadge = u.role === 'admin' ? '<span class="badge bg-dark">إدارة</span>' : '<span class="badge bg-info text-dark">مستخدم</span>';
                 const controls = isMe
                     ? '<span class="badge bg-success">أنت</span>'
                     : `<div class="form-check form-switch m-0" title="تفعيل / تعطيل"><input class="form-check-input" type="checkbox" role="switch" ${u.active !== false ? 'checked' : ''} onchange="window.toggleUser('${u.uid}', this.checked)"></div>
+                       <i class="bi bi-pencil-fill text-secondary icon-btn" onclick="window.editUserPerms('${u.uid}')" title="تعديل الصلاحيات"></i>
                        <i class="bi bi-trash3-fill text-danger icon-btn" onclick="window.deleteUser('${u.uid}')" title="حذف المستخدم"></i>`;
                 return `<li class="list-group-item d-flex justify-content-between align-items-center gap-2 ${u.active === false ? 'opacity-50' : ''}">
-                    <div class="text-truncate"><div class="fw-bold text-truncate">${escapeHTML(u.name || '')}</div><div class="fs-8 text-muted text-truncate" dir="ltr">${escapeHTML(u.username || u.email || '')}</div></div>
+                    <div class="text-truncate"><div class="fw-bold text-truncate">${escapeHTML(u.name || '')}</div><div class="fs-8 text-muted text-truncate" dir="ltr">${escapeHTML(u.username || u.email || '')}</div><div class="fs-8 text-primary text-truncate">${escapeHTML(permLabels)}</div></div>
                     <div class="d-flex align-items-center gap-2 flex-shrink-0">${roleBadge}${controls}</div></li>`;
             }).join('') || '<li class="list-group-item text-center text-muted">لا يوجد مستخدمون.</li>';
         }
+
+        const permSwitchesHtml = (prefix, perms) => PERMS.map(([k, label]) => `<div class="form-check form-switch d-flex align-items-center gap-2 mb-1 ps-0"><input class="form-check-input m-0 flex-shrink-0" type="checkbox" role="switch" id="${prefix}_${k}" ${perms[k] ? 'checked' : ''}><label class="form-check-label fs-7" for="${prefix}_${k}">${label}</label></div>`).join('');
+        const readPerms = (prefix) => Object.fromEntries(PERMS.map(([k]) => [k, document.getElementById(`${prefix}_${k}`).checked]));
+        function renderNewUserPerms() { document.getElementById('newUserPerms').innerHTML = permSwitchesHtml('np', { lab: true }); window.onNewRoleChange(); }
+        window.onNewRoleChange = () => { document.getElementById('newUserPerms').classList.toggle('d-none', document.getElementById('newUserRole').value === 'admin'); };
+
+        window.editUserPerms = async (uid) => {
+            const u = usersList.find(x => x.uid === uid); if (!u) return;
+            await hideModal(settingsModal, 'settingsModal');
+            document.getElementById('permsModalName').innerText = u.name || u.username || '';
+            const cur = u.role === 'lab' ? { lab: true } : (u.perms || {});
+            const body = document.getElementById('permsModalBody');
+            body.innerHTML = `<select id="pm_role" class="form-select form-select-sm mb-2"><option value="user" ${u.role !== 'admin' ? 'selected' : ''}>مستخدم بصلاحيات محددة</option><option value="admin" ${u.role === 'admin' ? 'selected' : ''}>إدارة كاملة</option></select><div id="pm_perms" class="border rounded-3 p-2 ${u.role === 'admin' ? 'd-none' : ''}">${permSwitchesHtml('pm', cur)}</div>`;
+            document.getElementById('pm_role').onchange = (e) => document.getElementById('pm_perms').classList.toggle('d-none', e.target.value === 'admin');
+            const m = bootstrap.Modal.getOrCreateInstance(document.getElementById('permsModal'));
+            const save = document.getElementById('permsSaveBtn'), cancel = document.getElementById('permsCancelBtn');
+            const done = async () => { save.onclick = null; cancel.onclick = null; await hideModal(m, 'permsModal'); settingsModal.show(); };
+            cancel.onclick = done;
+            save.onclick = async () => {
+                const role = document.getElementById('pm_role').value;
+                try { await updateDoc(doc(db, 'roles', uid), { role, perms: role === 'admin' ? {} : readPerms('pm') }); } catch (e) { await showAlert('خطأ', 'تعذر حفظ الصلاحيات.', false); }
+                await done();
+            };
+            m.show();
+        };
 
         window.addUser = async () => {
             if (currentRole !== 'admin') return;
@@ -842,7 +878,7 @@
                 }
                 const newUid = cred.user.uid;
                 await signOut(sec);
-                await setDoc(doc(db, 'roles', newUid), { role, name, username: uname, email, active: true, createdAt: serverTimestamp(), createdBy: currentUserEmail || '' });
+                await setDoc(doc(db, 'roles', newUid), { role, perms: role === 'admin' ? {} : readPerms('np'), name, username: uname, email, active: true, createdAt: serverTimestamp(), createdBy: currentUserEmail || '' });
                 ['newUserName', 'newUserLogin', 'newUserPass'].forEach(id => document.getElementById(id).value = '');
                 await showAlert('نجاح', 'تمت إضافة المستخدم بنجاح.');
             } catch (e) {
@@ -868,7 +904,7 @@
         window.logoutAll = async () => {
             if (unsubUsers) { unsubUsers(); unsubUsers = null; } usersList = [];
             try { await signOut(auth); } catch (e) {}
-            currentRole = null; currentUserEmail = null; currentUserName = null; resetPrivilegedUI();
+            currentRole = null; currentUserEmail = null; currentUserName = null; currentPerms = {}; resetPrivilegedUI();
             await hideModal(settingsModal, 'settingsModal');
             try { await ensureAnonymousUser(); } catch (e) {}
         };
@@ -928,11 +964,12 @@
         };
 
         window.openSettings = async () => {
-            if (!(await requireRole(['admin'], 'دخول الإعدادات (الإدارة)'))) return;
-            startUsersListener();
+            if (!(await requirePerm(['export', 'wards', 'archive'], 'دخول الإعدادات'))) return;
+            document.querySelectorAll('#settingsModal [data-perm]').forEach(el => el.classList.toggle('d-none', !(el.dataset.perm === 'users' ? currentRole === 'admin' : hasPerm(el.dataset.perm))));
+            if (currentRole === 'admin') { startUsersListener(); renderNewUserPerms(); }
             settingsModal.show();
             // تنظيف الرموز القديمة المخزنة بشكل مكشوف في قاعدة البيانات
-            updateDoc(settingsRef, { passcode: deleteField(), adminPass: deleteField(), settingsPass: deleteField() }).catch(() => {});
+            if (hasPerm('wards')) updateDoc(settingsRef, { passcode: deleteField(), adminPass: deleteField(), settingsPass: deleteField() }).catch(() => {});
         };
 
         window.archiveAllRecords = async () => {
@@ -1231,7 +1268,7 @@
         }
 
         window.openLabModal = async (id) => {
-            if (!(await requireRole(['lab', 'admin'], 'دخول المختبر'))) return;
+            if (!(await requirePerm(['lab'], 'دخول المختبر'))) return;
             activeActionId = id; labStatusModal.show();
         };
 
@@ -1241,7 +1278,7 @@
         };
 
         window.loginLab = async () => {
-            if (!(await requireRole(['lab', 'admin'], 'دخول المختبر'))) return;
+            if (!(await requirePerm(['lab'], 'دخول المختبر'))) return;
             isLabLoggedIn = true; document.getElementById('lab-login-section').classList.add('d-none'); document.getElementById('lab-dashboard-section').classList.remove('d-none'); window.renderLabInbox();
         };
 
@@ -1276,7 +1313,7 @@
         };
 
         window.unlockAdminStats = async () => {
-            if (!(await requireRole(['admin'], 'دخول الإدارة'))) return;
+            if (!(await requirePerm(['stats'], 'دخول الإدارة'))) return;
             isAdminUnlocked = true; document.getElementById('adminLockedView').classList.add('d-none'); document.getElementById('adminUnlockedView').classList.remove('d-none'); window.loadAnalytics();
         };
 
