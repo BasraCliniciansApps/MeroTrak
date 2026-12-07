@@ -24,7 +24,7 @@ def new_page(browser, width=390, height=800):
     page.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
     page.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)))
     page.on('request', lambda r: reqs.append(r.url))
-    page.goto(BASE); page.wait_for_timeout(400)
+    page.goto(BASE); page.evaluate("document.getElementById('splash') && document.getElementById('splash').remove()"); page.wait_for_timeout(400)
     return ctx, page, errs, reqs
 
 def login(page, user, pw='secret1'):

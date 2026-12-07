@@ -8,6 +8,15 @@ import { initSettings, applyPermVisibility } from './settings.js';
 import { stopUsers } from './users.js';
 import { $, modal, toast } from './ui.js';
 
+// Launch splash: stays at least MIN ms (so the animation plays), then fades once the sign-in state is known.
+const SPLASH_MIN = 3000; const t0 = performance.now(); let splashDone = false;
+function hideSplash() {
+  if (splashDone) return; splashDone = true;
+  const el = $('splash'); const wait = Math.max(0, SPLASH_MIN - (performance.now() - t0));
+  setTimeout(() => { el.classList.add('hide'); setTimeout(() => el.remove(), 600); }, wait);
+}
+setTimeout(hideSplash, 8000); // failsafe if sign-in never resolves
+
 const TABS = ['orders', 'lab', 'stats'];
 let activeTab = 'orders';
 
@@ -20,6 +29,7 @@ function showTab(tab) {
 }
 
 function onSignedIn() {
+  hideSplash();
   applyPermVisibility(document);
   data.startData({ lab: hasPerm('lab') });
   const first = TABS.find(t => hasPerm(t === 'orders' ? 'orders' : t));
@@ -30,6 +40,7 @@ function onSignedIn() {
 }
 
 function onSignedOut() {
+  hideSplash();
   data.stopData(); stopUsers();
   document.querySelectorAll('.modal.show').forEach(m => bootstrap.Modal.getInstance(m)?.hide());
   $('ordersList').innerHTML = ''; $('labList').innerHTML = ''; $('statsBody').classList.add('d-none'); $('labBadge').classList.add('d-none');
