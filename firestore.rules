@@ -1,20 +1,28 @@
 rules_version = '2';
 
 // MeroTrak — Firestore Security Rules
-// Roles live in /roles/{uid} = { role: "lab" | "admin" } and are created ONLY from the Firebase Console.
+// Roles live in /roles/{uid} = { role: "lab" | "admin", name, username, active }.
+// Only the first admin is created from the Firebase Console; the rest are managed from the app settings.
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() { return request.auth != null; }
     function roleDoc() { return /databases/$(database)/documents/roles/$(request.auth.uid); }
-    function role() { return exists(roleDoc()) ? get(roleDoc()).data.role : ''; }
+    // A disabled account (active == false) has no role at all.
+    function role() {
+      return (exists(roleDoc()) && get(roleDoc()).data.get('active', true) == true)
+        ? get(roleDoc()).data.role : '';
+    }
     function isAdmin() { return signedIn() && role() == 'admin'; }
     function isLab() { return signedIn() && role() in ['lab', 'admin']; }
 
-    // Each user may only read their own role. Nobody can write roles from the app.
+    // Users read their own role; admins read and manage all roles (but never their own,
+    // so an admin cannot lock themselves out). The first admin is created from the Console.
     match /roles/{uid} {
-      allow read: if signedIn() && request.auth.uid == uid;
-      allow write: if false;
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create, update: if isAdmin() && request.auth.uid != uid
+        && request.resource.data.role in ['lab', 'admin'];
+      allow delete: if isAdmin() && request.auth.uid != uid;
     }
 
     // Wards list: readable by everyone, editable by admin only.

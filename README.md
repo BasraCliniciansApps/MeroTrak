@@ -29,10 +29,15 @@ Permissions are enforced on the server by `firestore.rules`, not only in the UI.
 
 ### First-time setup (Firebase Console, project `merotrak`)
 
+Only **one** Firebase user is needed: the main admin. All other users are created from the app.
+
 1. **Authentication → Sign-in method:** enable **Email/Password** (keep **Anonymous** enabled).
-2. **Authentication → Users:** add a user for each lab staff member and admin. Copy each user's **UID**.
-3. **Firestore → Data:** create collection `roles`; for each user add a document whose ID is the UID, with field `role` = `lab` or `admin`.
+2. **Authentication → Users:** add the admin's email and password. Copy the **UID**.
+3. **Firestore → Data:** create collection `roles`; add a document whose ID is the admin UID with `role` = `admin` (and optionally `name`).
 4. **Firestore → Rules:** paste the contents of `firestore.rules` and publish.
+5. In the app: **Settings → User management** to add lab staff (username + password). They sign in with the plain username; internally it maps to `username@merotrak.app`.
+
+Notes: a disabled user loses access immediately. Deleting a user removes the role (access) but the sign-in account stays in Firebase Authentication. Users change their own password from the app.
 
 ---
 

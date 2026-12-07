@@ -403,7 +403,7 @@
     
     <div class="modal fade" id="customPromptModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static"><div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content border-0 shadow-lg"><div class="modal-body text-center p-4"><div class="mb-3 text-primary fs-1"><i class="bi bi-shield-lock"></i></div><h6 id="promptTitle" class="fw-bold mb-2"></h6><p id="promptText" class="text-muted fs-7 mb-3"></p><input type="password" id="promptInput" class="form-control text-center mb-3 fw-bold" dir="auto"><div class="d-flex gap-2"><button class="btn btn-light w-50 fw-bold border" id="promptCancelBtn">إلغاء</button><button class="btn btn-primary w-50 fw-bold" id="promptConfirmBtn">تأكيد</button></div></div></div></div></div>
     
-    <div class="modal fade" id="loginModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static"><div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content border-0 shadow-lg"><div class="modal-body text-center p-4"><div class="mb-3 text-primary fs-1"><i class="bi bi-person-lock"></i></div><h6 id="loginTitle" class="fw-bold mb-3"></h6><input type="email" id="loginEmail" class="form-control text-center mb-2 fw-bold" dir="ltr" placeholder="البريد الإلكتروني" autocomplete="username"><input type="password" id="loginPassword" class="form-control text-center mb-3 fw-bold" dir="ltr" placeholder="كلمة المرور" autocomplete="current-password"><div class="d-flex gap-2"><button class="btn btn-light w-50 fw-bold border" id="loginCancelBtn">إلغاء</button><button class="btn btn-primary w-50 fw-bold" id="loginConfirmBtn">دخول</button></div></div></div></div></div>
+    <div class="modal fade" id="loginModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static"><div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content border-0 shadow-lg"><div class="modal-body text-center p-4"><div class="mb-3 text-primary fs-1"><i class="bi bi-person-lock"></i></div><h6 id="loginTitle" class="fw-bold mb-3"></h6><input type="text" id="loginEmail" class="form-control text-center mb-2 fw-bold" dir="ltr" placeholder="اسم المستخدم" autocapitalize="none" autocomplete="username"><input type="password" id="loginPassword" class="form-control text-center mb-3 fw-bold" dir="ltr" placeholder="كلمة المرور" autocomplete="current-password"><div class="d-flex gap-2"><button class="btn btn-light w-50 fw-bold border" id="loginCancelBtn">إلغاء</button><button class="btn btn-primary w-50 fw-bold" id="loginConfirmBtn">دخول</button></div></div></div></div></div>
 
     <div class="modal fade" id="customAlertModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content border-0 shadow-lg"><div class="modal-body text-center p-4"><div id="alertIcon" class="mb-3 fs-1"></div><h6 id="alertTitle" class="fw-bold mb-2"></h6><p id="alertText" class="text-muted fs-7 mb-4"></p><button class="btn w-100 fw-bold" id="alertOkBtn" data-bs-dismiss="modal">موافق</button></div></div></div></div>
     
@@ -487,6 +487,28 @@
                             <button class="btn btn-primary btn-sm fw-bold px-3" onclick="window.addNewWard()">إضافة</button>
                         </div>
                         <ul class="list-group list-group-flush border rounded-3 fs-7" id="settingsWardsList" style="max-height: 150px; overflow-y: auto;"></ul>
+                    </div>
+
+                    <hr class="text-muted opacity-25">
+
+                    <div class="mb-4">
+                        <h6 class="fw-bold fs-7 text-secondary mb-2"><i class="bi bi-people-fill text-primary me-1"></i> إدارة المستخدمين</h6>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6"><input type="text" id="newUserName" class="form-control form-control-sm" placeholder="الاسم الظاهر"></div>
+                            <div class="col-6"><input type="text" id="newUserLogin" class="form-control form-control-sm" dir="ltr" placeholder="username" autocapitalize="none" autocomplete="off"></div>
+                            <div class="col-6"><input type="text" id="newUserPass" class="form-control form-control-sm" dir="ltr" placeholder="كلمة المرور" autocomplete="off"></div>
+                            <div class="col-6">
+                                <select id="newUserRole" class="form-select form-select-sm">
+                                    <option value="lab">مختبر</option>
+                                    <option value="admin">إدارة</option>
+                                </select>
+                            </div>
+                        </div>
+                        <button class="btn btn-primary btn-sm fw-bold w-100 mb-2" onclick="window.addUser()"><i class="bi bi-person-plus-fill me-1"></i> إضافة مستخدم</button>
+                        <ul class="list-group list-group-flush border rounded-3 fs-7" id="usersList" style="max-height: 200px; overflow-y: auto;"></ul>
+                        <span class="fs-8 text-muted d-block mt-1">كلمة المرور 6 أحرف على الأقل.</span>
+                        <span class="fs-8 text-muted d-block">يغيّر مستخدم المختبر كلمة مروره بنفسه من لوحة المختبر.</span>
+                        <span class="fs-8 text-muted d-block">التعطيل يمنع الدخول فوراً دون حذف الحساب.</span>
                     </div>
 
                     <hr class="text-muted opacity-25">
@@ -610,8 +632,8 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getFirestore, collection, addDoc, onSnapshot, doc, getDoc, updateDoc, query, orderBy, serverTimestamp, setDoc, writeBatch, deleteField } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
-        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithEmailAndPassword, signOut, updatePassword, EmailAuthProvider, reauthenticateWithCredential } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, doc, getDoc, deleteDoc, updateDoc, query, orderBy, serverTimestamp, setDoc, writeBatch, deleteField } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, updatePassword, EmailAuthProvider, reauthenticateWithCredential } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
         
         const firebaseConfig = {
             apiKey: "AIzaSyAgDh0aZ-mht93lBo_i5sN0j-rDgBcFj70",
@@ -640,7 +662,9 @@
         const settingsRef = doc(db, "settings", "lab_config");
         
         // الصلاحيات تُدار عبر Firebase Auth + مجموعة roles/{uid} = { role: 'lab' | 'admin' }
-        let currentRole = null; let currentUserEmail = null;
+        let currentRole = null; let currentUserEmail = null; let currentUserName = null;
+        const USER_DOMAIN = 'merotrak.app'; // اسم المستخدم البسيط يتحول داخلياً إلى username@merotrak.app
+        const toLoginEmail = (s) => { s = (s || '').trim().toLowerCase(); return s.includes('@') ? s : `${s}@${USER_DOMAIN}`; };
         let defaultWards = ['الأطفال', 'الإنعاش', 'الباطنية - رجال', 'الباطنية - نساء', 'الجراحة العامة - رجال', 'الجراحة العامة - نساء', 'الجناح الخاص - رجال', 'الجناح الخاص - نساء', 'الخدج الأولى', 'الخدج الثانية', 'العناية المركزة', 'النسائية - خاص', 'النسائية - عام', 'جملة عصبية - رجال', 'جملة عصبية - نساء', 'صالة الولادة', 'كسور - رجال', 'كسور - نساء'];
         let wardsList = [];
         let allOrders = [];
@@ -708,11 +732,13 @@
         ensureAnonymousUser().catch(e => console.log("Init auth info:", e.message));
 
         async function loadRole(user) {
-            if (!user || user.isAnonymous) { currentRole = null; currentUserEmail = null; return null; }
+            if (!user || user.isAnonymous) { currentRole = null; currentUserEmail = null; currentUserName = null; return null; }
             try {
                 const snap = await getDoc(doc(db, 'roles', user.uid));
-                currentRole = snap.exists() ? (snap.data().role || null) : null;
-            } catch (e) { currentRole = null; }
+                const d = snap.exists() ? snap.data() : null;
+                currentRole = (d && d.active !== false) ? (d.role || null) : null;
+                currentUserName = d ? (d.name || null) : null;
+            } catch (e) { currentRole = null; currentUserName = null; }
             currentUserEmail = user.email || null;
             return currentRole;
         }
@@ -736,9 +762,9 @@
             if (currentRole && allowed.includes(currentRole)) return true;
             const creds = await askLogin(title);
             if (!creds) return false;
-            if (!creds.email || !creds.pass) { await showAlert('مرفوض', 'يرجى إدخال البريد الإلكتروني وكلمة المرور.', false); return false; }
+            if (!creds.email || !creds.pass) { await showAlert('مرفوض', 'يرجى إدخال اسم المستخدم وكلمة المرور.', false); return false; }
             try {
-                const cred = await signInWithEmailAndPassword(auth, creds.email, creds.pass);
+                const cred = await signInWithEmailAndPassword(auth, toLoginEmail(creds.email), creds.pass);
                 const role = await loadRole(cred.user);
                 if (!role || !allowed.includes(role)) {
                     await signOut(auth); currentRole = null; await ensureAnonymousUser();
@@ -747,7 +773,7 @@
                 }
                 return true;
             } catch (e) {
-                await showAlert('مرفوض', 'البريد الإلكتروني أو كلمة المرور غير صحيحة.', false);
+                await showAlert('مرفوض', 'اسم المستخدم أو كلمة المرور غير صحيحة.', false);
                 return false;
             }
         }
@@ -758,9 +784,91 @@
             document.getElementById('adminLockedView').classList.remove('d-none'); document.getElementById('adminUnlockedView').classList.add('d-none');
         }
 
+        // ---------- إدارة المستخدمين (للإدارة فقط) ----------
+        let usersList = []; let unsubUsers = null; let secondaryAuth = null;
+        // تطبيق ثانوي لإنشاء الحسابات الجديدة دون تسجيل خروج الأدمن الحالي
+        function getSecondaryAuth() {
+            if (!secondaryAuth) secondaryAuth = getAuth(initializeApp(firebaseConfig, 'secondary'));
+            return secondaryAuth;
+        }
+
+        function startUsersListener() {
+            if (unsubUsers) return;
+            unsubUsers = onSnapshot(collection(db, 'roles'), (snap) => {
+                usersList = snap.docs.map(d => ({ uid: d.id, ...d.data() }));
+                renderUsers();
+            }, () => {});
+        }
+
+        function renderUsers() {
+            const ul = document.getElementById('usersList'); if (!ul) return;
+            const me = auth.currentUser ? auth.currentUser.uid : null;
+            const sorted = [...usersList].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ar'));
+            ul.innerHTML = sorted.map(u => {
+                const isMe = u.uid === me;
+                const roleBadge = u.role === 'admin' ? '<span class="badge bg-dark">إدارة</span>' : '<span class="badge bg-info text-dark">مختبر</span>';
+                const controls = isMe
+                    ? '<span class="badge bg-success">أنت</span>'
+                    : `<div class="form-check form-switch m-0" title="تفعيل / تعطيل"><input class="form-check-input" type="checkbox" role="switch" ${u.active !== false ? 'checked' : ''} onchange="window.toggleUser('${u.uid}', this.checked)"></div>
+                       <i class="bi bi-trash3-fill text-danger icon-btn" onclick="window.deleteUser('${u.uid}')" title="حذف المستخدم"></i>`;
+                return `<li class="list-group-item d-flex justify-content-between align-items-center gap-2 ${u.active === false ? 'opacity-50' : ''}">
+                    <div class="text-truncate"><div class="fw-bold text-truncate">${escapeHTML(u.name || '')}</div><div class="fs-8 text-muted text-truncate" dir="ltr">${escapeHTML(u.username || u.email || '')}</div></div>
+                    <div class="d-flex align-items-center gap-2 flex-shrink-0">${roleBadge}${controls}</div></li>`;
+            }).join('') || '<li class="list-group-item text-center text-muted">لا يوجد مستخدمون.</li>';
+        }
+
+        window.addUser = async () => {
+            if (currentRole !== 'admin') return;
+            const name = document.getElementById('newUserName').value.trim();
+            const uname = document.getElementById('newUserLogin').value.trim().toLowerCase();
+            const pass = document.getElementById('newUserPass').value;
+            const role = document.getElementById('newUserRole').value;
+            if (!name || !uname || !pass) { await hideModal(settingsModal, 'settingsModal'); await showAlert('تنبيه', 'يرجى تعبئة جميع الحقول.', false); settingsModal.show(); return; }
+            let err = '';
+            if (!/^[a-z0-9._-]{3,30}$/.test(uname)) err = 'اسم المستخدم: حروف إنكليزية صغيرة وأرقام فقط (3 أحرف على الأقل).';
+            else if (pass.length < 6) err = 'كلمة المرور 6 أحرف على الأقل.';
+            else if (usersList.some(u => u.username === uname)) err = 'اسم المستخدم موجود مسبقاً.';
+            await hideModal(settingsModal, 'settingsModal');
+            if (err) { await showAlert('تنبيه', err, false); settingsModal.show(); return; }
+            const email = `${uname}@${USER_DOMAIN}`;
+            try {
+                const sec = getSecondaryAuth();
+                let cred;
+                try { cred = await createUserWithEmailAndPassword(sec, email, pass); }
+                catch (e) {
+                    // حساب محذوف سابقاً من القائمة: يُعاد تفعيله إذا طابقت كلمة المرور
+                    if (e.code === 'auth/email-already-in-use') cred = await signInWithEmailAndPassword(sec, email, pass);
+                    else throw e;
+                }
+                const newUid = cred.user.uid;
+                await signOut(sec);
+                await setDoc(doc(db, 'roles', newUid), { role, name, username: uname, email, active: true, createdAt: serverTimestamp(), createdBy: currentUserEmail || '' });
+                ['newUserName', 'newUserLogin', 'newUserPass'].forEach(id => document.getElementById(id).value = '');
+                await showAlert('نجاح', 'تمت إضافة المستخدم بنجاح.');
+            } catch (e) {
+                const used = ['auth/email-already-in-use', 'auth/invalid-credential', 'auth/wrong-password'].includes(e.code);
+                await showAlert('خطأ', used ? 'اسم المستخدم مستخدم سابقاً. اختر اسماً آخر.' : 'تعذر إنشاء المستخدم: ' + (e.message || ''), false);
+            }
+            settingsModal.show();
+        };
+
+        window.toggleUser = async (uid, active) => {
+            try { await updateDoc(doc(db, 'roles', uid), { active }); }
+            catch (e) { await hideModal(settingsModal, 'settingsModal'); await showAlert('خطأ', 'تعذر تحديث المستخدم.', false); settingsModal.show(); }
+        };
+
+        window.deleteUser = async (uid) => {
+            const u = usersList.find(x => x.uid === uid); if (!u) return;
+            await hideModal(settingsModal, 'settingsModal');
+            const ok = await askConfirm('حذف مستخدم', `هل أنت متأكد من حذف المستخدم (${u.name || u.username})؟ سيفقد صلاحية الدخول فوراً.`);
+            if (ok) { try { await deleteDoc(doc(db, 'roles', uid)); } catch (e) { await showAlert('خطأ', 'تعذر حذف المستخدم.', false); } }
+            settingsModal.show();
+        };
+
         window.logoutAll = async () => {
+            if (unsubUsers) { unsubUsers(); unsubUsers = null; } usersList = [];
             try { await signOut(auth); } catch (e) {}
-            currentRole = null; currentUserEmail = null; resetPrivilegedUI();
+            currentRole = null; currentUserEmail = null; currentUserName = null; resetPrivilegedUI();
             await hideModal(settingsModal, 'settingsModal');
             try { await ensureAnonymousUser(); } catch (e) {}
         };
@@ -821,6 +929,7 @@
 
         window.openSettings = async () => {
             if (!(await requireRole(['admin'], 'دخول الإعدادات (الإدارة)'))) return;
+            startUsersListener();
             settingsModal.show();
             // تنظيف الرموز القديمة المخزنة بشكل مكشوف في قاعدة البيانات
             updateDoc(settingsRef, { passcode: deleteField(), adminPass: deleteField(), settingsPass: deleteField() }).catch(() => {});
@@ -1021,7 +1130,7 @@
                 let labAuditHtml = '';
                 if (o.labBy) {
                     const t = (o.labAt && typeof o.labAt.toDate === 'function') ? o.labAt.toDate().toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
-                    labAuditHtml = `<div class="fs-8 text-muted mt-1"><i class="bi bi-person-check me-1"></i>حدّث الحالة: <span dir="ltr">${escapeHTML(o.labBy)}</span>${t ? ` · <span dir="ltr">${t}</span>` : ''}</div>`;
+                    labAuditHtml = `<div class="fs-8 text-muted mt-1"><i class="bi bi-person-check me-1"></i>حدّث الحالة: <span dir="auto">${escapeHTML(o.labBy)}</span>${t ? ` · <span dir="ltr">${t}</span>` : ''}</div>`;
                 }
 
                 let labUpdateIcon = isNotSent ? '' : `<i class="bi bi-pencil-fill text-dark ms-2 icon-btn border bg-white rounded shadow-sm" onclick="window.openLabModal('${o.id}')" title="تحديث حالة المختبر"></i>`;
@@ -1116,7 +1225,7 @@
             const ok = await askConfirm('تأكيد تحديث الحالة', `تسجيل الحالة (${LAB_STATUS_LABELS[status]}) للمريض (${o ? (o.patientName || '') : ''})؟`);
             if (!ok) return false;
             try {
-                await updateDoc(doc(db, "meropenem_orders", id), { status: status, updatedAt: serverTimestamp(), labBy: currentUserEmail || '', labAt: serverTimestamp() });
+                await updateDoc(doc(db, "meropenem_orders", id), { status: status, updatedAt: serverTimestamp(), labBy: currentUserName || currentUserEmail || '', labAt: serverTimestamp() });
                 return true;
             } catch (e) { await showAlert('خطأ', 'فشل التحديث من السيرفر: ' + e.message, false); return false; }
         }
