@@ -761,7 +761,7 @@
         let loginErrorMsg = '';
         function showLoginScreen(msg) {
             const err = document.getElementById('appLoginError');
-            err.innerText = msg || ''; err.classList.toggle('d-none', !msg);
+            err.innerText = msg || ''; err.style.whiteSpace = 'pre-wrap'; err.style.wordBreak = 'break-all'; err.classList.toggle('d-none', !msg);
             document.getElementById('appLogin').classList.remove('d-none');
             document.getElementById('appLoginBtn').disabled = false;
         }
@@ -1111,9 +1111,9 @@
                 showLoginScreen(loginErrorMsg); loginErrorMsg = '';
                 return;
             }
-            await loadRole(user);
+            await loadRole(user); const failedUid = user.uid;
             if (!currentRole) {
-                const m = { missing: 'لا توجد صلاحيات لهذا الحساب. تأكد أن اسم الـ document في roles يطابق الـ UID.', disabled: 'هذا الحساب معطّل.', badrole: 'قيمة الحقل role غير صحيحة (admin أو user).' };
+                const m = { missing: 'لا يوجد document بهذا الاسم داخل roles:\n' + failedUid, disabled: 'هذا الحساب معطّل.', badrole: 'قيمة الحقل role غير صحيحة (admin أو user).' };
                 loginErrorMsg = roleLoadInfo.startsWith('error:') ? 'تعذر قراءة الصلاحيات (' + roleLoadInfo.slice(6) + '). تأكد من نشر قواعد Firestore.' : (m[roleLoadInfo] || 'هذا الحساب لا يملك صلاحية.');
                 await signOut(auth); return;
             }
