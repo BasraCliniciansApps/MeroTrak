@@ -1,6 +1,6 @@
 // MeroTrak service worker: caches the app shell (all assets are local) so the app opens offline.
 // Firestore/Auth traffic is never cached. Bump VERSION on every release.
-const VERSION = 'merotrak-v3-9';
+const VERSION = 'merotrak-v3-10';
 const SHELL = [
   './', 'index.html', 'manifest.json', 'icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'css/app.css',
   'js/app.js', 'js/alerts.js', 'js/analytics.js', 'js/auth.js', 'js/config.js', 'js/data.js', 'js/export.js', 'js/fb.js', 'js/legacy.js', 'js/orders.js', 'js/settings.js', 'js/stats.js', 'js/ui.js', 'js/users.js',

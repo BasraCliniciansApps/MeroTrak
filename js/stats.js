@@ -1,5 +1,5 @@
 // Statistics tab: period + filters, KPIs, charts, summary tables, print.
-import { CULTURE_RESULTS, STATUSES, STATUS_META, TIMING_META, REASONS, MIN_N, labReasonLabel, wardLabel, fmtInt, fmtPct, fmtHours, fmtDate, fmtDateTime, localDateStr, esc } from './config.js';
+import { drName, CULTURE_RESULTS, STATUSES, STATUS_META, TIMING_META, REASONS, MIN_N, labReasonLabel, wardLabel, fmtInt, fmtPct, fmtHours, fmtDate, fmtDateTime, localDateStr, esc } from './config.js';
 import { SERVICE_TIMINGS } from './legacy.js';
 import { normalize, applyFilters, computeMetrics, computeQuality, wilson, buildTrend, monthRange, yearRange, previousRange, daysBetween } from './analytics.js';
 import * as data from './data.js';
@@ -149,7 +149,7 @@ function renderAll(r, m, pm, trend, filters, q, excluded) {
       [['Name', 'Requests', 'Before', 'After', 'Unknown', 'Not sent', 'Sample sent', 'Culture before antibiotics'], ...list.map(w => [label(w.name), w.total, w.before, w.after, w.unknown, w.notSent, pctOf(w.sent, w.total), pctOf(w.before, w.before + w.after + w.notSent)])], list.length > 0);
   };
   entityChart('ch_wards', 'box_wards', m.wards, wardLabel);
-  if (hasPerm('adminStats')) entityChart('ch_doctors', 'box_doctors', m.doctors, (n) => n);
+  if (hasPerm('adminStats')) entityChart('ch_doctors', 'box_doctors', m.doctors, drName);
 
   // Service gap
   drawChart('ch_svcTiming', { type: 'bar', data: { labels: ['Official hours', 'After hours', 'Holiday'], datasets: [{ data: SERVICE_TIMINGS.map(t => m.serviceTiming[t.key]), backgroundColor: PRIMARY, borderRadius: 4 }] }, options: barOpts(false) },
@@ -172,7 +172,7 @@ function renderAll(r, m, pm, trend, filters, q, excluded) {
     (rows.length ? rows.slice(0, 60).map(w => { const known = w.before + w.after + w.notSent; const ci = wilson(w.before, known); const low = w.total < MIN_N; const resolved = w.received + w.rejected + w.failed;
       return `<tr class="${low ? 'low-n' : ''}" ${low ? `title="Fewer than ${MIN_N} requests: read the rates with caution"` : ''}><td class="${rtl ? 'rtl' : ''}">${esc(nameFn(w.name))}</td><td>${w.total}</td><td>${pctOf(w.sent, w.total)}</td><td>${pctOf(w.before, known)}${ci ? `<span class="ci" title="95% interval, n=${known}">${(ci.low * 100).toFixed(0)}–${(ci.high * 100).toFixed(0)}%</span>` : ''}</td><td class="hide-sm">${pctOf(w.received, resolved)}</td><td class="hide-sm">${pctOf(w.notSent, w.total)}</td></tr>`; }).join('') : '<tr><td colspan="6" class="text-center text-muted">No data</td></tr>') + '</tbody>';
   $('tblWards').innerHTML = tbl(m.wards, wardLabel, false);
-  if (hasPerm('adminStats')) $('tblDoctors').innerHTML = tbl(m.doctors, (n) => n, true);
+  if (hasPerm('adminStats')) $('tblDoctors').innerHTML = tbl(m.doctors, drName, true);
 
   $('defList').innerHTML = [
     'Request: one meropenem order whose request date falls inside the selected period.',
@@ -221,7 +221,7 @@ export async function refreshStats({ force = false } = {}) {
     // keep filter options in sync with what exists in this period
     const wardSet = new Set([...data.settings.wards, ...records.map(x => x.ward).filter(Boolean)]);
     msWard.setItems([...wardSet].map(w => ({ value: w, label: wardLabel(w) })).sort((a, b) => a.label.localeCompare(b.label)));
-    if (hasPerm('adminStats')) msDoctor.setItems([...new Set(records.map(x => x.doctor).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar')).map(d => ({ value: d, label: d })));
+    if (hasPerm('adminStats')) msDoctor.setItems([...new Set(records.map(x => x.doctor).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar')).map(d => ({ value: d, label: drName(d) })));
     const filters = { wards: msWard.getSelected(), statuses: msStatus.getSelected(), doctors: hasPerm('adminStats') ? msDoctor.getSelected() : new Set() };
     const opts = { overdueHours: +$('s_overdue').value, nowMs: Date.now() };
     const m = computeMetrics(applyFilters(records, filters), opts);

@@ -1,6 +1,6 @@
 // Settings modal: wards, physicians, preferences, archive, account.
 import { F, settingsRef } from './fb.js';
-import { wardLabel, cleanName, isValidName, esc, similarName } from './config.js';
+import { drName, wardLabel, cleanName, isValidName, esc, similarName } from './config.js';
 import { addDays } from './analytics.js';
 import { localDateStr } from './config.js';
 import * as data from './data.js';
@@ -19,7 +19,7 @@ function renderWards() {
 }
 function renderDoctors() {
   const q = $('doctorSearch').value.trim(); const list = data.settings.physicians.filter(n => !q || n.includes(q));
-  $('doctorsList').innerHTML = list.map(n => `<li><div class="grow"><div class="t rtl">${esc(n)}</div></div><div class="acts"><button class="mini-btn danger" data-n="${esc(n)}" aria-label="Remove physician"><i class="bi bi-x-lg"></i></button></div></li>`).join('');
+  $('doctorsList').innerHTML = list.map(n => `<li><div class="grow"><div class="t rtl">${esc(drName(n))}</div></div><div class="acts"><button class="mini-btn danger" data-n="${esc(n)}" aria-label="Remove physician"><i class="bi bi-x-lg"></i></button></div></li>`).join('');
 }
 
 const fillPrefs = () => {
@@ -48,20 +48,20 @@ async function loadReview() {
 const wardText = (r) => { if (!r) return 'No requests in the last 12 months'; const w = [...r.wards.entries()].sort((a, b) => b[1] - a[1]); return w.slice(0, 3).map(([k, v]) => `${wardLabel(k)} (${v})`).join(' · ') + ` · ${r.n} total`; };
 async function renderReview() {
   const { stat, rows, names } = await loadReview(); reviewNames = names;
-  $('drList').innerHTML = rows.map(g => g.sort((a, b) => ((stat.get(b) || {}).n || 0) - ((stat.get(a) || {}).n || 0)).map(n => `<li class="${g.length > 1 ? 'similar' : ''}"><div class="grow"><div class="t rtl" dir="auto">${esc(n)}</div><div class="sub">${esc(wardText(stat.get(n)))}</div>${g.length > 1 ? '<span class="badge-sim">Similar names</span>' : ''}</div><div class="acts"><button class="btn btn-sm btn-outline-primary" data-merge="${esc(n)}">Merge into…</button></div></li>`).join('')).join('');
+  $('drList').innerHTML = rows.map(g => g.sort((a, b) => ((stat.get(b) || {}).n || 0) - ((stat.get(a) || {}).n || 0)).map(n => `<li class="${g.length > 1 ? 'similar' : ''}"><div class="grow"><div class="t rtl" dir="auto">${esc(drName(n))}</div><div class="sub">${esc(wardText(stat.get(n)))}</div>${g.length > 1 ? '<span class="badge-sim">Similar names</span>' : ''}</div><div class="acts"><button class="btn btn-sm btn-outline-primary" data-merge="${esc(n)}">Merge into…</button></div></li>`).join('')).join('');
   const al = Object.entries(data.settings.doctorAliases);
   $('drMergedHead').classList.toggle('d-none', !al.length);
-  $('drMerged').innerHTML = al.map(([f, t]) => `<li><div class="grow"><div class="t rtl" dir="auto">${esc(f)}</div><div class="sub rtl" dir="auto">counted as: ${esc(t)}</div></div><div class="acts"><button class="btn btn-sm btn-outline-secondary" data-undo="${esc(f)}">Undo</button></div></li>`).join('');
+  $('drMerged').innerHTML = al.map(([f, t]) => `<li><div class="grow"><div class="t rtl" dir="auto">${esc(drName(f))}</div><div class="sub rtl" dir="auto">counted as: ${esc(drName(t))}</div></div><div class="acts"><button class="btn btn-sm btn-outline-secondary" data-undo="${esc(f)}">Undo</button></div></li>`).join('');
 }
 let reviewNames = [], mergeFrom = '';
 function showPick(from) {
   mergeFrom = from; $('drMain').classList.add('d-none'); $('drPick').classList.remove('d-none'); $('drTitle').textContent = 'Merge into';
-  $('drFrom').textContent = from; $('drSearch').value = ''; renderCandidates();
+  $('drFrom').textContent = drName(from); $('drSearch').value = ''; renderCandidates();
 }
 function renderCandidates() {
   const q = cleanName($('drSearch').value); let c = reviewNames.filter(n => n !== mergeFrom && (!q || n.includes(q)));
   c.sort((a, b) => (similarName(b, mergeFrom) - similarName(a, mergeFrom)) || a.localeCompare(b, 'ar'));
-  $('drCandidates').innerHTML = c.map(n => `<li><div class="grow"><div class="t rtl" dir="auto">${esc(n)}</div>${similarName(n, mergeFrom) ? '<span class="badge-sim">Similar</span>' : ''}</div><div class="acts"><button class="btn btn-sm btn-primary" data-to="${esc(n)}">Use this</button></div></li>`).join('') || '<li class="text-muted small">No other names.</li>';
+  $('drCandidates').innerHTML = c.map(n => `<li><div class="grow"><div class="t rtl" dir="auto">${esc(drName(n))}</div>${similarName(n, mergeFrom) ? '<span class="badge-sim">Similar</span>' : ''}</div><div class="acts"><button class="btn btn-sm btn-primary" data-to="${esc(n)}">Use this</button></div></li>`).join('') || '<li class="text-muted small">No other names.</li>';
 }
 function initReview() {
   const back = () => { $('drMain').classList.remove('d-none'); $('drPick').classList.add('d-none'); $('drTitle').textContent = 'Review physicians'; };

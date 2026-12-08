@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { isValidName, NAME_RE, NAME_STRIP_RE, normName, similarName } from '../js/config.js';
+import { isValidName, NAME_RE, NAME_STRIP_RE, normName, similarName, drName } from '../js/config.js';
 import { normalize, computeMetrics, computeQuality, setDoctorAliases, wilson, buildTrend, previousRange, monthRange, toCsv, applyFilters, daysBetween } from '../js/analytics.js';
 import { buildServiceDetails, parseServiceDetails } from '../js/legacy.js';
 
@@ -90,3 +90,6 @@ console.log('similar-name and alias tests passed');
   assert.equal(normalize({ status: 'rejected', cultureResult: 'growth', organisms: ['x'] }).result, null);
 }
 console.log('culture result tests passed');
+
+assert.equal(drName('أحمد علي'), 'د. أحمد علي'); assert.equal(drName('د أحمد'), 'د أحمد'); assert.equal(drName('دلال علي'), 'د. دلال علي'); assert.equal(drName(''), '');
+console.log('drName tests passed');

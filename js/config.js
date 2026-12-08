@@ -116,3 +116,6 @@ export const MAX_ORGANISMS = 3;
 export const ORGANISM_RE = /^[A-Za-z][A-Za-z0-9 .\-\/()]{1,39}$/;
 export const DEFAULT_ORGANISMS = ['Escherichia coli', 'Klebsiella pneumoniae', 'Acinetobacter baumannii', 'Pseudomonas aeruginosa', 'Staphylococcus aureus', 'Enterococcus species', 'Proteus mirabilis', 'Enterobacter species', 'Citrobacter species', 'Serratia marcescens', 'Stenotrophomonas maltophilia', 'Streptococcus species', 'Coagulase-negative staphylococci', 'Candida species'];
 export const resultLabel = (r, orgs = []) => r && CULTURE_RESULTS[r] ? CULTURE_RESULTS[r].label + (r === 'growth' && orgs.length ? ': ' + orgs.join(', ') : '') : '';
+
+// Physician names are stored without a title; every place that shows one prefixes "د." (unless a title is already typed).
+export const drName = (n) => { const v = String(n || '').trim(); return !v ? '' : /^(د|دكتور|الدكتور)(\s|$)/.test(v) ? v : 'د. ' + v; };

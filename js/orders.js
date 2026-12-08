@@ -1,5 +1,5 @@
 // Register (new request, list, edit, delete) and the laboratory worklist.
-import { STATUSES, STATUS_META, statusKey, SAMPLE_TYPES, REASONS, LAB_REASONS, labReasonLabel, NOTE_MAX, LAB_NOTE_MAX, wardLabel, fmtDate, fmtDateTime, fmtHours, localDateStr, esc, cleanName, normName, similarName, CULTURE_RESULTS, MAX_ORGANISMS, ORGANISM_RE, resultLabel } from './config.js';
+import { STATUSES, STATUS_META, statusKey, SAMPLE_TYPES, REASONS, LAB_REASONS, labReasonLabel, NOTE_MAX, LAB_NOTE_MAX, wardLabel, fmtDate, fmtDateTime, fmtHours, localDateStr, esc, cleanName, normName, similarName, CULTURE_RESULTS, drName, MAX_ORGANISMS, ORGANISM_RE, resultLabel } from './config.js';
 import { SERVICE_TIMINGS, SERVICE_TIME_TOKEN, buildServiceDetails, parseServiceDetails } from './legacy.js';
 import { toMs, addDays } from './analytics.js';
 import { auth } from './fb.js';
@@ -89,7 +89,7 @@ export function refreshLists() {
   msWard.setItems([...seen].map(w => ({ value: w, label: wardLabel(w) })).sort((a, b) => a.label.localeCompare(b.label)));
   msLabWard.setItems([...seen].map(w => ({ value: w, label: wardLabel(w) })).sort((a, b) => a.label.localeCompare(b.label)));
   const al = data.settings.doctorAliases; const dn = new Set(data.settings.physicians); data.allOrders().forEach(o => { const n = orderDocName(o); if (n) dn.add(n); });
-  msDoctor.setItems([...dn].sort((x, y) => x.localeCompare(y, 'ar')).map(n => ({ value: n, label: n })));
+  msDoctor.setItems([...dn].sort((x, y) => x.localeCompare(y, 'ar')).map(n => ({ value: n, label: drName(n) })));
   const hint = $('doctorHint'); const n = data.settings.physicians.length;
   hint.classList.remove('d-none'); hint.textContent = n ? 'Pick from the list, or type a new name to add it.' : 'The physician list is empty. Type the name in Arabic.';
 }
@@ -269,7 +269,7 @@ function cardHtml(o) {
   const actions = canEdit ? `<button class="mini-btn" data-act="edit" data-id="${esc(o.id)}" aria-label="Edit request"><i class="bi bi-pencil"></i></button><button class="mini-btn danger" data-act="del" data-id="${esc(o.id)}" aria-label="Delete request"><i class="bi bi-trash3"></i></button>` : '';
   return `<article class="order-card" style="border-left-color:${meta.color}">
     <div class="order-top"><h3 class="order-name rtl-txt" dir="auto">${esc(o.patientName || 'No name')}</h3><div class="order-actions">${actions}</div></div>
-    <div class="order-meta"><div><i class="bi bi-person-badge"></i><span class="txt rtl-txt" dir="auto">${esc(o.doctorName || 'Unspecified')}</span></div><div><i class="bi bi-hospital"></i><span class="txt">${esc(wardLabel(o.ward))}</span></div><div><i class="bi bi-calendar3"></i><span class="txt">${esc(fmtDate(o.orderDate))}</span></div><div>${tag}</div></div>
+    <div class="order-meta"><div><i class="bi bi-person-badge"></i><span class="txt rtl-txt" dir="auto">${esc(o.doctorName ? drName(o.doctorName) : 'Unspecified')}</span></div><div><i class="bi bi-hospital"></i><span class="txt">${esc(wardLabel(o.ward))}</span></div><div><i class="bi bi-calendar3"></i><span class="txt">${esc(fmtDate(o.orderDate))}</span></div><div>${tag}</div></div>
     <div class="order-foot"><span class="d-flex align-items-center gap-2 flex-wrap"><span class="status-badge ${meta.tone}"><i class="bi ${meta.icon}"></i>${meta.label}</span>${noteTag}</span><span class="d-flex align-items-center gap-2">${mine ? '<span class="tag">Your request</span>' : ''}${detailBtn}${repeatBtn}${labBtn}</span></div>${resRow}${audit}${lab}${reason}</article>`;
 }
 
@@ -323,7 +323,7 @@ function receivedCard(o) {
   const has = CULTURE_RESULTS[o.cultureResult]; const ns = noteState(o);
   const by = has && o.resultBy ? `<div class="order-note"><i class="bi bi-person-check"></i><span>Result by <bdi>${esc(o.resultBy)}</bdi>${o.resultAt && o.resultAt.toDate ? ` · <bdi>${fmtDateTime(o.resultAt.toDate())}</bdi>` : ''}</span></div>` : '';
   return `<article class="order-card" style="border-left-color:${has ? CULTURE_RESULTS[o.cultureResult].color : '#ca8a04'}"><div class="order-top"><h3 class="order-name rtl-txt" dir="auto">${esc(o.patientName)}</h3><span class="tag">${esc(wardLabel(o.ward))}</span></div>
-    <div class="order-meta"><div><i class="bi bi-calendar3"></i><span class="txt">${esc(fmtDate(o.orderDate))}</span></div><div><i class="bi bi-person-badge"></i><span class="txt rtl-txt" dir="auto">${esc(o.doctorName)}</span></div><div class="age-row">${timingTag(o)} ${has ? `<span class="tag res res-${o.cultureResult}">${esc(resultLabel(o.cultureResult, o.organisms || []))}</span>` : '<span class="tag after">Result not recorded</span>'}</div></div>
+    <div class="order-meta"><div><i class="bi bi-calendar3"></i><span class="txt">${esc(fmtDate(o.orderDate))}</span></div><div><i class="bi bi-person-badge"></i><span class="txt rtl-txt" dir="auto">${esc(drName(o.doctorName))}</span></div><div class="age-row">${timingTag(o)} ${has ? `<span class="tag res res-${o.cultureResult}">${esc(resultLabel(o.cultureResult, o.organisms || []))}</span>` : '<span class="tag after">Result not recorded</span>'}</div></div>
     <div class="lab-actions"><button class="btn btn-primary" data-act="result" data-id="${esc(o.id)}"><i class="bi bi-clipboard2-pulse me-2"></i>${has ? 'Edit result' : 'Add result'}</button></div>${by}
     <div class="d-flex justify-content-end mt-2"><button class="mini-btn" data-act="detail" data-id="${esc(o.id)}" aria-label="History and notes"><i class="bi bi-chat-left-text"></i>${ns === 'new' ? '<span class="dot-new"></span>' : ''}</button></div></article>`;
 }
@@ -359,7 +359,7 @@ export function renderLab() {
     const border = lvl === 'crit' ? '#b91c1c' : lvl === 'warn' ? '#ea580c' : STATUS_META.pending.color;
     const ns = noteState(o);
     return `<article class="order-card" style="border-left-color:${border}"><div class="order-top"><h3 class="order-name rtl-txt" dir="auto">${esc(o.patientName)}</h3><span class="tag">${esc(wardLabel(o.ward))}</span></div>
-      <div class="order-meta"><div><i class="bi bi-calendar3"></i><span class="txt">${esc(fmtDate(o.orderDate))}</span></div><div><i class="bi bi-person-badge"></i><span class="txt rtl-txt" dir="auto">${esc(o.doctorName)}</span></div>${hrs != null ? `<div class="age-row age-${lvl || 'ok'}"><i class="bi bi-hourglass-split"></i><span class="txt">Waiting ${fmtHours(hrs)}</span>${lvl === 'crit' ? ' <span class="tag overdue">Overdue</span>' : lvl === 'warn' ? ' <span class="tag late">Waiting long</span>' : ''}</div>` : ''}</div>
+      <div class="order-meta"><div><i class="bi bi-calendar3"></i><span class="txt">${esc(fmtDate(o.orderDate))}</span></div><div><i class="bi bi-person-badge"></i><span class="txt rtl-txt" dir="auto">${esc(drName(o.doctorName))}</span></div>${hrs != null ? `<div class="age-row age-${lvl || 'ok'}"><i class="bi bi-hourglass-split"></i><span class="txt">Waiting ${fmtHours(hrs)}</span>${lvl === 'crit' ? ' <span class="tag overdue">Overdue</span>' : lvl === 'warn' ? ' <span class="tag late">Waiting long</span>' : ''}</div>` : ''}</div>
       <div class="lab-actions">${LAB_BUTTONS.map(st => `<button class="btn btn-status" style="background:${STATUS_META[st].color}" data-act="status" data-id="${esc(o.id)}" data-status="${st}"><i class="bi ${STATUS_META[st].icon} me-2"></i>${STATUS_META[st].short}</button>`).join('')}</div>
       <div class="d-flex justify-content-end mt-2"><button class="mini-btn" data-act="detail" data-id="${esc(o.id)}" aria-label="History and notes"><i class="bi bi-chat-left-text"></i>${ns === 'new' ? '<span class="dot-new"></span>' : ''}</button></div></article>`;
   }).join('') : emptyState('bi-check2-circle', wards.size && all.length ? 'No waiting samples in the selected wards.' : 'No samples are waiting for the laboratory.');

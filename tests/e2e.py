@@ -130,6 +130,7 @@ with sync_playwright() as p:
     page.screenshot(path='/tmp/shot_edit.png')
     page.click('#editCancel'); page.wait_for_timeout(400); page.click('#dlgOk'); page.wait_for_timeout(600)
 
+    check('د. ' in page.inner_text('#recentList') and page.evaluate("[...document.querySelectorAll('.order-card .order-meta .txt')].some(e => e.textContent.startsWith('د. '))"), 'physician names show with the د. title on cards')
     # ---------- filters ----------
     page.click('.nav-btn[data-tab="search"]'); page.wait_for_timeout(500)
     check(page.locator('#ordersList .day-head').count() >= 1 and page.locator('#ordersList .order-card').count() > 5, 'search tab lists all requests grouped by day')
