@@ -1,4 +1,6 @@
-import { NAME_STRIP_RE, NAME_ERROR, isValidName, cleanName, NAME_MIN_LETTERS, esc } from './config.js';
+import { normName, NAME_STRIP_RE, NAME_ERROR, isValidName, cleanName, NAME_MIN_LETTERS, esc } from './config.js';
+// Search ignores hamza, yaa/alif-maqsura, taa marbuta, diacritics and letter case, so أحمد finds احمد.
+const fold = (v) => normName(String(v || '')).toLowerCase();
 
 const $ = (id) => document.getElementById(id);
 export { $ };
@@ -88,7 +90,8 @@ export function createCombo(input, listEl, { getItems, emptyText = 'No matching 
   const render = () => {
     const items = getItems().map(i => typeof i === 'string' ? { value: i } : i); if (!items.length) return close();
     const q = cleanName(input.value); if (q.length < minChars) return close();
-    shown = items.filter(n => !q || n.value.includes(q)).slice(0, limit);
+    const fq = fold(q);
+    shown = items.filter(n => !q || fold(n.value).includes(fq)).slice(0, limit);
     if (!shown.length && minChars) return close();
     listEl.innerHTML = shown.length ? shown.map((n, i) => `<button type="button" class="combo-item" role="option" data-i="${i}"><span>${esc(n.value)}</span>${n.sub ? `<small>${esc(n.sub)}</small>` : ''}</button>`).join('') : `<div class="combo-empty">${esc(emptyText)}</div>`;
     listEl.classList.remove('d-none'); input.setAttribute('aria-expanded', 'true');
@@ -117,15 +120,15 @@ export function createMultiSelect(host, { noun = 'items', searchable = true, onC
   const label = () => { const n = sel.size; if (!n) return `All ${noun}`; if (n === 1) return (items.find(i => i.value === [...sel][0]) || {}).label || '1 selected'; return `${n} selected`; };
   const paint = () => btn.firstElementChild.textContent = label();
   const renderPanel = () => {
-    const shown = items.filter(i => !q || i.label.toLowerCase().includes(q));
+    const shown = items.filter(i => !q || fold(i.label).includes(fold(q)));
     panel.innerHTML = `<div class="ms-tools">${searchable ? '<input type="search" class="form-control" placeholder="Search" aria-label="Search">' : ''}<button type="button" data-a="all">Select all</button><button type="button" data-a="none">Clear</button></div>` +
       (shown.map((i, k) => `<label class="ms-opt"><input type="checkbox" value="${esc(i.value)}" ${sel.has(i.value) ? 'checked' : ''}><span>${esc(i.label)}</span></label>`).join('') || '<div class="combo-empty">Nothing to select.</div>');
-    const s = panel.querySelector('input[type=search]'); if (s) { s.value = q; s.oninput = () => { q = s.value.toLowerCase(); const pos = s.selectionStart; renderPanel(); const ns = panel.querySelector('input[type=search]'); ns.focus(); ns.setSelectionRange(pos, pos); }; }
+    const s = panel.querySelector('input[type=search]'); if (s) { s.value = q; s.oninput = () => { q = s.value; const pos = s.selectionStart; renderPanel(); const ns = panel.querySelector('input[type=search]'); ns.focus(); ns.setSelectionRange(pos, pos); }; }
   };
   const toggle = (open) => { host.classList.toggle('open', open); panel.classList.toggle('d-none', !open); btn.setAttribute('aria-expanded', String(open)); if (open) { q = ''; renderPanel(); } };
   btn.onclick = () => toggle(panel.classList.contains('d-none'));
   panel.addEventListener('change', (e) => { const c = e.target; if (c.type !== 'checkbox') return; c.checked ? sel.add(c.value) : sel.delete(c.value); paint(); onChange(new Set(sel)); });
-  panel.addEventListener('click', (e) => { const a = e.target.dataset && e.target.dataset.a; if (!a) return; sel = a === 'all' ? new Set(items.filter(i => !q || i.label.toLowerCase().includes(q)).map(i => i.value)) : new Set(); renderPanel(); paint(); onChange(new Set(sel)); });
+  panel.addEventListener('click', (e) => { const a = e.target.dataset && e.target.dataset.a; if (!a) return; sel = a === 'all' ? new Set(items.filter(i => !q || fold(i.label).includes(fold(q))).map(i => i.value)) : new Set(); renderPanel(); paint(); onChange(new Set(sel)); });
   document.addEventListener('click', (e) => { if (!host.contains(e.target)) toggle(false); });
   host.addEventListener('keydown', (e) => { if (e.key === 'Escape') { toggle(false); btn.focus(); } });
   paint();

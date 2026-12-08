@@ -1,6 +1,6 @@
 // Settings modal: wards, physicians, preferences, archive, account.
 import { F, settingsRef } from './fb.js';
-import { drName, wardLabel, cleanName, isValidName, esc, similarName } from './config.js';
+import { normName, drName, wardLabel, cleanName, isValidName, esc, similarName } from './config.js';
 import { addDays } from './analytics.js';
 import { localDateStr } from './config.js';
 import * as data from './data.js';
@@ -18,7 +18,7 @@ function renderWards() {
   $('wardsList').innerHTML = data.settings.wards.map((w, i) => `<li><div class="grow"><div class="t">${esc(wardLabel(w))}</div></div><div class="acts"><button class="mini-btn danger" data-i="${i}" aria-label="Remove ward"><i class="bi bi-x-lg"></i></button></div></li>`).join('');
 }
 function renderDoctors() {
-  const q = $('doctorSearch').value.trim(); const list = data.settings.physicians.filter(n => !q || n.includes(q));
+  const q = $('doctorSearch').value.trim(); const list = data.settings.physicians.filter(n => !q || normName(n).includes(normName(q)));
   $('doctorsList').innerHTML = list.map(n => `<li><div class="grow"><div class="t rtl">${esc(drName(n))}</div></div><div class="acts"><button class="mini-btn danger" data-n="${esc(n)}" aria-label="Remove physician"><i class="bi bi-x-lg"></i></button></div></li>`).join('');
 }
 
@@ -59,7 +59,7 @@ function showPick(from) {
   $('drFrom').textContent = drName(from); $('drSearch').value = ''; renderCandidates();
 }
 function renderCandidates() {
-  const q = cleanName($('drSearch').value); let c = reviewNames.filter(n => n !== mergeFrom && (!q || n.includes(q)));
+  const q = cleanName($('drSearch').value); let c = reviewNames.filter(n => n !== mergeFrom && (!q || normName(n).includes(normName(q))));
   c.sort((a, b) => (similarName(b, mergeFrom) - similarName(a, mergeFrom)) || a.localeCompare(b, 'ar'));
   $('drCandidates').innerHTML = c.map(n => `<li><div class="grow"><div class="t rtl" dir="auto">${esc(drName(n))}</div>${similarName(n, mergeFrom) ? '<span class="badge-sim">Similar</span>' : ''}</div><div class="acts"><button class="btn btn-sm btn-primary" data-to="${esc(n)}">Use this</button></div></li>`).join('') || '<li class="text-muted small">No other names.</li>';
 }

@@ -90,6 +90,11 @@ with sync_playwright() as p:
     page.locator('.order-card [data-act="repeat"]').first.click(); page.wait_for_timeout(300)
     check(page.input_value('#f_sample') == '' and page.input_value('#f_patient') != '', 'repeat copies details but leaves the sample status empty')
 
+    page.fill('#f_doctor', 'احمد'); page.click('#f_doctor'); page.wait_for_timeout(200)
+    check(page.locator('#doctorComboList .combo-item:has-text("أحمد علي")').count() >= 1, 'physician suggestions match أحمد when typing احمد')
+    page.fill('#f_doctor', 'أحمد'); page.wait_for_timeout(200)
+    check(page.locator('#doctorComboList .combo-item:has-text("أحمد علي")').count() >= 1, 'and the other way round')
+    page.fill('#f_doctor', ''); page.keyboard.press('Escape')
     # ---------- new physicians typed on the form, similar-name prompt, review and merge ----------
     def phys(): return json.loads(page.evaluate("JSON.stringify(window.__store.docs['settings/lab_config'].physicians)"))
     def fill_order(patient, doctor):
