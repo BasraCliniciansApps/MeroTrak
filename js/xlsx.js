@@ -30,7 +30,7 @@ const esc = (s) => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g
 const COLS = 'ABCDEFGHIJKLM';
 
 // rows: [{ month, circle, hospital, name, sex, age, diagnosis, dose, freq, days, qty1g, qty500, sens }]
-export function buildSupplyXlsx(rows) {
+export function buildSupplyXlsx(rows, year = new Date().getFullYear()) {
   const sst = []; const idx = new Map(); let refs = 0;
   const str = (s) => { refs++; const k = String(s); if (!idx.has(k)) { idx.set(k, sst.length); sst.push(k); } return idx.get(k); };
   TPL.headers.forEach(h => str(h.replace(/&amp;/g, '&')));
@@ -44,7 +44,7 @@ export function buildSupplyXlsx(rows) {
       cell(0, r.month, 5), cell(1, r.circle, band, true), cell(2, r.hospital, band, true), cell(3, r.name, band, true), cell(4, r.sex, band, true), cell(5, r.age, band), cell(6, r.diagnosis, band, true),
       cell(7, r.dose, band), cell(8, r.freq, band), cell(9, r.days, band), cell(10, r.qty1g, band), cell(11, r.qty500, band), cell(12, r.sens, 6, true)].join('') + '</row>';
   });
-  const sheet = TPL.sheetHead.replace('@@DIM@@', `A1:M${last}`) + '<sheetData>' + sd + TPL.sheetTail;
+  const sheet = TPL.sheetHead.replace('@@DIM@@', `A1:M${last}`) + '<sheetData>' + sd + TPL.sheetTail.replace('\u0627\u0644\u0639\u0631\u0627\u0642 2022', '\u0627\u0644\u0639\u0631\u0627\u0642 ' + Number(year));
   const sstXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${refs}" uniqueCount="${sst.length}">${sst.map(s => `<si><t xml:space="preserve">${esc(s)}</t></si>`).join('')}</sst>`;
   const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
   return zip([

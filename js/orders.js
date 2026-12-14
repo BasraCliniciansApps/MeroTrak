@@ -154,6 +154,19 @@ async function resolveDoctor(inputId, modalId) {
   try { await withTimeout(data.mutateList('physicians', (l) => l.includes(name) ? l : [...l, name].sort((a, b) => a.localeCompare(b, 'ar'))), 6000); } catch (e) { /* the request is still saved; the name can be reviewed in Settings */ }
   return name;
 }
+// Used by the dispensing tab to raise a register request from its own form.
+export const reg = { sampleHtml: sampleBlockHtml, bindSample: bindSampleBlock, resetSample, readSample, resolveDoctor, doctorChoices, wardOptions, recentPatients };
+export function lastRegisterInfo(name) {
+  const key = normName(name); const o = data.allOrders().filter(x => data.isCounted(x) && normName(x.patientName) === key).sort((a, b) => (toMs(b.createdAt) || 0) - (toMs(a.createdAt) || 0))[0];
+  return o ? { doctor: orderDocName(o), ward: o.ward } : null;
+}
+export async function confirmDuplicate(patient, date) {
+  const dups = findDuplicates(patient, date); if (!dups.length) return true;
+  const lines = dups.slice(0, 3).map(o => `${fmtDate(o.orderDate)} · ${wardLabel(o.ward)}`).join('\n');
+  return confirmBox('Possible duplicate request', `This patient already has ${dups.length} request(s) within ${data.settings.dupDays} day(s):\n${lines}\n\nSubmit anyway?`, { okText: 'Submit anyway' });
+}
+export const createRegisterRequest = (id, { patient, doctor, ward, date, sample }) =>
+  data.createOrder({ patientName: patient, doctorName: doctor, ward, orderDate: date, ...sample, isDeleted: false, isArchived: false, isSmartForm: false, submitterId: deviceId, submitterUid: auth.currentUser.uid }, id);
 function focusFirstError(root) {
   const el = [...root.querySelectorAll('.field-error')].find(x => x.textContent.trim()); if (!el) return;
   const id = el.dataset.errorFor; const inp = id && $(id); const target = inp && inp.type !== 'hidden' ? inp : el;

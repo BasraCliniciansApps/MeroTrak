@@ -67,7 +67,7 @@ service cloud.firestore {
       function validEntry() {
         let d = request.resource.data;
         return d.keys().hasOnly(['patientName', 'sex', 'ageValue', 'ageUnit', 'ageYears', 'diagnosis', 'dose', 'freq', 'days', 'startDate', 'holidays', 'thursdayDouble',
-                                 'vial', 'perDose', 'countedDays', 'doses', 'vials', 'sens', 'circle', 'hospital', 'month', 'ym', 'createdBy', 'createdAt', 'updatedAt'])
+                                 'vial', 'perDose', 'countedDays', 'doses', 'vials', 'sens', 'circle', 'hospital', 'month', 'ym', 'orderId', 'createdBy', 'createdAt', 'updatedAt'])
           && validName(d.patientName)
           && d.sex in ['M', 'F']
           && d.ageYears is number && d.ageYears >= 0 && d.ageYears <= 120
@@ -81,6 +81,7 @@ service cloud.firestore {
           && d.vial in [500, 1000]
           && d.sens in ['Yes', 'No']
           && d.vials is number && d.vials >= 1 && d.vials <= 100000
+          && (!('orderId' in d) || (d.orderId is string && d.orderId.size() <= 40))
           && d.circle is string && d.circle.size() <= 40
           && d.hospital is string && d.hospital.size() <= 60
           && d.updatedAt == request.time;
