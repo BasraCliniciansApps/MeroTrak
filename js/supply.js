@@ -1,7 +1,7 @@
 // Dispensing tab (administrator only): meropenem supplied per patient, with the quantity worked out from the
 // dose, frequency, stay, vial size and the days that count double. One-tap export in the laboratory's own workbook layout.
 import { F, db, auth } from './fb.js';
-import { esc, cleanName, fmtDate, localDateStr } from './config.js';
+import { esc, cleanName, fmtDate, localDateStr, wardLabel } from './config.js';
 import { session, isAdmin } from './auth.js';
 import { $, toast, confirmBox, withProgress, withTimeout, setBusy, setFieldError, wireNameField, validateName, createCombo, emptyState } from './ui.js';
 import { calcSupply, parseDate, addDaysISO, isThursday, weekdayName, ageToYears, parseDateInput } from './supply-calc.js';
@@ -47,7 +47,7 @@ const lastOf = (name) => all().filter(e => e.patientName === name).sort((a, b) =
 const endOf = (e) => addDaysISO(e.startDate, (e.days || 1) - 1);
 
 // ---------- register link ----------
-function fillWards() { const cur = $('sr_ward').value; $('sr_ward').innerHTML = reg.wardOptions(cur); }
+function fillWards() { const cur = $('sp_ward').value; $('sp_ward').innerHTML = reg.wardOptions(cur); }
 function syncRegBox() {
   const linked = editingId && entries.get(editingId) && entries.get(editingId).orderId;
   $('spRegBox').classList.toggle('d-none', !$('sp_reg').checked || !!linked); $('sp_reg').disabled = !!linked;
@@ -57,7 +57,7 @@ function syncRegBox() {
 function syncRegDate() { if (srDateTouched) return; const d = isoOf('sp_date'); setDate('sr_date', d && d > localDateStr() ? localDateStr() : d); dateHint('sr_date', 'srDateHint'); }
 function validateReg() {
   let ok = true; if (!validateName($('sr_doctor'), { label: 'Physician' })) ok = false;
-  if (!$('sr_ward').value) { setFieldError('sr_ward', 'Select the ward.'); ok = false; } else setFieldError('sr_ward', '');
+  if (!$('sp_ward').value) { setFieldError('sp_ward', 'Select the ward.'); ok = false; } else setFieldError('sp_ward', '');
   const d = isoOf('sr_date'); if (!d) { setFieldError('sr_date', 'Enter the request date, for example 4 12 26.'); ok = false; } else if (d > localDateStr()) { setFieldError('sr_date', 'The date cannot be in the future.'); ok = false; } else setFieldError('sr_date', '');
   const smp = reg.readSample('sr'); if (!smp.ok) ok = false;
   return ok ? { date: d, sample: smp.data } : null;
@@ -87,24 +87,24 @@ function recalc() {
 }
 function resetForm({ keepPatient = false, next = null } = {}) {
   editingId = null; holidays = [];
-  if (!keepPatient) { ['sp_patient', 'sp_age', 'sp_dx', 'sp_dose', 'sp_freq'].forEach(id => { $(id).value = ''; }); sex = ''; unit = 'years'; setSeg('spSex', ''); setSeg('spAgeUnit', 'years'); $('spLastHint').classList.add('d-none'); }
-  $('sp_days').value = ''; setDate('sp_date', next || localDateStr()); $('sp_sens').checked = true; $('spSensLbl').textContent = 'Yes'; $('sp_thu').checked = true;
+  if (!keepPatient) { $('sp_ward').value = ''; ['sp_patient', 'sp_age', 'sp_dx', 'sp_dose', 'sp_freq'].forEach(id => { $(id).value = ''; }); sex = ''; unit = 'years'; setSeg('spSex', ''); setSeg('spAgeUnit', 'years'); $('spLastHint').classList.add('d-none'); }
+  $('sp_days').value = ''; setDate('sp_date', next || localDateStr()); $('sp_sens').checked = true; $('spSensLbl').textContent = 'Yes'; $('sp_thu').checked = true; if (!keepPatient) $('sp_noform').checked = false;
   document.querySelectorAll('#spForm [data-error-for]').forEach(e => { e.textContent = ''; }); document.querySelectorAll('#spForm .is-invalid').forEach(e => e.classList.remove('is-invalid'));
-  regPending = null; reg.resetSample('sr'); setFieldError('sr_doctor', ''); setFieldError('sr_ward', ''); setFieldError('sr_date', ''); srDateTouched = false; syncRegDate();
+  regPending = null; reg.resetSample('sr'); setFieldError('sr_doctor', ''); setFieldError('sp_ward', ''); setFieldError('sr_date', ''); srDateTouched = false; syncRegDate();
   $('spFormTitle').textContent = 'New entry'; $('spSaveLbl').textContent = 'Save entry'; $('spCancelEdit').classList.add('d-none'); $('spSaveNext').classList.remove('d-none');
   $('sp_reg').checked = store.get(LS.reg, '0') === '1'; syncRegBox(); recalc();
 }
 function fillFrom(e, { forEdit }) {
   $('sp_patient').value = e.patientName; sex = e.sex; setSeg('spSex', sex); unit = forEdit ? (e.ageUnit || 'years') : 'years'; setSeg('spAgeUnit', unit);
   $('sp_age').value = forEdit ? (e.ageValue ?? e.ageYears) : e.ageYears; $('sp_dx').value = e.diagnosis; $('sp_dose').value = e.dose; $('sp_freq').value = e.freq;
-  vial = e.vial; store.set(LS.vial, vial); setSeg('spVial', vial);
+  vial = e.vial; store.set(LS.vial, vial); setSeg('spVial', vial); $('sp_ward').innerHTML = reg.wardOptions(e.ward || ''); $('sp_noform').checked = !!e.noForm;
   if (forEdit) { $('sp_days').value = e.days; setDate('sp_date', e.startDate); holidays = [...(e.holidays || [])]; $('sp_thu').checked = e.thursdayDouble !== false; $('sp_sens').checked = e.sens !== 'No'; $('spSensLbl').textContent = $('sp_sens').checked ? 'Yes' : 'No'; }
 }
 function pickPatient(name) {
-  const ri = lastRegisterInfo(name); if (ri) { if (!cleanName($('sr_doctor').value) && ri.doctor) $('sr_doctor').value = ri.doctor; fillWards(); if (!$('sr_ward').value && ri.ward) $('sr_ward').value = ri.ward; }
+  const ri = lastRegisterInfo(name); if (ri) { if (!cleanName($('sr_doctor').value) && ri.doctor) $('sr_doctor').value = ri.doctor; fillWards(); if (!$('sp_ward').value && ri.ward) $('sp_ward').value = ri.ward; }
   const e = lastOf(name); if (!e) { $('sp_dx').focus(); return; }
   const nextStart = addDaysISO(endOf(e), 1); const today = localDateStr();
-  fillFrom(e, { forEdit: false }); holidays = []; $('sp_days').value = ''; setDate('sp_date', nextStart <= today ? nextStart : today);
+  fillFrom(e, { forEdit: false }); if (!$('sp_ward').value && ri && ri.ward) $('sp_ward').value = ri.ward; holidays = []; $('sp_days').value = ''; setDate('sp_date', nextStart <= today ? nextStart : today);
   $('sp_sens').checked = e.sens !== 'No'; $('spSensLbl').textContent = $('sp_sens').checked ? 'Yes' : 'No';
   const h = $('spLastHint'); h.textContent = `Last entry: ${e.dose} mg × ${e.freq}, ${fmtDate(e.startDate)} for ${e.days} day${e.days === 1 ? '' : 's'}.`; h.classList.remove('d-none');
   recalc(); $('sp_days').focus();
@@ -129,7 +129,8 @@ async function save(keepPatient) {
     patientName: cleanName($('sp_patient').value), sex, ageValue: ageVal, ageUnit: unitNow, ageYears: ageToYears(ageVal, unitNow), diagnosis: cleanName($('sp_dx').value),
     dose: f.dose, freq: f.freq, days: f.days, startDate: f.start, holidays: holidays.filter(d => stay.has(d)), thursdayDouble: f.thursdayDouble, vial,
     perDose: c.perDose, countedDays: c.countedDays, doses: c.doses, vials: c.vials, sens: $('sp_sens').checked ? 'Yes' : 'No', circle: fx.circle, hospital: fx.hospital,
-    month: Number(ym.slice(5)), ym,
+    month: Number(ym.slice(5)), ym, noForm: $('sp_noform').checked,
+    ...($('sp_ward').value ? { ward: $('sp_ward').value } : {}),
   };
   const link = $('sp_reg').checked && !(editingId && entries.get(editingId) && entries.get(editingId).orderId);
   let rq = null; if (link) { rq = validateReg(); if (!rq) { const f2 = document.querySelector('#spForm .is-invalid, #spForm .field-error:not(:empty)'); if (f2) f2.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; } if (!(await confirmDuplicate(doc.patientName, rq.date))) return; }
@@ -137,7 +138,7 @@ async function save(keepPatient) {
   let stage = 'entry'; let savedId = editingId;
   try {
     if (link) {
-      stage = 'request'; const doctor = await reg.resolveDoctor('sr_doctor'); const ward = $('sr_ward').value;
+      stage = 'request'; const doctor = await reg.resolveDoctor('sr_doctor'); const ward = $('sp_ward').value;
       const sig = JSON.stringify([doc.patientName, doctor, ward, rq.date, rq.sample]); const oid = (regPending && regPending.sig === sig) ? regPending.id : data.autoId(); regPending = { id: oid, sig };
       const r = await withProgress(() => withTimeout(createRegisterRequest(oid, { patient: doc.patientName, doctor, ward, date: rq.date, sample: rq.sample }), 10000));
       if (r === 'timeout') { toast('The register request is not confirmed yet. Check the connection and save again.', false); return; }
@@ -174,7 +175,7 @@ const periodLine = (e) => {
 function card(g) {
   const e = g.last; const qty = e.vial === 1000 ? `${g.vials} \u00d7 1 g` : `${g.vials} \u00d7 500 mg`;
   return `<article class="order-card sp-card" style="border-left-color:#0d9488"><div class="order-top"><h3 class="order-name rtl-txt" dir="auto">${esc(e.patientName)}</h3><div class="order-actions"><button class="mini-btn" data-act="next" data-id="${esc(e.id)}" aria-label="Add next period"><i class="bi bi-plus-lg"></i></button></div></div>
-    <div class="order-meta"><div><i class="bi bi-person"></i><span class="txt">${e.sex === 'F' ? 'Female' : 'Male'}, ${esc(e.ageYears)} y</span></div><div><i class="bi bi-clipboard2-pulse"></i><span class="txt">${esc(e.diagnosis)}</span></div></div>
+    <div class="order-meta"><div class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" role="switch" id="nf_${esc(e.id)}" data-nf="${esc(e.id)}" ${g.periods.some(p => p.noForm) ? 'checked' : ''}><label class="form-check-label" for="nf_${esc(e.id)}">No official request form</label></div><div><i class="bi bi-person"></i><span class="txt">${e.sex === 'F' ? 'Female' : 'Male'}, ${esc(e.ageYears)} y</span></div><div><i class="bi bi-clipboard2-pulse"></i><span class="txt">${esc(e.diagnosis)}</span></div></div>
     <div class="order-foot"><span class="d-flex align-items-center gap-2 flex-wrap"><span class="tag">${esc(e.dose)} mg \u00d7 ${esc(e.freq)} \u00b7 ${g.days} day${g.days === 1 ? '' : 's'}</span><span class="tag before">${qty}</span>${e.sens === 'No' ? '<span class="tag unknown">No sensitivity test</span>' : ''}</span></div>
     <div class="sp-periods">${g.periods.map(periodLine).join('')}</div></article>`;
 }
@@ -183,7 +184,29 @@ function render() {
   const pts = new Set(gs.map(g => normName(g.last.patientName))).size; const g1 = gs.filter(g => g.last.vial === 1000).reduce((a, g) => a + g.vials, 0); const g5 = gs.filter(g => g.last.vial === 500).reduce((a, g) => a + g.vials, 0);
   $('spSummary').innerHTML = [['Rows', gs.length], ['Patients', pts], ['1 g vials', g1], ['500 mg vials', g5]].map(([l, v]) => `<div class="pill"><b>${v}</b>${l}</div>`).join('');
   $('spList').innerHTML = gs.length ? gs.map(card).join('') : emptyState('bi-capsule', 'No entries in ' + monthLabel($('sp_month').value) + '.');
+  const nf = noFormPatients(); $('spShareCount').textContent = nf.length; $('spShare').disabled = !nf.length;
   $('spExportLabel').textContent = 'Export ' + monthLabel($('sp_month').value); $('spExport').disabled = !gs.length;
+}
+// Patients marked as having no official request form this month, with the date of their first dispensing in the month and their ward.
+function noFormPatients() {
+  const by = new Map(); monthEntries().forEach(e => { const k = normName(e.patientName); if (!by.has(k)) by.set(k, []); by.get(k).push(e); });
+  return [...by.values()].filter(es => es.some(e => e.noForm)).map(es => {
+    es.sort(byDate); const withWard = [...es].reverse().find(e => e.ward); const w = withWard ? withWard.ward : ((lastRegisterInfo(es[0].patientName) || {}).ward || '');
+    return { name: es[es.length - 1].patientName, first: es[0].startDate, ward: w };
+  }).sort((a, b) => a.first < b.first ? -1 : a.first > b.first ? 1 : a.name.localeCompare(b.name, 'ar'));
+}
+function shareNoForm() {
+  const list = noFormPatients(); if (!list.length) return;
+  const lines = ['\u0637\u0644\u0628\u0627\u062a \u0645\u064a\u0631\u0648\u0628\u0646\u064a\u0645 \u0628\u062f\u0648\u0646 \u0627\u0633\u062a\u0645\u0627\u0631\u0629 \u0627\u0644\u0648\u0632\u0627\u0631\u0629 \u0627\u0644\u0631\u0633\u0645\u064a\u0629', '--------------------'];
+  list.forEach((p, i) => { lines.push(`${i + 1}. ${p.name}`, `\u062a\u0627\u0631\u064a\u062e \u0623\u0648\u0644 \u0637\u0644\u0628: ${fmtDate(p.first)}`, `\u0627\u0644\u0631\u062f\u0647\u0629: ${p.ward ? wardLabel(p.ward) : '-'}`, ''); });
+  window.open('https://wa.me/?text=' + encodeURIComponent(lines.join('\n').trim()), '_blank', 'noopener');
+}
+async function setNoForm(id, on) {
+  const g = groupsOf(monthEntries()).find(x => x.periods.some(p => p.id === id)); if (!g) return;
+  try {
+    await withProgress(async () => { const b = F.writeBatch(db); g.periods.forEach(p => b.update(ref(p.id), { noForm: on, updatedAt: F.serverTimestamp() })); await b.commit(); });
+    g.periods.forEach(p => { entries.set(p.id, { ...entries.get(p.id), noForm: on }); }); render();
+  } catch (e) { toast('Not saved. Publish the updated Firestore rules.', false); render(); }
 }
 async function remove(id) {
   const e = entries.get(id); if (!e) return;
@@ -249,7 +272,8 @@ export function initSupply() {
   $('spSaveNext').addEventListener('click', () => save(true));
   $('spCancelEdit').addEventListener('click', () => resetForm());
   $('sp_month').addEventListener('change', async () => { render(); try { await ensureMonth($('sp_month').value); } catch (e) { toast('Could not load this month.', false); } render(); });
-  $('spExport').addEventListener('click', exportMonth);
+  $('spExport').addEventListener('click', exportMonth); $('spShare').addEventListener('click', shareNoForm);
+  $('spList').addEventListener('change', (e) => { const c = e.target.closest('input[data-nf]'); if (c) setNoForm(c.dataset.nf, c.checked); });
   $('spList').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-act]'); if (!b) return; const en = entries.get(b.dataset.id); if (!en) return;
     if (b.dataset.act === 'del') remove(en.id);

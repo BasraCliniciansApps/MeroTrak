@@ -416,3 +416,4 @@ button, .btn, select, input { touch-action: manipulation; }
 .sp-period { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--slate-100); font-size: .8125rem; color: var(--slate-600); }
 .sp-period:last-child { border-bottom: 0; }
 .sp-period > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-card .order-meta .form-check { padding-top: 2px; font-size: .8125rem; color: var(--slate-600); }

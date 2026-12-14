@@ -210,6 +210,8 @@
               </div>
               <div class="field-error" data-error-for="sp_dx"></div>
             </div>
+            <div class="field"><label class="form-label" for="sp_ward">Ward</label><select id="sp_ward" class="form-select"></select><div class="field-error" data-error-for="sp_ward"></div></div>
+            <div class="field"><label class="form-label">Official request form</label><div class="form-check form-switch m-0 pt-1"><input class="form-check-input" type="checkbox" role="switch" id="sp_noform"><label class="form-check-label" for="sp_noform">No official request form</label></div></div>
             <div class="field">
               <label class="form-label" for="sp_dose">Dose per administration (mg)</label>
               <input type="number" inputmode="decimal" id="sp_dose" class="form-control" min="1" max="10000" step="any" placeholder="mg">
@@ -260,7 +262,6 @@
                   <div class="combo" id="srDoctorCombo"><input type="text" id="sr_doctor" class="form-control name-input" dir="rtl" lang="ar" maxlength="60" autocomplete="off" placeholder="Search or select physician" data-name-field role="combobox" aria-expanded="false" aria-controls="srDoctorList"><div class="combo-list d-none" id="srDoctorList" role="listbox"></div></div>
                   <div class="field-error" data-error-for="sr_doctor"></div>
                 </div>
-                <div class="field"><label class="form-label" for="sr_ward">Ward</label><select id="sr_ward" class="form-select"></select><div class="field-error" data-error-for="sr_ward"></div></div>
                 <div class="field"><label class="form-label" for="sr_date">Request date</label><input type="text" inputmode="numeric" id="sr_date" class="form-control" placeholder="e.g. 4 12 26" autocomplete="off" maxlength="12"><div class="field-hint" id="srDateHint"></div><div class="field-error" data-error-for="sr_date"></div></div>
               </div>
               <div id="srSampleBlock" class="sample-block"></div>
@@ -276,6 +277,7 @@
       <div class="panel"><div class="panel-body">
         <div class="field"><label class="form-label" for="sp_month">Month</label><input type="month" id="sp_month" class="form-control"></div>
         <div class="sp-sum" id="spSummary"></div>
+        <button type="button" class="btn btn-outline-success w-100 mt-3" id="spShare"><i class="bi bi-whatsapp me-2"></i>Share patients without the official form <span class="count-pill ms-2" id="spShareCount">0</span></button>
       </div></div>
       <div id="spList"></div>
     </section>
