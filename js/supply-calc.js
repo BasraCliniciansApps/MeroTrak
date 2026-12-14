@@ -25,7 +25,10 @@ export function doubleDays(start, days, holidays = [], thursdayDouble = true) {
 export function calcSupply({ dose, freq, days, start, vial, holidays = [], thursdayDouble = true }) {
   const d = Number(dose), f = Number(freq), n = Number(days);
   if (!(d > 0) || !(f >= 1) || !(n >= 1)) return null;
-  const per = vialsPerDose(d, vial); const dbl = doubleDays(start, n, holidays, thursdayDouble);
+  const per = vialsPerDose(d, vial);
+  // A Thursday (or holiday) is dispensed together with the next day. The extra day is added only when that next day is not already inside the stay.
+  const stay = new Set(stayDates(start, n)); const seen = new Set();
+  const dbl = doubleDays(start, n, holidays, thursdayDouble).filter(x => { const nx = addDaysISO(x, 1); if (stay.has(nx) || seen.has(nx)) return false; seen.add(nx); return true; });
   const countedDays = n + dbl.length; const doses = f * countedDays; const vials = per * doses;
   return { perDose: per, doubleDays: dbl, countedDays, doses, vials, vial,
     qty1g: vial === 1000 ? vials : null, qty500: vial === 500 ? vials : null };

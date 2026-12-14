@@ -81,3 +81,4 @@ Stored values are never renamed. Legacy values (Arabic ward names, service-gap l
 
 - Dispensing keyboard: Tab moves between fields only (chips and buttons are skipped); diagnosis suggests from history plus a built-in list on focus; length of stay defaults to 1 day (a Thursday or a holiday adds one more counted day automatically).
 - Dispensing: the start date you type stays for the next entries until you change it; "Need Renal Dose Modification" switch (stored per period, shown on the card, not exported).
+- Thursday/holiday rule: the dispensing on that day also covers the next day. One extra day is added only when the next day is not already inside the stay (e.g. 1 day on a Thursday = Thu + Fri; Thu to Sat = 3 days).
