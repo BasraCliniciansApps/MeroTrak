@@ -4,7 +4,7 @@ import { F, db, auth } from './fb.js';
 import { esc, cleanName, fmtDate, localDateStr, wardLabel } from './config.js';
 import { session, isAdmin } from './auth.js';
 import { $, toast, confirmBox, withProgress, withTimeout, setBusy, setFieldError, wireNameField, validateName, createCombo, emptyState } from './ui.js';
-import { calcSupply, parseDate, addDaysISO, isThursday, weekdayName, ageToYears, parseDateInput } from './supply-calc.js';
+import { calcSupply, extraDays, parseDate, addDaysISO, isThursday, weekdayName, ageToYears, parseDateInput } from './supply-calc.js';
 import { buildSupplyXlsx } from './xlsx.js';
 import * as data from './data.js';
 import { reg, lastRegisterInfo, confirmDuplicate, createRegisterRequest } from './orders.js';
@@ -73,16 +73,17 @@ function readForm() {
 }
 function recalc() {
   syncChips(); const sd = isoOf('sp_date'); const wd = weekdayName(sd);
-  $('spWeekday').textContent = sd ? `${fmtDate(sd)} \u00b7 ${wd}${isThursday(sd) && $('sp_thu').checked ? ' (counts as two days)' : ''}` : ($('sp_date').value.trim() ? 'Not a valid date' : ''); $('spWeekday').classList.toggle('text-danger', !sd && !!$('sp_date').value.trim());
+  $('spWeekday').textContent = sd ? `${fmtDate(sd)} \u00b7 ${wd}${isThursday(sd) && $('sp_thu').checked ? ' (Friday dose is dispensed too)' : ''}` : ($('sp_date').value.trim() ? 'Not a valid date' : ''); $('spWeekday').classList.toggle('text-danger', !sd && !!$('sp_date').value.trim());
   const f = readForm(); const c = calcSupply(f); const box = $('spCalc');
   const stay = (f.days >= 1 && parseDate(f.start)) ? new Set(Array.from({ length: f.days }, (_, i) => addDaysISO(f.start, i))) : new Set();
-  $('spHolChips').innerHTML = holidays.map(d => `<span class="hol-chip${stay.has(d) ? '' : ' off'}" title="${stay.has(d) ? '' : 'Outside the stay, not counted'}">${esc(fmtDate(d))}<button type="button" data-d="${d}" tabindex="-1" aria-label="Remove ${esc(fmtDate(d))}">&times;</button></span>`).join('');
+  const cover = new Set(c ? c.doubleDays : []); const live = (d) => stay.has(d) || cover.has(d);
+  $('spHolChips').innerHTML = holidays.map(d => `<span class="hol-chip${live(d) ? '' : ' off'}" title="${live(d) ? '' : 'Not next to the stay, not counted'}">${esc(fmtDate(d))}<button type="button" data-d="${d}" tabindex="-1" aria-label="Remove ${esc(fmtDate(d))}">&times;</button></span>`).join('');
   if (!c) { box.className = 'calc-card idle'; box.textContent = 'Enter the dose, frequency, start date and days to see the quantity.'; return; }
   const dbl = c.doubleDays.map(d => `${weekdayName(d).slice(0, 3)} ${fmtDate(d).slice(0, 5)}`).join(', ');
   box.className = 'calc-card';
   box.innerHTML = `<div class="big">${c.vials} &times; ${vial} mg vial${c.vials === 1 ? '' : 's'}</div><ul>
     <li>Each dose: ${c.perDose} &times; ${vial} mg vial${c.perDose === 1 ? '' : 's'}</li>
-    <li>Days counted: ${f.days}${c.doubleDays.length ? ` + ${c.doubleDays.length} double (${esc(dbl)}) = ${c.countedDays}` : ''}</li>
+    <li>Days counted: ${f.days}${c.doubleDays.length ? ` + ${c.doubleDays.length} next-day dose (${esc(dbl)}) = ${c.countedDays}` : ''}</li>
     <li>Doses: ${f.freq} &times; ${c.countedDays} = ${c.doses}</li>
     <li>Goes to the "${vial === 1000 ? '1 g' : '500 mg'}" quantity column</li></ul>`;
 }
@@ -128,7 +129,7 @@ async function save(keepPatient) {
   const unitNow = unit; const ageVal = num('sp_age'); const stay = new Set(Array.from({ length: f.days }, (_, i) => addDaysISO(f.start, i)));
   const doc = {
     patientName: cleanName($('sp_patient').value), sex, ageValue: ageVal, ageUnit: unitNow, ageYears: ageToYears(ageVal, unitNow), diagnosis: cleanName($('sp_dx').value),
-    dose: f.dose, freq: f.freq, days: f.days, startDate: f.start, holidays: holidays.filter(d => stay.has(d)), thursdayDouble: f.thursdayDouble, vial,
+    dose: f.dose, freq: f.freq, days: f.days, startDate: f.start, holidays: holidays.filter(d => stay.has(d) || c.doubleDays.includes(d)), thursdayDouble: f.thursdayDouble, vial,
     perDose: c.perDose, countedDays: c.countedDays, doses: c.doses, vials: c.vials, sens: $('sp_sens').checked ? 'Yes' : 'No', circle: fx.circle, hospital: fx.hospital,
     month: Number(ym.slice(5)), ym, noForm: $('sp_noform').checked, renalAdj: $('sp_renal').checked,
     ...($('sp_ward').value ? { ward: $('sp_ward').value } : {}),

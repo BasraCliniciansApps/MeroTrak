@@ -22,13 +22,21 @@ export function doubleDays(start, days, holidays = [], thursdayDouble = true) {
 }
 
 // Full calculation for one entry.
+// Dispensing is daily, one day at a time. On the last day of the stay the next day's dose is handed out too when
+// that last day is a Thursday (Friday is covered) or when the following day is a holiday (and so on across consecutive holidays).
+export function extraDays(start, days, holidays = [], thursdayDouble = true) {
+  const st = stayDates(start, days); if (!st.length) return [];
+  const hol = new Set(holidays || []); const out = [];
+  let cur = st[st.length - 1];
+  if (thursdayDouble && isThursday(cur)) { cur = addDaysISO(cur, 1); out.push(cur); }
+  for (let nx = addDaysISO(cur, 1); hol.has(nx); nx = addDaysISO(nx, 1)) { out.push(nx); cur = nx; }
+  return out;
+}
 export function calcSupply({ dose, freq, days, start, vial, holidays = [], thursdayDouble = true }) {
   const d = Number(dose), f = Number(freq), n = Number(days);
   if (!(d > 0) || !(f >= 1) || !(n >= 1)) return null;
   const per = vialsPerDose(d, vial);
-  // A Thursday (or holiday) is dispensed together with the next day. The extra day is added only when that next day is not already inside the stay.
-  const stay = new Set(stayDates(start, n)); const seen = new Set();
-  const dbl = doubleDays(start, n, holidays, thursdayDouble).filter(x => { const nx = addDaysISO(x, 1); if (stay.has(nx) || seen.has(nx)) return false; seen.add(nx); return true; });
+  const dbl = extraDays(start, n, holidays, thursdayDouble);
   const countedDays = n + dbl.length; const doses = f * countedDays; const vials = per * doses;
   return { perDose: per, doubleDays: dbl, countedDays, doses, vials, vial,
     qty1g: vial === 1000 ? vials : null, qty500: vial === 500 ? vials : null };

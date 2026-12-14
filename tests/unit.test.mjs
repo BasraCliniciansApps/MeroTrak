@@ -112,6 +112,8 @@ console.log('drName tests passed');
   c = calcSupply({ dose: 1000, freq: 2, days: 4, start: '2026-01-05', vial: 1000, holidays: ['2026-01-06', '2026-01-08'] }); assert.equal(c.countedDays, 5); assert.equal(c.vials, 10); // Tue holiday: Wed already in the stay, no extra; Thu covers Fri once
   c = calcSupply({ dose: 1000, freq: 3, days: 3, start: '2026-12-03', vial: 1000 }); assert.equal(c.countedDays, 3); assert.equal(c.vials, 9); // Thu, Fri, Sat: Thursday dispensing already covers Friday
   c = calcSupply({ dose: 1000, freq: 3, days: 1, start: '2026-12-03', vial: 1000 }); assert.equal(c.vials, 6); c = calcSupply({ dose: 1000, freq: 3, days: 1, start: '2026-12-03', vial: 500 }); assert.equal(c.vials, 12);
+  c = calcSupply({ dose: 1000, freq: 1, days: 2, start: '2026-01-05', vial: 1000, holidays: ['2026-01-07'] }); assert.equal(c.countedDays, 3);
+  c = calcSupply({ dose: 1000, freq: 1, days: 2, start: '2026-01-05', vial: 1000, holidays: ['2026-01-07', '2026-01-08'] }); assert.equal(c.countedDays, 4);
   c = calcSupply({ dose: 1000, freq: 1, days: 2, start: '2026-01-07', vial: 1000, holidays: ['2026-01-09'] }); assert.equal(c.countedDays, 3); // Wed, Thu: Thursday adds Fri once
   c = calcSupply({ dose: 1000, freq: 1, days: 1, start: '2026-01-08', vial: 1000 }); assert.equal(c.countedDays, 2);
   assert.deepEqual(doubleDays('2026-01-05', 2, ['2026-02-01']), []);
