@@ -53,6 +53,13 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['physicians'])
         && request.resource.data.physicians is list
         && request.resource.data.physicians.size() == resource.data.get('physicians', []).size() + 1;
+      // The laboratory may add organisms typed under "Other" to the shared list; existing entries must stay.
+      allow update: if can('lab')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['organisms'])
+        && request.resource.data.organisms is list
+        && request.resource.data.organisms.hasAll(resource.data.get('organisms', []))
+        && request.resource.data.organisms.size() <= resource.data.get('organisms', []).size() + (resource.data.get('organisms', null) == null ? 40 : 1)
+        && request.resource.data.organisms.size() <= 80;
     }
 
     match /meropenem_orders/{orderId} {

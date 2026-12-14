@@ -79,6 +79,13 @@ export async function mutateList(field, fn) {
   catch (e) { cur = [...settings[field]]; }
   const next = fn([...cur]); return F.setDoc(settingsRef, { [field]: next }, { merge: true });
 }
+// Remember an organism typed under "Other" so it appears as a choice next time.
+export async function addOrganism(name) {
+  let cur = [...settings.organisms];
+  try { const snap = await F.getDoc(settingsRef); if (snap.exists() && Array.isArray(snap.data().organisms) && snap.data().organisms.length) cur = snap.data().organisms.filter(x => typeof x === 'string'); } catch (e) {}
+  if (cur.some(x => x.toLowerCase() === name.toLowerCase())) return false;
+  await F.updateDoc(settingsRef, { organisms: [...cur, name] }); return true;
+}
 // Merge a spelling variant into the correct physician name. Records are untouched; statistics read the alias map.
 export async function mergeDoctor(from, to) {
   let list = [...settings.physicians], al = { ...settings.doctorAliases };

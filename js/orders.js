@@ -441,7 +441,9 @@ async function setCultureResult(id) {
   try {
     const res = await withProgress(() => withTimeout(data.labUpdate(id, patch, event), 10000));
     if (res === 'timeout') { toast('Not confirmed yet. It will apply when the connection returns.', false); return false; }
-    data.patchLocal(id, { cultureResult: r.result, organisms: r.organisms, resultBy: by }); toast('Result saved.'); return true;
+    data.patchLocal(id, { cultureResult: r.result, organisms: r.organisms, resultBy: by }); toast('Result saved.');
+    for (const n of r.organisms) { if (!data.settings.organisms.some(x => x.toLowerCase() === n.toLowerCase())) { try { await data.addOrganism(n); } catch (e) { /* the result is saved; the list entry is optional */ } } }
+    return true;
   } catch (e) { await alertBox('Update failed', navigator.onLine ? 'The server rejected the update. You may not have permission.' : 'You are offline. Reconnect and try again.', false); return false; }
 }
 
