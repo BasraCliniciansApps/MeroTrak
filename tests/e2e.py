@@ -189,6 +189,17 @@ with sync_playwright() as p:
 
     # ---------- settings (admin) ----------
     ctx, page, errs, _ = new_page(browser); login(page, 'admin')
+    page.click('.nav-btn[data-tab="search"]'); page.wait_for_timeout(700)
+    n0 = page.locator('#ordersList article').count()
+    dels = page.locator('#ordersList [data-act="del"]'); check(dels.count() == n0 and n0 > 0, 'admin sees a delete button on every request')
+    page.locator('#ordersList article').first.locator('[data-act="del"]').click(); page.wait_for_timeout(500)
+    page.click('#dlgCancel'); page.wait_for_timeout(300)
+    check(page.locator('#ordersList article').count() == n0, 'cancelling the admin delete keeps the request')
+    gone = page.locator('#ordersList article').first.locator('[data-act="del"]').get_attribute('data-id')
+    page.locator('#ordersList article').first.locator('[data-act="del"]').click(); page.wait_for_timeout(500)
+    page.click('#dlgOk'); page.wait_for_timeout(900)
+    check(page.locator(f'#ordersList [data-id="{gone}"]').count() == 0, 'admin delete removes the request from the list')
+    check(page.evaluate("Object.values(window.__store.docs).filter(d => d.isDeleted && d.deletedBy && d.deletedAt).length") >= 1, 'admin delete records who and when')
     page.click('#btnSettings'); page.wait_for_timeout(600)
     check(page.is_visible('#newUserName') and page.is_visible('#archiveAll'), 'admin sees users + archive sections')
     page.fill('#newDoctor', 'Dr Bad'); page.dispatch_event('#newDoctor', 'input'); check(page.input_value('#newDoctor').strip() == '', 'Latin physician name stripped in settings')

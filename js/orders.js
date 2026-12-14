@@ -5,7 +5,7 @@ import { toMs, addDays } from './analytics.js';
 import { auth } from './fb.js';
 import { F } from './fb.js';
 import * as data from './data.js';
-import { session, hasPerm } from './auth.js';
+import { session, hasPerm, isAdmin } from './auth.js';
 import { notifyNew, setTitleCount } from './alerts.js';
 import { $, alertBox, confirmBox, over, setBusy, withProgress, withTimeout, shareText, toast, modal, hideModal, showModal, validateName, wireNameField, setFieldError, createCombo, createMultiSelect, emptyState, skeletons } from './ui.js';
 
@@ -266,7 +266,8 @@ function cardHtml(o) {
   const labBtn = (sk !== 'not_sent' && hasPerm('lab')) ? `<button class="mini-btn" data-act="lab" data-id="${esc(o.id)}" aria-label="Update laboratory status"><i class="bi bi-pencil-square"></i></button>` : '';
   const repeatBtn = hasPerm('orders') ? `<button class="mini-btn" data-act="repeat" data-id="${esc(o.id)}" aria-label="Start a new request from this one"><i class="bi bi-arrow-repeat"></i></button>` : '';
   const detailBtn = `<button class="mini-btn" data-act="detail" data-id="${esc(o.id)}" aria-label="History and notes"><i class="bi bi-chat-left-text"></i></button>`;
-  const actions = canEdit ? `<button class="mini-btn" data-act="edit" data-id="${esc(o.id)}" aria-label="Edit request"><i class="bi bi-pencil"></i></button><button class="mini-btn danger" data-act="del" data-id="${esc(o.id)}" aria-label="Delete request"><i class="bi bi-trash3"></i></button>` : '';
+  const adminDel = isAdmin() && !canEdit ? `<button class="mini-btn danger" data-act="del" data-id="${esc(o.id)}" aria-label="Delete request"><i class="bi bi-trash3"></i></button>` : '';
+  const actions = !canEdit ? adminDel : `<button class="mini-btn" data-act="edit" data-id="${esc(o.id)}" aria-label="Edit request"><i class="bi bi-pencil"></i></button><button class="mini-btn danger" data-act="del" data-id="${esc(o.id)}" aria-label="Delete request"><i class="bi bi-trash3"></i></button>`;
   return `<article class="order-card" style="border-left-color:${meta.color}">
     <div class="order-top"><h3 class="order-name rtl-txt" dir="auto">${esc(o.patientName || 'No name')}</h3><div class="order-actions">${actions}</div></div>
     <div class="order-meta"><div><i class="bi bi-person-badge"></i><span class="txt rtl-txt" dir="auto">${esc(o.doctorName ? drName(o.doctorName) : 'Unspecified')}</span></div><div><i class="bi bi-hospital"></i><span class="txt">${esc(wardLabel(o.ward))}</span></div><div><i class="bi bi-calendar3"></i><span class="txt">${esc(fmtDate(o.orderDate))}</span></div><div>${tag}</div></div>
@@ -513,8 +514,10 @@ async function saveEdit(e) {
   } catch (err) { await alertBox('Not saved', 'The server rejected the change. The 24-hour edit window may have ended.', false); } finally { setBusy(btn, false); }
 }
 async function deleteOrder(id) {
-  const ok = await confirmBox('Delete request', 'This hides the request from the register. Continue?', { danger: true, okText: 'Delete' }); if (!ok) return;
-  try { await withProgress(() => data.updateOrder(id, { isDeleted: true })); data.patchLocal(id, { isDeleted: true }); toast('Request deleted.'); }
+  const adm = isAdmin(); const o = data.allOrders().find(x => x.id === id);
+  const ok = await confirmBox('Delete request', adm ? `This removes the request${o && o.patientName ? ' of ' + o.patientName : ''} from every list and from the statistics. Continue?` : 'This hides the request from the register. Continue?', { danger: true, okText: 'Delete' }); if (!ok) return;
+  const patch = adm ? { isDeleted: true, deletedBy: session.name || session.email || '', deletedAt: F.serverTimestamp() } : { isDeleted: true };
+  try { await withProgress(() => data.updateOrder(id, patch)); data.patchLocal(id, { isDeleted: true }); toast('Request deleted.'); }
   catch (e) { await alertBox('Not deleted', 'The edit window has ended or you do not have permission.', false); }
 }
 

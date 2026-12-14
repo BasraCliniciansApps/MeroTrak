@@ -90,6 +90,15 @@ service cloud.firestore {
         return can('archive') && changed().hasOnly(['isArchived', 'archivedAt']);
       }
 
+      // Admin removes any record at any time (hidden everywhere, never counted), under their own name.
+      function isAdminDelete() {
+        return isAdmin()
+          && changed().hasOnly(['isDeleted', 'deletedBy', 'deletedAt'])
+          && request.resource.data.isDeleted == true
+          && request.resource.data.deletedBy == ownName()
+          && request.resource.data.deletedAt == request.time;
+      }
+
       // A note on a request stamps the order so the other side can see that something new was written.
       // Culture result: recorded by the laboratory on a received sample, under the laboratory user's own name.
       function isResultUpdate() {
@@ -128,7 +137,7 @@ service cloud.firestore {
         && request.resource.data.get('isSmartForm', false) == false
         && request.resource.data.createdAt == request.time;
 
-      allow update: if isOwnerEdit() || isLabUpdate() || isResultUpdate() || isAdminArchive() || isNoteStamp();
+      allow update: if isOwnerEdit() || isLabUpdate() || isResultUpdate() || isAdminArchive() || isAdminDelete() || isNoteStamp();
       allow delete: if false;
 
       // Status history: written only by the laboratory, once, under its own uid; never edited or removed.
