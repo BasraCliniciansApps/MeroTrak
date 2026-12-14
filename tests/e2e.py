@@ -224,8 +224,8 @@ with sync_playwright() as p:
     # next period for the same patient: suggestion fills the form, start date follows the last stay
     page.fill('#sp_patient', 'احمد'); page.wait_for_timeout(200); page.click('#spPatientList .combo-item >> nth=0'); page.wait_for_timeout(300)
     check(page.input_value('#sp_dose') == '560' and page.input_value('#sp_freq') == '2' and page.input_value('#sp_date') == '05/01/2026' and page.input_value('#sp_days') == '1', 'picking a known patient fills dose, frequency and the next start date')
-    page.fill('#sp_date', '9 1 26'); page.fill('#sp_days', '2'); page.click('#spSaveNext'); page.wait_for_timeout(900)
-    check(page.locator('#spList article').count() == 1 and page.locator('#spList .sp-period').count() == 2 and page.input_value('#sp_patient') != '' and page.input_value('#sp_date') == '11/01/2026', 'same patient and dose adds to one row with two periods, and the patient stays in the form')
+    page.fill('#sp_date', '11 1 26'); page.fill('#sp_days', '2'); page.click('#spSaveNext'); page.wait_for_timeout(900)
+    check(page.locator('#spList article').count() == 1 and page.locator('#spList .sp-period').count() == 2 and page.input_value('#sp_patient') != '' and page.input_value('#sp_date') == '13/01/2026', 'same patient and dose adds to one row with two periods, and the patient stays in the form')
     page.locator('#spList article').first.screenshot(path='/tmp/shot_card.png')
     check('16 × 1 g' in page.inner_text('#spList') and '7 days' in page.inner_text('#spList'), 'the row adds up days and vials: ' + page.inner_text('#spList article').replace(chr(10), ' | ')[:200])
     page.fill('#sp_patient', 'ط'); page.click('#spSave'); page.wait_for_timeout(300)
@@ -263,7 +263,7 @@ with sync_playwright() as p:
     check(page.inner_text('#spShareCount') == '1' and page.evaluate("Object.values(window.__store.docs).filter(d => d.vials && d.noForm === true).length") >= 1, 'marking a patient as having no official form is stored and counted')
     page.evaluate("window.open = (u) => { window.__wa = u; }; 0"); page.click('#spShare'); page.wait_for_timeout(200)
     wtxt = page.evaluate("decodeURIComponent((window.__wa || '').split('text=')[1] || '')")
-    check(wtxt.startswith('طلبات ميروبنيم بدون استمارة الوزارة الرسمية\n--------------------\n1. احمد علي حسن\nتاريخ أول طلب: 09/01/2026\nالردهة: ') and wtxt.count('1. ') == 1, 'WhatsApp text lists name, first date this month and ward: ' + wtxt.replace(chr(10), ' | ')[:170])
+    check(wtxt.startswith('طلبات ميروبنيم بدون استمارة الوزارة الرسمية\n--------------------\n1. احمد علي حسن\nتاريخ أول طلب: 11/01/2026\nالردهة: ') and wtxt.count('1. ') == 1, 'WhatsApp text lists name, first date this month and ward: ' + wtxt.replace(chr(10), ' | ')[:170])
     check('الردهة: -' not in wtxt, 'ward shown in the message')
     # keyboard: Tab skips the quick chips, diagnosis suggests, days default to 1 and a Thursday counts twice
     page.fill('#sp_dose', ''); page.focus('#sp_dose'); page.keyboard.press('Tab')

@@ -4,7 +4,7 @@ import { F, db, auth } from './fb.js';
 import { esc, cleanName, fmtDate, localDateStr, wardLabel } from './config.js';
 import { session, isAdmin } from './auth.js';
 import { $, toast, confirmBox, withProgress, withTimeout, setBusy, setFieldError, wireNameField, validateName, createCombo, emptyState } from './ui.js';
-import { calcSupply, extraDays, parseDate, addDaysISO, isThursday, weekdayName, ageToYears, parseDateInput } from './supply-calc.js';
+import { calcSupply, dedupePeriods, parseDate, addDaysISO, isThursday, weekdayName, ageToYears, parseDateInput } from './supply-calc.js';
 import { buildSupplyXlsx } from './xlsx.js';
 import * as data from './data.js';
 import { reg, lastRegisterInfo, confirmDuplicate, createRegisterRequest } from './orders.js';
@@ -167,12 +167,15 @@ async function save(keepPatient) {
 const groupKey = (e) => [e.ym, normName(e.patientName), e.dose, e.freq, e.vial].join('|');
 function groupsOf(list) {
   const m = new Map(); list.forEach(e => { const k = groupKey(e); if (!m.has(k)) m.set(k, []); m.get(k).push(e); });
-  return [...m.values()].map(ps => { ps.sort(byDate); const last = ps[ps.length - 1]; return { periods: ps, last, days: ps.reduce((a, e) => a + e.days, 0), vials: ps.reduce((a, e) => a + e.vials, 0) }; })
+  return [...m.values()].map(list0 => {
+    const ps = dedupePeriods(list0.map(e => ({ ...e })).sort(byDate));
+    const last = ps[ps.length - 1]; return { periods: ps, last, days: ps.reduce((a, e) => a + e.days, 0), vials: ps.reduce((a, e) => a + e.effVials, 0) };
+  })
     .sort((a, b) => byDate(a.periods[0], b.periods[0]));
 }
 const periodLine = (e) => {
-  const extra = e.countedDays > e.days ? ` +${e.countedDays - e.days}` : '';
-  return `<div class="sp-period"><span>${esc(fmtDate(e.startDate).slice(0, 5))}\u2192${esc(fmtDate(endOf(e)).slice(0, 5))} \u00b7 ${esc(e.days)} day${e.days === 1 ? '' : 's'}${extra} \u00b7 ${e.vials} vial${e.vials === 1 ? '' : 's'}${e.orderId ? ' \u00b7 <i class="bi bi-link-45deg" title="In register"></i>' : ''}</span><span class="d-flex gap-1"><button class="mini-btn" data-act="edit" data-id="${esc(e.id)}" aria-label="Edit period"><i class="bi bi-pencil"></i></button><button class="mini-btn danger" data-act="del" data-id="${esc(e.id)}" aria-label="Delete period"><i class="bi bi-trash3"></i></button></span></div>`;
+  const extra = e.effCounted > e.days ? ` +${e.effCounted - e.days}` : (e.effCounted < e.days ? ` (${e.days - e.effCounted} covered)` : '');
+  return `<div class="sp-period"><span>${esc(fmtDate(e.startDate).slice(0, 5))}\u2192${esc(fmtDate(endOf(e)).slice(0, 5))} \u00b7 ${esc(e.days)} day${e.days === 1 ? '' : 's'}${extra} \u00b7 ${e.effVials} vial${e.effVials === 1 ? '' : 's'}${e.orderId ? ' \u00b7 <i class="bi bi-link-45deg" title="In register"></i>' : ''}</span><span class="d-flex gap-1"><button class="mini-btn" data-act="edit" data-id="${esc(e.id)}" aria-label="Edit period"><i class="bi bi-pencil"></i></button><button class="mini-btn danger" data-act="del" data-id="${esc(e.id)}" aria-label="Delete period"><i class="bi bi-trash3"></i></button></span></div>`;
 };
 function card(g) {
   const e = g.last; const qty = e.vial === 1000 ? `${g.vials} \u00d7 1 g` : `${g.vials} \u00d7 500 mg`;

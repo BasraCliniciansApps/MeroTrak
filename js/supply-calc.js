@@ -72,3 +72,15 @@ export function parseDateInput(text, today = new Date()) {
   const dt = new Date(yy, mm - 1, dd); if (dt.getFullYear() !== yy || dt.getMonth() !== mm - 1 || dt.getDate() !== dd) return '';
   return fmtISO(dt);
 }
+
+// Periods of one patient/regimen, sorted by date. A day already dispensed by an earlier period (a Thursday or holiday
+// covering the next day) is not counted again. Adds effCounted and effVials to every period.
+export function dedupePeriods(ps) {
+  const covered = new Set();
+  ps.forEach(e => {
+    const own = [...stayDates(e.startDate, e.days), ...extraDays(e.startDate, e.days, e.holidays, e.thursdayDouble !== false)];
+    const fresh = [...new Set(own)].filter(d => !covered.has(d)); own.forEach(d => covered.add(d));
+    e.effCounted = fresh.length; e.effVials = (e.perDose || 1) * e.freq * fresh.length;
+  });
+  return ps;
+}
