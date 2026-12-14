@@ -222,7 +222,7 @@ with sync_playwright() as p:
     page.screenshot(path='/tmp/shot_supply.png', full_page=True)
     # next period for the same patient: suggestion fills the form, start date follows the last stay
     page.fill('#sp_patient', 'احمد'); page.wait_for_timeout(200); page.click('#spPatientList .combo-item >> nth=0'); page.wait_for_timeout(300)
-    check(page.input_value('#sp_dose') == '560' and page.input_value('#sp_freq') == '2' and page.input_value('#sp_date') == '09/01/2026' and page.input_value('#sp_days') == '', 'picking a known patient fills dose, frequency and the next start date')
+    check(page.input_value('#sp_dose') == '560' and page.input_value('#sp_freq') == '2' and page.input_value('#sp_date') == '09/01/2026' and page.input_value('#sp_days') == '1', 'picking a known patient fills dose, frequency and the next start date')
     page.fill('#sp_days', '2'); page.click('#spSaveNext'); page.wait_for_timeout(900)
     check(page.locator('#spList article').count() == 1 and page.locator('#spList .sp-period').count() == 2 and page.input_value('#sp_patient') != '' and page.input_value('#sp_date') == '11/01/2026', 'same patient and dose adds to one row with two periods, and the patient stays in the form')
     page.locator('#spList article').first.screenshot(path='/tmp/shot_card.png')
@@ -264,6 +264,13 @@ with sync_playwright() as p:
     wtxt = page.evaluate("decodeURIComponent((window.__wa || '').split('text=')[1] || '')")
     check(wtxt.startswith('طلبات ميروبنيم بدون استمارة الوزارة الرسمية\n--------------------\n1. احمد علي حسن\nتاريخ أول طلب: 09/01/2026\nالردهة: ') and wtxt.count('1. ') == 1, 'WhatsApp text lists name, first date this month and ward: ' + wtxt.replace(chr(10), ' | ')[:170])
     check('الردهة: -' not in wtxt, 'ward shown in the message')
+    # keyboard: Tab skips the quick chips, diagnosis suggests, days default to 1 and a Thursday counts twice
+    page.fill('#sp_dose', ''); page.focus('#sp_dose'); page.keyboard.press('Tab')
+    check(page.evaluate("document.activeElement.id") == 'sp_freq', 'Tab moves from the dose field to the frequency field, not to a chip')
+    page.fill('#sp_dx', 'pneu'); page.wait_for_timeout(200)
+    check(page.locator('#spDxList .combo-item').count() >= 2, 'diagnosis offers autocomplete from the built-in list')
+    page.fill('#sp_dx', ''); page.fill('#sp_date', '8 1 26'); page.fill('#sp_days', '1'); page.fill('#sp_dose', '1000'); page.fill('#sp_freq', '2'); page.click('#spVial [data-v="1000"]')
+    check('Days counted: 1 + 1 double' in page.inner_text('#spCalc') and '4 × 1000 mg' in page.inner_text('#spCalc'), 'one-day stay on a Thursday counts as two days: ' + page.inner_text('#spCalc').replace(chr(10), ' | ')[:120])
     page.fill('#sp_age', '6m'); check(page.input_value('#sp_age') == '6' and 'active' in page.get_attribute('#spAgeUnit [data-v="months"]', 'class'), 'typing 6m sets months')
     page.fill('#sp_date', '4 12 26'); page.press('#sp_date', 'Tab'); page.wait_for_timeout(200)
     check(page.input_value('#sp_date') == '04/12/2026' and 'Friday' in page.inner_text('#spWeekday'), 'typed date is understood: ' + page.inner_text('#spWeekday'))

@@ -75,7 +75,7 @@ function recalc() {
   $('spWeekday').textContent = sd ? `${fmtDate(sd)} \u00b7 ${wd}${isThursday(sd) && $('sp_thu').checked ? ' (counts as two days)' : ''}` : ($('sp_date').value.trim() ? 'Not a valid date' : ''); $('spWeekday').classList.toggle('text-danger', !sd && !!$('sp_date').value.trim());
   const f = readForm(); const c = calcSupply(f); const box = $('spCalc');
   const stay = (f.days >= 1 && parseDate(f.start)) ? new Set(Array.from({ length: f.days }, (_, i) => addDaysISO(f.start, i))) : new Set();
-  $('spHolChips').innerHTML = holidays.map(d => `<span class="hol-chip${stay.has(d) ? '' : ' off'}" title="${stay.has(d) ? '' : 'Outside the stay, not counted'}">${esc(fmtDate(d))}<button type="button" data-d="${d}" aria-label="Remove ${esc(fmtDate(d))}">&times;</button></span>`).join('');
+  $('spHolChips').innerHTML = holidays.map(d => `<span class="hol-chip${stay.has(d) ? '' : ' off'}" title="${stay.has(d) ? '' : 'Outside the stay, not counted'}">${esc(fmtDate(d))}<button type="button" data-d="${d}" tabindex="-1" aria-label="Remove ${esc(fmtDate(d))}">&times;</button></span>`).join('');
   if (!c) { box.className = 'calc-card idle'; box.textContent = 'Enter the dose, frequency, start date and days to see the quantity.'; return; }
   const dbl = c.doubleDays.map(d => `${weekdayName(d).slice(0, 3)} ${fmtDate(d).slice(0, 5)}`).join(', ');
   box.className = 'calc-card';
@@ -88,7 +88,7 @@ function recalc() {
 function resetForm({ keepPatient = false, next = null } = {}) {
   editingId = null; holidays = [];
   if (!keepPatient) { $('sp_ward').value = ''; ['sp_patient', 'sp_age', 'sp_dx', 'sp_dose', 'sp_freq'].forEach(id => { $(id).value = ''; }); sex = ''; unit = 'years'; setSeg('spSex', ''); setSeg('spAgeUnit', 'years'); $('spLastHint').classList.add('d-none'); }
-  $('sp_days').value = ''; setDate('sp_date', next || localDateStr()); $('sp_sens').checked = true; $('spSensLbl').textContent = 'Yes'; $('sp_thu').checked = true; if (!keepPatient) $('sp_noform').checked = false;
+  $('sp_days').value = '1'; setDate('sp_date', next || localDateStr()); $('sp_sens').checked = true; $('spSensLbl').textContent = 'Yes'; $('sp_thu').checked = true; if (!keepPatient) $('sp_noform').checked = false;
   document.querySelectorAll('#spForm [data-error-for]').forEach(e => { e.textContent = ''; }); document.querySelectorAll('#spForm .is-invalid').forEach(e => e.classList.remove('is-invalid'));
   regPending = null; reg.resetSample('sr'); setFieldError('sr_doctor', ''); setFieldError('sp_ward', ''); setFieldError('sr_date', ''); srDateTouched = false; syncRegDate();
   $('spFormTitle').textContent = 'New entry'; $('spSaveLbl').textContent = 'Save entry'; $('spCancelEdit').classList.add('d-none'); $('spSaveNext').classList.remove('d-none');
@@ -104,10 +104,10 @@ function pickPatient(name) {
   const ri = lastRegisterInfo(name); if (ri) { if (!cleanName($('sr_doctor').value) && ri.doctor) $('sr_doctor').value = ri.doctor; fillWards(); if (!$('sp_ward').value && ri.ward) $('sp_ward').value = ri.ward; }
   const e = lastOf(name); if (!e) { $('sp_dx').focus(); return; }
   const nextStart = addDaysISO(endOf(e), 1); const today = localDateStr();
-  fillFrom(e, { forEdit: false }); if (!$('sp_ward').value && ri && ri.ward) $('sp_ward').value = ri.ward; holidays = []; $('sp_days').value = ''; setDate('sp_date', nextStart <= today ? nextStart : today);
+  fillFrom(e, { forEdit: false }); if (!$('sp_ward').value && ri && ri.ward) $('sp_ward').value = ri.ward; holidays = []; $('sp_days').value = '1'; setDate('sp_date', nextStart <= today ? nextStart : today);
   $('sp_sens').checked = e.sens !== 'No'; $('spSensLbl').textContent = $('sp_sens').checked ? 'Yes' : 'No';
   const h = $('spLastHint'); h.textContent = `Last entry: ${e.dose} mg × ${e.freq}, ${fmtDate(e.startDate)} for ${e.days} day${e.days === 1 ? '' : 's'}.`; h.classList.remove('d-none');
-  recalc(); $('sp_days').focus();
+  recalc(); $('sp_days').focus(); $('sp_days').select();
 }
 function validate() {
   let ok = true; const bad = (id, m) => { setFieldError(id, m); ok = false; };
@@ -228,7 +228,8 @@ const patientItems = () => {
   const done = new Set(); all().sort((a, b) => (b.startDate < a.startDate ? -1 : 1)).forEach(e => { const k = normName(e.patientName); if (done.has(k)) return; done.add(k); seen.set(k, { value: e.patientName, sub: `${e.dose} mg \u00d7 ${e.freq} \u00b7 ${e.diagnosis}` }); });
   return [...seen.values()];
 };
-const dxItems = () => [...new Set(all().sort((a, b) => (b.startDate < a.startDate ? -1 : 1)).map(e => e.diagnosis))];
+const DEFAULT_DX = ['Pneumonia', 'Severe pneumonia', 'Community-acquired pneumonia', 'Hospital-acquired pneumonia', 'Ventilator-associated pneumonia', 'Aspiration pneumonia', 'Sepsis', 'Septic shock', 'Neutropenic fever', 'Meningitis', 'Urinary tract infection', 'Pyelonephritis', 'Intra-abdominal infection', 'Peritonitis', 'Surgical site infection', 'Diabetic foot infection', 'Cellulitis', 'Osteomyelitis', 'Infective bronchiectasis', 'Bullet injury', 'Burn infection', 'Febrile neutropenia'];
+const dxItems = () => { const seen = new Set(); const out = []; [...all().sort((a, b) => (b.startDate < a.startDate ? -1 : 1)).map(e => e.diagnosis), ...DEFAULT_DX].forEach(d => { const k = d.toLowerCase(); if (!seen.has(k)) { seen.add(k); out.push(d); } }); return out; };
 
 // ---------- public ----------
 export async function openSupply() {
@@ -243,6 +244,7 @@ export function resetSupply() { entries.clear(); loadedMonths.clear(); loadedFlo
 
 export function initSupply() {
   if (!$('spForm')) return;
+  document.querySelectorAll('#view-supply .quick button, #spAgeUnit button, #spVial button, #spHolAdd').forEach(b => { b.tabIndex = -1; });
   wireNameField($('sp_patient')); wireNameField($('sr_doctor'));
   $('srSampleBlock').innerHTML = reg.sampleHtml('sr'); reg.bindSample('sr');
   createCombo($('sr_doctor'), $('srDoctorList'), { getItems: reg.doctorChoices, emptyText: 'New name. It will be added to the list when you save.' });
@@ -256,9 +258,10 @@ export function initSupply() {
   $('sp_circle').value = store.get(LS.circle, 'البصرة'); $('sp_hosp').value = store.get(LS.hosp, 'الموانئ التعليمي');
   vial = Number(store.get(LS.vial, '1000')) === 500 ? 500 : 1000; setSeg('spVial', vial);
   createCombo($('sp_patient'), $('spPatientList'), { getItems: patientItems, minChars: 1, limit: 6, emptyText: 'New patient.', onPick: pickPatient });
-  createCombo($('sp_dx'), $('spDxList'), { getItems: dxItems, minChars: 1, limit: 6, emptyText: 'New diagnosis.' });
+  createCombo($('sp_dx'), $('spDxList'), { getItems: dxItems, minChars: 0, limit: 8, emptyText: 'New diagnosis.' });
   $('spSex').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; sex = b.dataset.v; setSeg('spSex', sex); setFieldError('sp_sex', ''); });
   $('sp_age').addEventListener('input', () => { const m = /^(\d+(?:\.\d+)?)([mdy])$/i.exec($('sp_age').value.trim()); if (m) { unit = { m: 'months', d: 'days', y: 'years' }[m[2].toLowerCase()]; setSeg('spAgeUnit', unit); $('sp_age').value = m[1]; } });
+  $('spSex').addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); if (k !== 'm' && k !== 'f') return; e.preventDefault(); sex = k.toUpperCase(); setSeg('spSex', sex); setFieldError('sp_sex', ''); $('sp_age').focus(); });
   $('spAgeUnit').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; unit = b.dataset.v; setSeg('spAgeUnit', unit); });
   $('spVial').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; vial = Number(b.dataset.v); store.set(LS.vial, vial); setSeg('spVial', vial); recalc(); });
   document.querySelectorAll('#view-supply .quick').forEach(q => q.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; $(q.dataset.for).value = b.dataset.v; setFieldError(q.dataset.for, ''); recalc(); }));
