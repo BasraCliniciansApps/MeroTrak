@@ -84,8 +84,19 @@ export function validateName(input, { required = true, label = 'Name' } = {}) {
 
 // ---------- combobox (searchable single select) ----------
 // Items are strings or { value, sub } (sub is a small secondary line, e.g. ward and date).
-export function createCombo(input, listEl, { getItems, emptyText = 'No matching entry.', minChars = 0, limit = Infinity, onPick = null }) {
+// Arabic keyboard layout -> the Latin key on the same physical key, so typing in an English field with the
+// Arabic layout still produces English letters (س -> s).
+const AR_KEYS = { 'ض': 'q', 'ص': 'w', 'ث': 'e', 'ق': 'r', 'ف': 't', 'غ': 'y', 'ع': 'u', 'ه': 'i', 'خ': 'o', 'ح': 'p', 'ج': '[', 'د': ']', 'ش': 'a', 'س': 's', 'ي': 'd', 'ب': 'f', 'ل': 'g', 'ا': 'h', 'ت': 'j', 'ن': 'k', 'م': 'l', 'ك': ';', 'ط': "'", 'ئ': 'z', 'ء': 'x', 'ؤ': 'c', 'ر': 'v', 'ى': 'n', 'ة': 'm', 'و': ',', 'ز': '.', 'ظ': '/', 'أ': 'H', 'إ': 'H', 'آ': 'H' };
+export function latinKeys(input) {
+  input.addEventListener('input', () => {
+    const v = input.value; if (!/[\u0600-\u06FF]/.test(v)) return;
+    const pos = input.selectionStart; const out = v.replace(/لا/g, 'b').replace(/[\u0600-\u06FF]/g, ch => AR_KEYS[ch] || '');
+    input.value = out; try { input.setSelectionRange(Math.min(pos, out.length), Math.min(pos, out.length)); } catch (e) {}
+  });
+}
+export function createCombo(input, listEl, { getItems, emptyText = 'No matching entry.', minChars = 0, limit = Infinity, onPick = null, latin = false }) {
   let hl = -1; let shown = [];
+  if (latin) latinKeys(input);
   const close = () => { listEl.classList.add('d-none'); input.setAttribute('aria-expanded', 'false'); hl = -1; };
   const render = () => {
     const items = getItems().map(i => typeof i === 'string' ? { value: i } : i); if (!items.length) return close();

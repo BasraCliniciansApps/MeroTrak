@@ -261,7 +261,7 @@ export function initSupply() {
   $('sp_circle').value = store.get(LS.circle, 'البصرة'); $('sp_hosp').value = store.get(LS.hosp, 'الموانئ التعليمي');
   vial = Number(store.get(LS.vial, '1000')) === 500 ? 500 : 1000; setSeg('spVial', vial);
   createCombo($('sp_patient'), $('spPatientList'), { getItems: patientItems, minChars: 1, limit: 6, emptyText: 'New patient.', onPick: pickPatient });
-  createCombo($('sp_dx'), $('spDxList'), { getItems: dxItems, minChars: 0, limit: 8, emptyText: 'New diagnosis.' });
+  createCombo($('sp_dx'), $('spDxList'), { getItems: dxItems, minChars: 0, limit: 8, emptyText: 'New diagnosis.', latin: true });
   $('spSex').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; sex = b.dataset.v; setSeg('spSex', sex); setFieldError('sp_sex', ''); });
   $('sp_age').addEventListener('input', () => { const m = /^(\d+(?:\.\d+)?)([mdy])$/i.exec($('sp_age').value.trim()); if (m) { unit = { m: 'months', d: 'days', y: 'years' }[m[2].toLowerCase()]; setSeg('spAgeUnit', unit); $('sp_age').value = m[1]; } });
   $('spSex').addEventListener('keydown', (e) => { const k = e.key.toLowerCase(); if (k !== 'm' && k !== 'f') return; e.preventDefault(); sex = k.toUpperCase(); setSeg('spSex', sex); setFieldError('sp_sex', ''); $('sp_age').focus(); });

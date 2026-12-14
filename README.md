@@ -82,3 +82,4 @@ Stored values are never renamed. Legacy values (Arabic ward names, service-gap l
 - Dispensing: the start date you type stays for the next entries until you change it; "Need Renal Dose Modification" switch (stored per period, shown on the card, not exported).
 
 - Daily dispensing rule: each day is dispensed on its own. Only on the last day of the stay is the next day's dose added: when that day is a Thursday (Friday's dose) or when the following day is a holiday the administrator added (and consecutive holidays).
+- English text fields (diagnosis, other organism) understand the Arabic keyboard layout: typing س with the Arabic layout gives s, so suggestions work without switching language.

@@ -7,7 +7,7 @@ import { F } from './fb.js';
 import * as data from './data.js';
 import { session, hasPerm, isAdmin } from './auth.js';
 import { notifyNew, setTitleCount } from './alerts.js';
-import { $, alertBox, confirmBox, over, setBusy, withProgress, withTimeout, shareText, toast, modal, hideModal, showModal, validateName, wireNameField, setFieldError, createCombo, createMultiSelect, emptyState, skeletons } from './ui.js';
+import { $, alertBox, confirmBox, over, setBusy, withProgress, withTimeout, shareText, toast, modal, hideModal, showModal, validateName, wireNameField, setFieldError, createCombo, latinKeys, createMultiSelect, emptyState, skeletons } from './ui.js';
 
 const PAGE = 20; let shown = PAGE; let msWard, msStatus, msDoctor, msTiming, msLabWard, activeLabId = null; let labSort = 'age'; let labMode = 'waiting'; let labMonth = '';
 const deviceId = (() => { let d = localStorage.getItem('merotrak_device_id'); if (!d) { d = 'dev_' + Math.random().toString(36).slice(2, 11) + '_' + Date.now(); localStorage.setItem('merotrak_device_id', d); } return d; })();
@@ -539,6 +539,7 @@ async function deleteOrder(id) {
 
 // ---------- init ----------
 export function initOrders() {
+  latinKeys($('resOther'));
   $('orderSampleBlock').innerHTML = sampleBlockHtml('f'); $('editSampleBlock').innerHTML = sampleBlockHtml('e'); bindSampleBlock('f'); bindSampleBlock('e');
   ['f_patient', 'f_doctor', 'e_patient', 'e_doctor'].forEach(id => wireNameField($(id)));
   createCombo($('f_patient'), $('patientComboList'), { getItems: recentPatients, minChars: 1, limit: 6, onPick: () => { if (!cleanName($('f_doctor').value)) $('f_doctor').focus(); } });

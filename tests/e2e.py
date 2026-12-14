@@ -268,6 +268,8 @@ with sync_playwright() as p:
     # keyboard: Tab skips the quick chips, diagnosis suggests, days default to 1 and a Thursday counts twice
     page.fill('#sp_dose', ''); page.focus('#sp_dose'); page.keyboard.press('Tab')
     check(page.evaluate("document.activeElement.id") == 'sp_freq', 'Tab moves from the dose field to the frequency field, not to a chip')
+    page.fill('#sp_dx', ''); page.type('#sp_dx', 'س'); page.wait_for_timeout(200)
+    check(page.input_value('#sp_dx') == 's' and page.locator('#spDxList .combo-item').count() >= 2, 'Arabic-layout key in an English field becomes the Latin letter and suggests: ' + page.input_value('#sp_dx'))
     page.fill('#sp_dx', 'pneu'); page.wait_for_timeout(200)
     check(page.locator('#spDxList .combo-item').count() >= 2, 'diagnosis offers autocomplete from the built-in list')
     page.fill('#sp_dx', ''); page.fill('#sp_date', '8 1 26'); page.fill('#sp_days', '1'); page.fill('#sp_dose', '1000'); page.fill('#sp_freq', '2'); page.click('#spVial [data-v="1000"]')
