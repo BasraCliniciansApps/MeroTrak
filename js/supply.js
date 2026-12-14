@@ -4,7 +4,7 @@ import { F, db, auth } from './fb.js';
 import { esc, cleanName, fmtDate, localDateStr } from './config.js';
 import { session, isAdmin } from './auth.js';
 import { $, toast, confirmBox, withProgress, withTimeout, setBusy, setFieldError, wireNameField, validateName, createCombo, emptyState } from './ui.js';
-import { calcSupply, parseDate, addDaysISO, isThursday, weekdayName, ageToYears } from './supply-calc.js';
+import { calcSupply, parseDate, addDaysISO, isThursday, weekdayName, ageToYears, parseDateInput } from './supply-calc.js';
 import { buildSupplyXlsx } from './xlsx.js';
 import * as data from './data.js';
 import { reg, lastRegisterInfo, confirmDuplicate, createRegisterRequest } from './orders.js';
@@ -18,6 +18,14 @@ let regPending = null; let srDateTouched = false;
 const LS = { reg: 'merotrak_sp_reg', vial: 'merotrak_vial', circle: 'merotrak_sp_circle', hosp: 'merotrak_sp_hosp' };
 const store = { get: (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
 const num = (id) => { const v = $(id).value; return v === '' ? NaN : Number(v); };
+// Dates are typed with the keyboard (4 12 26, 4/12/2026, 041226) and read day first.
+const isoOf = (id) => parseDateInput($(id).value);
+const setDate = (id, iso) => { $(id).value = iso ? fmtDate(iso) : ''; };
+function dateHint(id, hintId) {
+  const el = $(hintId); if (!el) return; const t = $(id).value.trim();
+  if (!t) { el.textContent = ''; el.classList.remove('text-danger'); return; }
+  const iso = isoOf(id); el.textContent = iso ? `${fmtDate(iso)} \u00b7 ${weekdayName(iso)}` : 'Not a valid date'; el.classList.toggle('text-danger', !iso);
+}
 const ymOf = (iso) => String(iso || '').slice(0, 7);
 const monthLabel = (ym) => ym ? new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '';
 const ms = (v) => v && v.toMillis ? v.toMillis() : (typeof v === 'number' ? v : 0);
@@ -46,11 +54,11 @@ function syncRegBox() {
   $('sp_reg').nextElementSibling.textContent = linked ? 'Already sent to the register' : 'Also send a request to the register'; if (linked) $('sp_reg').checked = false;
   if ($('sp_reg').checked) fillWards();
 }
-function syncRegDate() { if (srDateTouched) return; const d = $('sp_date').value; $('sr_date').value = d && d > localDateStr() ? localDateStr() : d; }
+function syncRegDate() { if (srDateTouched) return; const d = isoOf('sp_date'); setDate('sr_date', d && d > localDateStr() ? localDateStr() : d); dateHint('sr_date', 'srDateHint'); }
 function validateReg() {
   let ok = true; if (!validateName($('sr_doctor'), { label: 'Physician' })) ok = false;
   if (!$('sr_ward').value) { setFieldError('sr_ward', 'Select the ward.'); ok = false; } else setFieldError('sr_ward', '');
-  const d = $('sr_date').value; if (!d) { setFieldError('sr_date', 'Select the request date.'); ok = false; } else if (d > localDateStr()) { setFieldError('sr_date', 'The date cannot be in the future.'); ok = false; } else setFieldError('sr_date', '');
+  const d = isoOf('sr_date'); if (!d) { setFieldError('sr_date', 'Enter the request date, for example 4 12 26.'); ok = false; } else if (d > localDateStr()) { setFieldError('sr_date', 'The date cannot be in the future.'); ok = false; } else setFieldError('sr_date', '');
   const smp = reg.readSample('sr'); if (!smp.ok) ok = false;
   return ok ? { date: d, sample: smp.data } : null;
 }
@@ -60,11 +68,11 @@ const fixed = () => ({ circle: cleanName($('sp_circle').value) || 'البصرة'
 function setSeg(id, v) { $(id).querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.v === String(v))); }
 function syncChips() { document.querySelectorAll('#view-supply .quick').forEach(q => { const v = $(q.dataset.for).value; q.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.v === v)); }); }
 function readForm() {
-  return { dose: num('sp_dose'), freq: num('sp_freq'), days: num('sp_days'), start: $('sp_date').value, vial, holidays, thursdayDouble: $('sp_thu').checked };
+  return { dose: num('sp_dose'), freq: num('sp_freq'), days: num('sp_days'), start: isoOf('sp_date'), vial, holidays, thursdayDouble: $('sp_thu').checked };
 }
 function recalc() {
-  syncChips(); const wd = weekdayName($('sp_date').value);
-  $('spWeekday').textContent = wd ? `${wd}${isThursday($('sp_date').value) && $('sp_thu').checked ? ' (counts as two days)' : ''}` : '';
+  syncChips(); const sd = isoOf('sp_date'); const wd = weekdayName(sd);
+  $('spWeekday').textContent = sd ? `${fmtDate(sd)} \u00b7 ${wd}${isThursday(sd) && $('sp_thu').checked ? ' (counts as two days)' : ''}` : ($('sp_date').value.trim() ? 'Not a valid date' : ''); $('spWeekday').classList.toggle('text-danger', !sd && !!$('sp_date').value.trim());
   const f = readForm(); const c = calcSupply(f); const box = $('spCalc');
   const stay = (f.days >= 1 && parseDate(f.start)) ? new Set(Array.from({ length: f.days }, (_, i) => addDaysISO(f.start, i))) : new Set();
   $('spHolChips').innerHTML = holidays.map(d => `<span class="hol-chip${stay.has(d) ? '' : ' off'}" title="${stay.has(d) ? '' : 'Outside the stay, not counted'}">${esc(fmtDate(d))}<button type="button" data-d="${d}" aria-label="Remove ${esc(fmtDate(d))}">&times;</button></span>`).join('');
@@ -80,7 +88,7 @@ function recalc() {
 function resetForm({ keepPatient = false, next = null } = {}) {
   editingId = null; holidays = [];
   if (!keepPatient) { ['sp_patient', 'sp_age', 'sp_dx', 'sp_dose', 'sp_freq'].forEach(id => { $(id).value = ''; }); sex = ''; unit = 'years'; setSeg('spSex', ''); setSeg('spAgeUnit', 'years'); $('spLastHint').classList.add('d-none'); }
-  $('sp_days').value = ''; $('sp_date').value = next || localDateStr(); $('sp_sens').checked = true; $('spSensLbl').textContent = 'Yes'; $('sp_thu').checked = true;
+  $('sp_days').value = ''; setDate('sp_date', next || localDateStr()); $('sp_sens').checked = true; $('spSensLbl').textContent = 'Yes'; $('sp_thu').checked = true;
   document.querySelectorAll('#spForm [data-error-for]').forEach(e => { e.textContent = ''; }); document.querySelectorAll('#spForm .is-invalid').forEach(e => e.classList.remove('is-invalid'));
   regPending = null; reg.resetSample('sr'); setFieldError('sr_doctor', ''); setFieldError('sr_ward', ''); setFieldError('sr_date', ''); srDateTouched = false; syncRegDate();
   $('spFormTitle').textContent = 'New entry'; $('spSaveLbl').textContent = 'Save entry'; $('spCancelEdit').classList.add('d-none'); $('spSaveNext').classList.remove('d-none');
@@ -90,13 +98,13 @@ function fillFrom(e, { forEdit }) {
   $('sp_patient').value = e.patientName; sex = e.sex; setSeg('spSex', sex); unit = forEdit ? (e.ageUnit || 'years') : 'years'; setSeg('spAgeUnit', unit);
   $('sp_age').value = forEdit ? (e.ageValue ?? e.ageYears) : e.ageYears; $('sp_dx').value = e.diagnosis; $('sp_dose').value = e.dose; $('sp_freq').value = e.freq;
   vial = e.vial; store.set(LS.vial, vial); setSeg('spVial', vial);
-  if (forEdit) { $('sp_days').value = e.days; $('sp_date').value = e.startDate; holidays = [...(e.holidays || [])]; $('sp_thu').checked = e.thursdayDouble !== false; $('sp_sens').checked = e.sens !== 'No'; $('spSensLbl').textContent = $('sp_sens').checked ? 'Yes' : 'No'; }
+  if (forEdit) { $('sp_days').value = e.days; setDate('sp_date', e.startDate); holidays = [...(e.holidays || [])]; $('sp_thu').checked = e.thursdayDouble !== false; $('sp_sens').checked = e.sens !== 'No'; $('spSensLbl').textContent = $('sp_sens').checked ? 'Yes' : 'No'; }
 }
 function pickPatient(name) {
   const ri = lastRegisterInfo(name); if (ri) { if (!cleanName($('sr_doctor').value) && ri.doctor) $('sr_doctor').value = ri.doctor; fillWards(); if (!$('sr_ward').value && ri.ward) $('sr_ward').value = ri.ward; }
   const e = lastOf(name); if (!e) { $('sp_dx').focus(); return; }
   const nextStart = addDaysISO(endOf(e), 1); const today = localDateStr();
-  fillFrom(e, { forEdit: false }); holidays = []; $('sp_days').value = ''; $('sp_date').value = nextStart <= today ? nextStart : today;
+  fillFrom(e, { forEdit: false }); holidays = []; $('sp_days').value = ''; setDate('sp_date', nextStart <= today ? nextStart : today);
   $('sp_sens').checked = e.sens !== 'No'; $('spSensLbl').textContent = $('sp_sens').checked ? 'Yes' : 'No';
   const h = $('spLastHint'); h.textContent = `Last entry: ${e.dose} mg × ${e.freq}, ${fmtDate(e.startDate)} for ${e.days} day${e.days === 1 ? '' : 's'}.`; h.classList.remove('d-none');
   recalc(); $('sp_days').focus();
@@ -110,7 +118,7 @@ function validate() {
   const dose = num('sp_dose'); if (!(dose > 0) || dose > 10000) bad('sp_dose', 'Enter the dose in mg.'); else setFieldError('sp_dose', '');
   const fr = num('sp_freq'); if (!(Number.isInteger(fr) && fr >= 1 && fr <= 6)) bad('sp_freq', 'Enter 1 to 6 doses per day.'); else setFieldError('sp_freq', '');
   const dy = num('sp_days'); if (!(Number.isInteger(dy) && dy >= 1 && dy <= 120)) bad('sp_days', 'Enter the number of days.'); else setFieldError('sp_days', '');
-  if (!parseDate($('sp_date').value)) bad('sp_date', 'Select the start date.'); else setFieldError('sp_date', '');
+  if (!isoOf('sp_date')) bad('sp_date', 'Enter the start date, for example 4 12 26.'); else setFieldError('sp_date', '');
   return ok;
 }
 async function save(keepPatient) {
@@ -126,7 +134,7 @@ async function save(keepPatient) {
   const link = $('sp_reg').checked && !(editingId && entries.get(editingId) && entries.get(editingId).orderId);
   let rq = null; if (link) { rq = validateReg(); if (!rq) { const f2 = document.querySelector('#spForm .is-invalid, #spForm .field-error:not(:empty)'); if (f2) f2.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; } if (!(await confirmDuplicate(doc.patientName, rq.date))) return; }
   const btns = [$('spSave'), $('spSaveNext')]; btns.forEach(b => { b.disabled = true; });
-  let stage = 'entry';
+  let stage = 'entry'; let savedId = editingId;
   try {
     if (link) {
       stage = 'request'; const doctor = await reg.resolveDoctor('sr_doctor'); const ward = $('sr_ward').value;
@@ -139,9 +147,9 @@ async function save(keepPatient) {
       await withProgress(() => F.updateDoc(ref(editingId), { ...doc, updatedAt: F.serverTimestamp() }));
       entries.set(editingId, { ...entries.get(editingId), ...doc }); toast('Entry updated.');
     } else {
-      const id = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
+      const id = savedId = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
       await withProgress(() => F.setDoc(ref(id), { ...doc, createdBy: session.name || session.email || '', createdAt: F.serverTimestamp(), updatedAt: F.serverTimestamp() }));
-      entries.set(id, { id, ...doc, createdAt: Date.now() }); toast(link ? 'Entry saved and the request was sent to the laboratory.' : 'Entry saved.');
+      entries.set(id, { id, ...doc, createdAt: Date.now() }); { const merged = groupsOf(all().filter(x => x.ym === doc.ym)).find(g => g.periods.some(p => p.id === savedId)); toast(link ? 'Entry saved and the request was sent to the laboratory.' : merged && merged.periods.length > 1 ? 'Added to the existing row of this patient.' : 'Entry saved.'); }
     }
     regPending = null; store.set(LS.circle, fx.circle); store.set(LS.hosp, fx.hospital);
     const wasEdit = !!editingId; $('sp_month').value = ym;
@@ -152,29 +160,40 @@ async function save(keepPatient) {
 }
 
 // ---------- list ----------
-function card(e) {
-  const qty = e.vial === 1000 ? `${e.vials} × 1 g` : `${e.vials} × 500 mg`;
-  const extra = e.countedDays > e.days ? ` (+${e.countedDays - e.days} double)` : '';
-  return `<article class="order-card sp-card" style="border-left-color:#0d9488"><div class="order-top"><h3 class="order-name rtl-txt" dir="auto">${esc(e.patientName)}</h3><div class="order-actions"><button class="mini-btn" data-act="next" data-id="${esc(e.id)}" aria-label="Add next period"><i class="bi bi-arrow-repeat"></i></button><button class="mini-btn" data-act="edit" data-id="${esc(e.id)}" aria-label="Edit entry"><i class="bi bi-pencil"></i></button><button class="mini-btn danger" data-act="del" data-id="${esc(e.id)}" aria-label="Delete entry"><i class="bi bi-trash3"></i></button></div></div>
-    <div class="order-meta"><div><i class="bi bi-person"></i><span class="txt">${e.sex === 'F' ? 'Female' : 'Male'}, ${esc(e.ageYears)} y</span></div><div><i class="bi bi-clipboard2-pulse"></i><span class="txt">${esc(e.diagnosis)}</span></div><div><i class="bi bi-calendar3"></i><span class="txt">${esc(fmtDate(e.startDate))} → ${esc(fmtDate(endOf(e)))}</span></div></div>
-    <div class="order-foot"><span class="d-flex align-items-center gap-2 flex-wrap"><span class="tag">${esc(e.dose)} mg × ${esc(e.freq)} · ${esc(e.days)} day${e.days === 1 ? '' : 's'}${extra}</span><span class="tag before">${qty}</span>${e.orderId ? '<span class="tag"><i class="bi bi-link-45deg"></i> In register</span>' : ''}${e.sens === 'No' ? '<span class="tag unknown">No sensitivity test</span>' : ''}</span></div></article>`;
+// One row per patient, dose, frequency and vial size in a month: each new period adds its days and vials to that row.
+const groupKey = (e) => [e.ym, normName(e.patientName), e.dose, e.freq, e.vial].join('|');
+function groupsOf(list) {
+  const m = new Map(); list.forEach(e => { const k = groupKey(e); if (!m.has(k)) m.set(k, []); m.get(k).push(e); });
+  return [...m.values()].map(ps => { ps.sort(byDate); const last = ps[ps.length - 1]; return { periods: ps, last, days: ps.reduce((a, e) => a + e.days, 0), vials: ps.reduce((a, e) => a + e.vials, 0) }; })
+    .sort((a, b) => byDate(a.periods[0], b.periods[0]));
+}
+const periodLine = (e) => {
+  const extra = e.countedDays > e.days ? ` +${e.countedDays - e.days}` : '';
+  return `<div class="sp-period"><span>${esc(fmtDate(e.startDate).slice(0, 5))}\u2192${esc(fmtDate(endOf(e)).slice(0, 5))} \u00b7 ${esc(e.days)} day${e.days === 1 ? '' : 's'}${extra} \u00b7 ${e.vials} vial${e.vials === 1 ? '' : 's'}${e.orderId ? ' \u00b7 <i class="bi bi-link-45deg" title="In register"></i>' : ''}</span><span class="d-flex gap-1"><button class="mini-btn" data-act="edit" data-id="${esc(e.id)}" aria-label="Edit period"><i class="bi bi-pencil"></i></button><button class="mini-btn danger" data-act="del" data-id="${esc(e.id)}" aria-label="Delete period"><i class="bi bi-trash3"></i></button></span></div>`;
+};
+function card(g) {
+  const e = g.last; const qty = e.vial === 1000 ? `${g.vials} \u00d7 1 g` : `${g.vials} \u00d7 500 mg`;
+  return `<article class="order-card sp-card" style="border-left-color:#0d9488"><div class="order-top"><h3 class="order-name rtl-txt" dir="auto">${esc(e.patientName)}</h3><div class="order-actions"><button class="mini-btn" data-act="next" data-id="${esc(e.id)}" aria-label="Add next period"><i class="bi bi-plus-lg"></i></button></div></div>
+    <div class="order-meta"><div><i class="bi bi-person"></i><span class="txt">${e.sex === 'F' ? 'Female' : 'Male'}, ${esc(e.ageYears)} y</span></div><div><i class="bi bi-clipboard2-pulse"></i><span class="txt">${esc(e.diagnosis)}</span></div></div>
+    <div class="order-foot"><span class="d-flex align-items-center gap-2 flex-wrap"><span class="tag">${esc(e.dose)} mg \u00d7 ${esc(e.freq)} \u00b7 ${g.days} day${g.days === 1 ? '' : 's'}</span><span class="tag before">${qty}</span>${e.sens === 'No' ? '<span class="tag unknown">No sensitivity test</span>' : ''}</span></div>
+    <div class="sp-periods">${g.periods.map(periodLine).join('')}</div></article>`;
 }
 function render() {
-  const list = monthEntries(); $('spCount').textContent = list.length;
-  const pts = new Set(list.map(e => e.patientName)).size; const g1 = list.filter(e => e.vial === 1000).reduce((a, e) => a + e.vials, 0); const g5 = list.filter(e => e.vial === 500).reduce((a, e) => a + e.vials, 0);
-  $('spSummary').innerHTML = [['Entries', list.length], ['Patients', pts], ['1 g vials', g1], ['500 mg vials', g5]].map(([l, v]) => `<div class="pill"><b>${v}</b>${l}</div>`).join('');
-  $('spList').innerHTML = list.length ? list.map(card).join('') : emptyState('bi-capsule', 'No entries in ' + monthLabel($('sp_month').value) + '.');
-  $('spExportLabel').textContent = 'Export ' + monthLabel($('sp_month').value); $('spExport').disabled = !list.length;
+  const gs = groupsOf(monthEntries()); $('spCount').textContent = gs.length;
+  const pts = new Set(gs.map(g => normName(g.last.patientName))).size; const g1 = gs.filter(g => g.last.vial === 1000).reduce((a, g) => a + g.vials, 0); const g5 = gs.filter(g => g.last.vial === 500).reduce((a, g) => a + g.vials, 0);
+  $('spSummary').innerHTML = [['Rows', gs.length], ['Patients', pts], ['1 g vials', g1], ['500 mg vials', g5]].map(([l, v]) => `<div class="pill"><b>${v}</b>${l}</div>`).join('');
+  $('spList').innerHTML = gs.length ? gs.map(card).join('') : emptyState('bi-capsule', 'No entries in ' + monthLabel($('sp_month').value) + '.');
+  $('spExportLabel').textContent = 'Export ' + monthLabel($('sp_month').value); $('spExport').disabled = !gs.length;
 }
 async function remove(id) {
   const e = entries.get(id); if (!e) return;
-  const ok = await confirmBox('Delete entry', `Delete the entry of ${e.patientName}? This cannot be undone.`, { danger: true, okText: 'Delete' }); if (!ok) return;
+  const ok = await confirmBox('Delete entry', `Delete the period of ${e.patientName} starting ${fmtDate(e.startDate)}? This cannot be undone.`, { danger: true, okText: 'Delete' }); if (!ok) return;
   try { await withProgress(() => F.deleteDoc(ref(id))); entries.delete(id); if (editingId === id) resetForm(); render(); toast('Entry deleted.'); }
   catch (err) { toast('Not deleted.', false); }
 }
 function exportMonth() {
-  const list = monthEntries(); if (!list.length) return;
-  const ym = $('sp_month').value; const rows = list.map(e => ({ month: e.month, circle: e.circle, hospital: e.hospital, name: e.patientName, sex: e.sex, age: e.ageYears, diagnosis: e.diagnosis, dose: e.dose, freq: e.freq, days: e.days, qty1g: e.vial === 1000 ? e.vials : null, qty500: e.vial === 500 ? e.vials : null, sens: e.sens }));
+  const gs = groupsOf(monthEntries()); if (!gs.length) return;
+  const ym = $('sp_month').value; const rows = gs.map(g => { const e = g.last; return { month: e.month, circle: e.circle, hospital: e.hospital, name: e.patientName, sex: e.sex, age: e.ageYears, diagnosis: e.diagnosis, dose: e.dose, freq: e.freq, days: g.days, qty1g: e.vial === 1000 ? g.vials : null, qty500: e.vial === 500 ? g.vials : null, sens: g.periods.some(p => p.sens === 'No') ? 'No' : 'Yes' }; });
   const bytes = buildSupplyXlsx(rows, Number(ym.slice(0, 4))); const url = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
   const a = document.createElement('a'); a.href = url; a.download = `Meropenem_${ym.slice(5)}-${ym.slice(0, 4)}.xlsx`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
   toast('Excel file exported.');
@@ -206,20 +225,26 @@ export function initSupply() {
   createCombo($('sr_doctor'), $('srDoctorList'), { getItems: reg.doctorChoices, emptyText: 'New name. It will be added to the list when you save.' });
   $('sp_reg').checked = store.get(LS.reg, '0') === '1';
   $('sp_reg').addEventListener('change', () => { store.set(LS.reg, $('sp_reg').checked ? '1' : '0'); syncRegBox(); });
-  $('sr_date').addEventListener('input', () => { srDateTouched = true; });
+  $('sr_date').addEventListener('input', () => { srDateTouched = true; dateHint('sr_date', 'srDateHint'); });
+  $('sp_hol').addEventListener('input', () => dateHint('sp_hol', 'spHolHint'));
+  $('sp_hol').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('spHolAdd').click(); } });
   $('sp_date').addEventListener('input', syncRegDate);
+  ['sp_date', 'sr_date'].forEach(id => $(id).addEventListener('blur', () => { const iso = isoOf(id); if (iso) setDate(id, iso); recalc(); }));
   $('sp_circle').value = store.get(LS.circle, 'البصرة'); $('sp_hosp').value = store.get(LS.hosp, 'الموانئ التعليمي');
   vial = Number(store.get(LS.vial, '1000')) === 500 ? 500 : 1000; setSeg('spVial', vial);
   createCombo($('sp_patient'), $('spPatientList'), { getItems: patientItems, minChars: 1, limit: 6, emptyText: 'New patient.', onPick: pickPatient });
   createCombo($('sp_dx'), $('spDxList'), { getItems: dxItems, minChars: 1, limit: 6, emptyText: 'New diagnosis.' });
   $('spSex').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; sex = b.dataset.v; setSeg('spSex', sex); setFieldError('sp_sex', ''); });
+  $('sp_age').addEventListener('input', () => { const m = /^(\d+(?:\.\d+)?)([mdy])$/i.exec($('sp_age').value.trim()); if (m) { unit = { m: 'months', d: 'days', y: 'years' }[m[2].toLowerCase()]; setSeg('spAgeUnit', unit); $('sp_age').value = m[1]; } });
   $('spAgeUnit').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; unit = b.dataset.v; setSeg('spAgeUnit', unit); });
   $('spVial').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; vial = Number(b.dataset.v); store.set(LS.vial, vial); setSeg('spVial', vial); recalc(); });
   document.querySelectorAll('#view-supply .quick').forEach(q => q.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; $(q.dataset.for).value = b.dataset.v; setFieldError(q.dataset.for, ''); recalc(); }));
   ['sp_dose', 'sp_freq', 'sp_days', 'sp_date', 'sp_thu'].forEach(id => $(id).addEventListener('input', recalc));
   $('sp_sens').addEventListener('change', () => { $('spSensLbl').textContent = $('sp_sens').checked ? 'Yes' : 'No'; });
-  $('spHolAdd').addEventListener('click', () => { const d = $('sp_hol').value; if (!parseDate(d)) return; if (!holidays.includes(d)) holidays = [...holidays, d].sort(); $('sp_hol').value = ''; recalc(); });
+  $('spHolAdd').addEventListener('click', () => { const d = isoOf('sp_hol'); if (!d) { $('spHolHint').textContent = 'Not a valid date'; return; } if (!holidays.includes(d)) holidays = [...holidays, d].sort(); $('sp_hol').value = ''; $('spHolHint').textContent = ''; recalc(); });
   $('spHolChips').addEventListener('click', (e) => { const b = e.target.closest('button[data-d]'); if (!b) return; holidays = holidays.filter(d => d !== b.dataset.d); recalc(); });
+  const order = ['sp_patient', 'sp_age', 'sp_dx', 'sp_dose', 'sp_freq', 'sp_date', 'sp_days'];
+  order.forEach((id, i) => $(id).addEventListener('keydown', (e) => { if (e.key !== 'Enter' || e.defaultPrevented) return; e.preventDefault(); if (i < order.length - 1) $(order[i + 1]).focus(); else save(false); }));
   $('spForm').addEventListener('submit', (e) => { e.preventDefault(); save(false); });
   $('spSaveNext').addEventListener('click', () => save(true));
   $('spCancelEdit').addEventListener('click', () => resetForm());

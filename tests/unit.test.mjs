@@ -115,4 +115,8 @@ console.log('drName tests passed');
   assert.equal(calcSupply({ dose: 0, freq: 3, days: 3, start: '2026-01-05', vial: 1000 }), null);
   assert.equal(ageToYears(5, 'years'), 5); assert.equal(ageToYears(1, 'months'), 0.1); assert.equal(ageToYears(10, 'days'), 0.1); assert.equal(ageToYears(18, 'months'), 1.5);
 }
+{
+  const { parseDateInput } = await import('../js/supply-calc.js'); const t = new Date(2026, 11, 14);
+  for (const [i, o] of [['4 12 26', '2026-12-04'], ['04/12/2026', '2026-12-04'], ['4.12.26', '2026-12-04'], ['041226', '2026-12-04'], ['04122026', '2026-12-04'], ['4-12', '2026-12-04'], ['412', '2026-12-04'], ['0412', '2026-12-04'], ['41226', '2026-12-04'], ['9', '2026-12-09'], ['31 2 26', ''], ['32 1 26', ''], ['', ''], ['abc', ''], ['5 1 2026', '2026-01-05'], ['29 2 28', '2028-02-29']]) assert.equal(parseDateInput(i, t), o, i);
+}
 console.log('dispensing tests passed');

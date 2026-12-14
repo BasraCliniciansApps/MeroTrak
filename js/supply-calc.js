@@ -37,3 +37,27 @@ export function ageToYears(value, unit) {
   const y = unit === 'months' ? v / 12 : unit === 'days' ? v / 365 : v;
   return unit === 'years' ? Math.round(y * 10) / 10 : Math.max(0.1, Math.round(y * 10) / 10);
 }
+
+// Typed dates, day first: "4 12 26", "4/12/2026", "041226", "04122026", "4.12" (this year), "4" (this month). Returns an ISO date or ''.
+export function parseDateInput(text, today = new Date()) {
+  const t = String(text || '').trim(); if (!t) return '';
+  const parts = t.split(/[^0-9]+/).filter(Boolean); let d, m, y;
+  const ok = (x) => x !== undefined && x !== '';
+  if (parts.length >= 3) [d, m, y] = parts;
+  else if (parts.length === 2) [d, m] = parts;
+  else if (parts.length === 1) {
+    const g = parts[0];
+    if (g.length <= 2) d = g;
+    else if (g.length === 3) { if (+g.slice(1) <= 12) { d = g[0]; m = g.slice(1); } else { d = g.slice(0, 2); m = g[2]; } }
+    else if (g.length === 4) { d = g.slice(0, 2); m = g.slice(2); }
+    else if (g.length === 5) { if (+g.slice(1, 3) <= 12) { d = g[0]; m = g.slice(1, 3); y = g.slice(3); } else { d = g.slice(0, 2); m = g[2]; y = g.slice(3); } }
+    else if (g.length === 6) { d = g.slice(0, 2); m = g.slice(2, 4); y = g.slice(4); }
+    else if (g.length === 8) { d = g.slice(0, 2); m = g.slice(2, 4); y = g.slice(4); }
+    else return '';
+  } else return '';
+  const dd = +d, mm = ok(m) ? +m : today.getMonth() + 1; let yy = ok(y) ? +y : today.getFullYear();
+  if (ok(y) && String(y).length <= 2) yy = 2000 + yy; else if (ok(y) && String(y).length !== 4) return '';
+  if (!(dd >= 1 && mm >= 1 && mm <= 12 && yy >= 2000 && yy <= 2100)) return '';
+  const dt = new Date(yy, mm - 1, dd); if (dt.getFullYear() !== yy || dt.getMonth() !== mm - 1 || dt.getDate() !== dd) return '';
+  return fmtISO(dt);
+}

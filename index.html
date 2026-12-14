@@ -199,7 +199,7 @@
             </div>
             <div class="field">
               <label class="form-label" for="sp_age">Age</label>
-              <div class="d-flex gap-2"><input type="number" inputmode="decimal" id="sp_age" class="form-control" min="0" max="120" step="any" placeholder="Age" style="max-width:110px"><div class="seg" id="spAgeUnit"><button type="button" data-v="years" class="active">Years</button><button type="button" data-v="months">Months</button><button type="button" data-v="days">Days</button></div></div>
+              <div class="d-flex gap-2"><input type="text" inputmode="decimal" id="sp_age" class="form-control" placeholder="Age" autocomplete="off" maxlength="6" style="max-width:110px"><div class="seg" id="spAgeUnit"><button type="button" data-v="years" class="active">Years</button><button type="button" data-v="months">Months</button><button type="button" data-v="days">Days</button></div></div>
               <div class="field-error" data-error-for="sp_age"></div>
             </div>
             <div class="field">
@@ -224,7 +224,7 @@
             </div>
             <div class="field">
               <label class="form-label" for="sp_date">Start date</label>
-              <input type="date" id="sp_date" class="form-control">
+              <input type="text" inputmode="numeric" id="sp_date" class="form-control" placeholder="Day month year, e.g. 4 12 26" autocomplete="off" maxlength="12">
               <div class="field-hint" id="spWeekday"></div>
               <div class="field-error" data-error-for="sp_date"></div>
             </div>
@@ -246,8 +246,8 @@
           <div class="sp-days-box">
             <div class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" role="switch" id="sp_thu" checked><label class="form-check-label" for="sp_thu">Count every Thursday as two days</label></div>
             <label class="form-label mt-3 mb-1" for="sp_hol">Other days that count double (holidays)</label>
-            <div class="d-flex gap-2"><input type="date" id="sp_hol" class="form-control"><button type="button" class="btn btn-outline-primary" id="spHolAdd">Add</button></div>
-            <div class="hol-chips" id="spHolChips"></div>
+            <div class="d-flex gap-2"><input type="text" inputmode="numeric" id="sp_hol" class="form-control" placeholder="e.g. 4 12 26" autocomplete="off" maxlength="12"><button type="button" class="btn btn-outline-primary" id="spHolAdd">Add</button></div>
+            <div class="field-hint" id="spHolHint"></div><div class="hol-chips" id="spHolChips"></div>
           </div>
           <div class="calc-card" id="spCalc" aria-live="polite"></div>
           <div class="sp-reg">
@@ -261,7 +261,7 @@
                   <div class="field-error" data-error-for="sr_doctor"></div>
                 </div>
                 <div class="field"><label class="form-label" for="sr_ward">Ward</label><select id="sr_ward" class="form-select"></select><div class="field-error" data-error-for="sr_ward"></div></div>
-                <div class="field"><label class="form-label" for="sr_date">Request date</label><input type="date" id="sr_date" class="form-control"><div class="field-error" data-error-for="sr_date"></div></div>
+                <div class="field"><label class="form-label" for="sr_date">Request date</label><input type="text" inputmode="numeric" id="sr_date" class="form-control" placeholder="e.g. 4 12 26" autocomplete="off" maxlength="12"><div class="field-hint" id="srDateHint"></div><div class="field-error" data-error-for="sr_date"></div></div>
               </div>
               <div id="srSampleBlock" class="sample-block"></div>
             </div>

@@ -411,3 +411,8 @@ button, .btn, select, input { touch-action: manipulation; }
 
 .sp-reg { margin-top: 16px; padding: 12px; border: 1px solid var(--slate-200); border-radius: var(--radius-sm); }
 .sp-reg .form-grid { margin-top: 12px; }
+
+.sp-periods { margin-top: 10px; border-top: 1px solid var(--slate-100); }
+.sp-period { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--slate-100); font-size: .8125rem; color: var(--slate-600); }
+.sp-period:last-child { border-bottom: 0; }
+.sp-period > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
