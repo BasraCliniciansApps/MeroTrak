@@ -11,7 +11,7 @@ export const DEFAULT_WARDS = [
 
 export const WARD_LABELS = {
   'الأطفال': 'Pediatrics',
-  'الإنعاش': 'Resuscitation',
+  'الإنعاش': 'Cardiac Care Unit',
   'الباطنية - رجال': 'Internal Medicine (Male)',
   'الباطنية - نساء': 'Internal Medicine (Female)',
   'الجراحة العامة - رجال': 'General Surgery (Male)',
