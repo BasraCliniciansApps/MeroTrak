@@ -93,3 +93,26 @@ console.log('culture result tests passed');
 
 assert.equal(drName('أحمد علي'), 'د. أحمد علي'); assert.equal(drName('د أحمد'), 'د أحمد'); assert.equal(drName('دلال علي'), 'د. دلال علي'); assert.equal(drName(''), '');
 console.log('drName tests passed');
+
+// ---------- dispensing arithmetic ----------
+{
+  const { vialsPerDose, calcSupply, isThursday, ageToYears, doubleDays } = await import('../js/supply-calc.js');
+  assert.equal(vialsPerDose(250, 1000), 1); assert.equal(vialsPerDose(250, 500), 1); assert.equal(vialsPerDose(500, 500), 1); assert.equal(vialsPerDose(560, 500), 2); assert.equal(vialsPerDose(560, 1000), 1); assert.equal(vialsPerDose(1000, 500), 2); assert.equal(vialsPerDose(1500, 1000), 2);
+  // 2026-01-05 is a Monday; 2026-01-08 is a Thursday
+  assert.ok(isThursday('2026-01-08') && !isThursday('2026-01-05'));
+  let c = calcSupply({ dose: 250, freq: 3, days: 3, start: '2026-01-05', vial: 1000 }); // Mon-Wed, no Thursday
+  assert.equal(c.vials, 9); assert.equal(c.qty1g, 9); assert.equal(c.qty500, null);
+  c = calcSupply({ dose: 250, freq: 3, days: 3, start: '2026-01-05', vial: 500 }); assert.equal(c.vials, 9); assert.equal(c.qty500, 9); assert.equal(c.qty1g, null);
+  c = calcSupply({ dose: 560, freq: 2, days: 3, start: '2026-01-05', vial: 500 }); assert.equal(c.vials, 12);
+  c = calcSupply({ dose: 560, freq: 2, days: 3, start: '2026-01-05', vial: 1000 }); assert.equal(c.vials, 6);
+  // the workbook: 1000 mg x 2 for 9 days = 18 vials when no day doubles
+  c = calcSupply({ dose: 1000, freq: 2, days: 9, start: '2026-01-10', vial: 1000, thursdayDouble: false }); assert.equal(c.vials, 18);
+  // Thursday inside the stay adds one day; a holiday adds another; a holiday that is also a Thursday counts once
+  c = calcSupply({ dose: 1000, freq: 2, days: 4, start: '2026-01-05', vial: 1000 }); assert.equal(c.countedDays, 5); assert.equal(c.vials, 10);
+  c = calcSupply({ dose: 1000, freq: 2, days: 4, start: '2026-01-05', vial: 1000, holidays: ['2026-01-06', '2026-01-08'] }); assert.equal(c.countedDays, 6); assert.equal(c.vials, 12);
+  c = calcSupply({ dose: 1000, freq: 1, days: 1, start: '2026-01-08', vial: 1000 }); assert.equal(c.countedDays, 2);
+  assert.deepEqual(doubleDays('2026-01-05', 2, ['2026-02-01']), []);
+  assert.equal(calcSupply({ dose: 0, freq: 3, days: 3, start: '2026-01-05', vial: 1000 }), null);
+  assert.equal(ageToYears(5, 'years'), 5); assert.equal(ageToYears(1, 'months'), 0.1); assert.equal(ageToYears(10, 'days'), 0.1); assert.equal(ageToYears(18, 'months'), 1.5);
+}
+console.log('dispensing tests passed');

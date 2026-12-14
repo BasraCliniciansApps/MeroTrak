@@ -386,3 +386,25 @@ button, .btn, select, input { touch-action: manipulation; }
 .tag.res-growth { color: #9f1239; background: #ffe4e6; }
 .tag.res-no_growth { color: #0f766e; background: #ccfbf1; }
 .tag.res-contaminated { color: #475569; background: #e2e8f0; }
+
+/* ----- Dispensing tab (administrator) ----- */
+.quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.quick button { min-height: 34px; min-width: 44px; padding: 0 12px; border: 1px solid var(--slate-300); background: #fff; border-radius: 8px; font-weight: 600; font-size: .8125rem; color: var(--slate-700); }
+.quick button.active { border-color: var(--teal-600); background: var(--teal-50); color: var(--teal-800); box-shadow: inset 0 0 0 1px var(--teal-600); }
+.sp-days-box { margin-top: 16px; padding: 12px; border: 1px dashed var(--slate-300); border-radius: var(--radius-sm); background: var(--slate-50, #f8fafc); }
+.hol-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.hol-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 999px; background: #fff; border: 1px solid var(--slate-300); font-size: .8125rem; font-weight: 600; color: var(--slate-700); }
+.hol-chip.off { opacity: .55; }
+.hol-chip button { border: 0; background: transparent; color: var(--slate-500); font-size: 1rem; line-height: 1; padding: 0 4px; }
+.calc-card { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--teal-600); border-radius: var(--radius-sm); background: var(--teal-50); color: var(--slate-800); }
+.calc-card.idle { border-color: var(--slate-200); background: var(--slate-50, #f8fafc); color: var(--slate-500); font-size: .8125rem; }
+.calc-card .big { font-size: 1.125rem; font-weight: 700; color: var(--teal-800); }
+.calc-card ul { list-style: none; margin: 6px 0 0; padding: 0; font-size: .8125rem; }
+.calc-card li { padding: 1px 0; }
+.sp-fixed summary { cursor: pointer; font-size: .8125rem; font-weight: 600; color: var(--slate-600); }
+.sp-bar { display: grid; gap: 8px; }
+.sp-sum { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.sp-sum .pill { padding: 6px 10px; border-radius: 10px; background: var(--slate-100); font-size: .75rem; color: var(--slate-600); }
+.sp-sum .pill b { display: block; font-size: 1.0625rem; color: var(--slate-800); }
+.sp-card .order-meta { gap: 6px; }
+@media print { #view-supply { display: none !important; } }

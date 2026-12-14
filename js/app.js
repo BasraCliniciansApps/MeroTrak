@@ -1,4 +1,5 @@
-import { hasPerm, initAuth, session } from './auth.js';
+import { hasPerm, isAdmin, initAuth, session } from './auth.js';
+import { initSupply, openSupply, resetSupply } from './supply.js';
 import * as data from './data.js';
 import { initOrders, loadSearchRange, renderList, renderLab, refreshLists, resetOnSignOut, resetLabState } from './orders.js';
 import { initStats, refreshStats, statsRange } from './stats.js';
@@ -18,16 +19,17 @@ function hideSplash() {
 }
 setTimeout(hideSplash, 8000); // failsafe if sign-in never resolves
 
-const TABS = ['orders', 'search', 'lab', 'stats'];
-const TAB_PERM = { orders: 'orders', search: 'orders', lab: 'lab', stats: 'stats' };
+const TABS = ['orders', 'search', 'lab', 'stats', 'supply'];
+const TAB_PERM = { orders: 'orders', search: 'orders', lab: 'lab', stats: 'stats', supply: 'users' };
 let activeTab = 'orders';
 
 function showTab(tab) {
+  if (tab === 'supply' && !isAdmin()) return;
   activeTab = tab;
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === `view-${tab}`));
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   window.scrollTo({ top: 0 });
-  if (tab === 'stats') refreshStats(); if (tab === 'lab') renderLab(); if (tab === 'search') { renderList(); loadSearchRange(); }
+  if (tab === 'stats') refreshStats(); if (tab === 'lab') renderLab(); if (tab === 'search') { renderList(); loadSearchRange(); } if (tab === 'supply') openSupply();
 }
 
 function onSignedIn() {
@@ -43,7 +45,7 @@ function onSignedIn() {
 
 function onSignedOut() {
   hideSplash();
-  data.stopData(); stopUsers(); resetOnSignOut(); resetLabState();
+  data.stopData(); stopUsers(); resetOnSignOut(); resetLabState(); resetSupply();
   document.querySelectorAll('.modal.show').forEach(m => bootstrap.Modal.getInstance(m)?.hide());
   $('ordersList').innerHTML = ''; $('recentList').innerHTML = ''; $('labList').innerHTML = ''; $('statsBody').classList.add('d-none'); $('labBadge').classList.add('d-none');
 }
@@ -53,7 +55,7 @@ function setNet() {
 }
 
 function boot() {
-  initOrders(); initStats(); initExport(); initUsers(); initSettings();
+  initOrders(); initStats(); initExport(); initUsers(); initSettings(); initSupply();
   document.querySelector('.bottom-nav').addEventListener('click', (e) => { const b = e.target.closest('.nav-btn'); if (b) showTab(b.dataset.tab); });
   $('btnInfo').onclick = () => modal('infoModal').show(); $('btnInstall').onclick = () => modal('installModal').show();
   $('btnExportStats').onclick = () => { const r = statsRange(); openExport(r && r.start, r && r.end); };
