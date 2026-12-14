@@ -88,19 +88,27 @@ function renderAll(r, m, pm, trend, filters, q, excluded) {
   const resKeys = ['growth', 'no_growth', 'contaminated']; const tKeys = ['before', 'after', 'unknown'];
   $('resLegend').innerHTML = resKeys.map(k => `<span class="lg"><i style="background:${CULTURE_RESULTS[k].color}"></i>${esc(CULTURE_RESULTS[k].label)}</span>`).join('');
   const ciText = (p) => p.n ? `${(p.rate * 100).toFixed(0)}% (95% interval ${(p.ci.low * 100).toFixed(0)}–${(p.ci.high * 100).toFixed(0)}%, n=${p.n})${p.n < MIN_N ? ' · small number' : ''}` : 'no results';
-  drawChart('ch_resultTiming', { type: 'bar', data: { labels: tKeys.map(k => TIMING_META[k].label), datasets: resKeys.map(k => ({ label: CULTURE_RESULTS[k].label, data: tKeys.map(t => C.byTiming[t][k]), backgroundColor: CULTURE_RESULTS[k].color, borderColor: '#fff', borderWidth: 1, borderRadius: 3, maxBarThickness: 56 })) },
-    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: false }, tooltip: { callbacks: { footer: (it) => 'Positivity: ' + ciText(C.positivity[tKeys[it[0].dataIndex]]) } } }, scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, grid: { color: GRID }, border: { display: false } } } } },
-    [['Sample timing', 'Growth', 'No growth', 'Contaminated', 'Positivity'], ...tKeys.map(t => [TIMING_META[t].label, C.byTiming[t].growth, C.byTiming[t].no_growth, C.byTiming[t].contaminated, ciText(C.positivity[t])])], C.withResult > 0);
+  const tot = (t) => resKeys.reduce((a, k) => a + C.byTiming[t][k], 0);
+  const segLabels = { id: 'segLabels', afterDatasetsDraw(ch) {
+    const ctx = ch.ctx; ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '600 11px Inter, sans-serif';
+    ch.data.datasets.forEach((ds, di) => ch.getDatasetMeta(di).data.forEach((bar, i) => {
+      const v = ds.data[i]; if (!v) return; const h = Math.abs(bar.base - bar.y); if (h < 16) return;
+      const p = pctOf(v, tot(tKeys[i])); ctx.fillStyle = ds.label === 'Contaminated' ? '#0f172a' : '#fff';
+      if (h >= 32) { ctx.fillText(String(v), bar.x, bar.y + h / 2 - 7); ctx.fillText(p, bar.x, bar.y + h / 2 + 7); } else ctx.fillText(p, bar.x, bar.y + h / 2);
+    })); ctx.restore(); } };
+  drawChart('ch_resultTiming', { type: 'bar', plugins: [segLabels], data: { labels: tKeys.map(k => TIMING_META[k].label), datasets: resKeys.map(k => ({ label: CULTURE_RESULTS[k].label, data: tKeys.map(t => C.byTiming[t][k]), backgroundColor: CULTURE_RESULTS[k].color, borderColor: '#fff', borderWidth: 1, borderRadius: 3, maxBarThickness: 56 })) },
+    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${c.raw} (${pctOf(c.raw, tot(tKeys[c.dataIndex]))})`, footer: (it) => 'Positivity: ' + ciText(C.positivity[tKeys[it[0].dataIndex]]) } } }, scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, grid: { color: GRID }, border: { display: false } } } } },
+    [['Sample timing', 'Growth', 'No growth', 'Contaminated', 'Positivity'], ...tKeys.map(t => [TIMING_META[t].label, ...resKeys.map(k => `${C.byTiming[t][k]} (${pctOf(C.byTiming[t][k], tot(t))})`), ciText(C.positivity[t])])], C.withResult > 0);
   { const all = !!showAll.ch_organisms; const list = C.organisms; const rows = all ? list : list.slice(0, 10);
     const card = $('ch_organisms').closest('.chart-card'); let sb = card.querySelector('.show-all');
     if (!sb) { sb = document.createElement('button'); sb.type = 'button'; sb.className = 'btn btn-sm btn-outline-secondary show-all mt-2'; card.querySelector('.chart-table').before(sb); }
     sb.classList.toggle('d-none', list.length <= 10); sb.textContent = all ? 'Show top 10' : `Show all (${list.length})`; sb.onclick = () => { showAll.ch_organisms = !showAll.ch_organisms; const c = current; renderAll(c.r, c.m, c.pm, c.trend, c.filters, c.q, c.excluded); Object.values(charts).forEach(x => x.resize()); };
     $('box_orgs').style.height = Math.max(240, rows.length * 34 + 40) + 'px';
     $('orgLegend').innerHTML = tKeys.map(k => `<span class="lg"><i style="background:${TIMING_META[k].color}"></i>${esc(TIMING_META[k].label)}</span>`).join('');
-    const bo = barOpts(true);
+    const bo = barOpts(true); const orgTotal = list.reduce((a, o) => a + o.count, 0);
     drawChart('ch_organisms', { type: 'bar', data: { labels: rows.map(o => o.name), datasets: tKeys.map(k => ({ label: TIMING_META[k].label, data: rows.map(o => o[k]), backgroundColor: TIMING_META[k].color, borderColor: '#fff', borderWidth: 1, borderRadius: 2 })) },
-      options: { ...bo, interaction: { mode: 'index', intersect: false }, scales: { x: { ...bo.scales.x, stacked: true }, y: { ...bo.scales.y, stacked: true } }, plugins: { legend: { display: false }, tooltip: { callbacks: { footer: (it) => `Total: ${rows[it[0].dataIndex].count}` } } } } },
-      [['Organism', 'Total', 'Before', 'After', 'Unknown'], ...list.map(o => [o.name, o.count, o.before, o.after, o.unknown])], list.length > 0); }
+      options: { ...bo, interaction: { mode: 'index', intersect: false }, scales: { x: { ...bo.scales.x, stacked: true }, y: { ...bo.scales.y, stacked: true } }, plugins: { legend: { display: false }, tooltip: { callbacks: { footer: (it) => `Total: ${rows[it[0].dataIndex].count} (${pctOf(rows[it[0].dataIndex].count, orgTotal)} of isolates)` } } } } },
+      [['Organism', 'Total', 'Share', 'Before', 'After', 'Unknown'], ...list.map(o => [o.name, o.count, pctOf(o.count, orgTotal), o.before, o.after, o.unknown])], list.length > 0); }
 
   // Trend
   const lbl = trend.keys.map(k => trend.monthly ? new Date(k + '-01T00:00:00Z').toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' }) : k.slice(8) + '/' + k.slice(5, 7));
