@@ -9,7 +9,7 @@ import { session, hasPerm } from './auth.js';
 import { notifyNew, setTitleCount } from './alerts.js';
 import { $, alertBox, confirmBox, over, setBusy, withProgress, withTimeout, shareText, toast, modal, hideModal, showModal, validateName, wireNameField, setFieldError, createCombo, createMultiSelect, emptyState, skeletons } from './ui.js';
 
-const PAGE = 20; let shown = PAGE; let msWard, msStatus, msDoctor, msTiming, msLabWard, activeLabId = null; let labSort = 'age'; let labMode = 'waiting';
+const PAGE = 20; let shown = PAGE; let msWard, msStatus, msDoctor, msTiming, msLabWard, activeLabId = null; let labSort = 'age'; let labMode = 'waiting'; let labMonth = '';
 const deviceId = (() => { let d = localStorage.getItem('merotrak_device_id'); if (!d) { d = 'dev_' + Math.random().toString(36).slice(2, 11) + '_' + Date.now(); localStorage.setItem('merotrak_device_id', d); } return d; })();
 
 // ---------- shared sample block ----------
@@ -310,10 +310,22 @@ function detectNew(pending) {
   if (data.state.ordersReady) alertPrimed = true;
   if (fresh) { notifyNew(); toast(fresh === 1 ? 'New request waiting for the laboratory.' : `${fresh} new requests waiting for the laboratory.`); }
 }
-export function resetLabState() { labMode = 'waiting'; knownPending.clear(); alertPrimed = false; setTitleCount(0); }
+export function resetLabState() { labMode = 'waiting'; labMonth = ''; if ($('labMonth')) fillLabMonths(); knownPending.clear(); alertPrimed = false; setTitleCount(0); }
 const ageLevel = (hours) => hours >= data.settings.labCritH ? 'crit' : hours >= data.settings.labWarnH ? 'warn' : '';
 
 const RECEIVED_DAYS = 60;
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const monthLabel = (m) => `${MONTH_NAMES[+m.slice(5) - 1]} ${m.slice(0, 4)}`;
+// Month list for the laboratory filter: the current month and the previous eleven.
+function fillLabMonths() {
+  const d = new Date(); const opts = [`<option value="">${labMode === 'received' ? 'Last ' + RECEIVED_DAYS + ' days' : 'All waiting'}</option>`];
+  for (let i = 0; i < 12; i++) { const x = new Date(d.getFullYear(), d.getMonth() - i, 1); const m = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; opts.push(`<option value="${m}">${monthLabel(m)}</option>`); }
+  $('labMonth').innerHTML = opts.join(''); $('labMonth').value = labMonth;
+}
+async function loadLabMonth() {
+  if (!labMonth || !hasPerm('lab') || !auth.currentUser) return;
+  try { await withProgress(() => data.ensureRange(labMonth + '-01', labMonth + '-31')); } catch (e) { toast('Could not load this month.', false); }
+}
 const timingTag = (o) => o.sampleTiming === 'before' ? '<span class="tag before">Before antibiotics</span>' : o.sampleTiming === 'after' ? '<span class="tag after">After antibiotics</span>' : o.sampleTiming === 'unknown' ? '<span class="tag unknown">Timing unknown</span>' : '';
 export async function loadReceivedRange() {
   if (!hasPerm('lab') || !auth.currentUser) return;
@@ -333,7 +345,9 @@ export function renderLab() {
   const listed = data.allOrders().filter(o => data.isListed(o));
   const all = listed.filter(o => statusKey(o) === 'pending');
   const floor = addDays(localDateStr(), -RECEIVED_DAYS);
+  const inMonth = (o) => String(o.orderDate || '').startsWith(labMonth);
   const recv = listed.filter(o => statusKey(o) === 'confirmed' && String(o.orderDate || '') >= floor);
+  const recvShown = labMonth ? listed.filter(o => statusKey(o) === 'confirmed' && inMonth(o)) : recv;
   const noRes = recv.filter(o => !CULTURE_RESULTS[o.cultureResult]);
   detectNew(all);
   const wards = msLabWard.getSelected();
@@ -344,14 +358,14 @@ export function renderLab() {
   ['labSortField'].forEach(id => $(id).classList.toggle('d-none', rcv)); $('labShare').classList.toggle('d-none', rcv);
   $('labHintWaiting').classList.toggle('d-none', rcv); $('labHintReceived').classList.toggle('d-none', !rcv);
   if (rcv) {
-    const list = recv.filter(o => !wards.size || wards.has(o.ward)).sort((a, b) => {
+    const list = recvShown.filter(o => !wards.size || wards.has(o.ward)).sort((a, b) => {
       const ha = CULTURE_RESULTS[a.cultureResult] ? 1 : 0, hb = CULTURE_RESULTS[b.cultureResult] ? 1 : 0;
       return ha - hb || (ha ? (toMs(b.createdAt) || 0) - (toMs(a.createdAt) || 0) : (toMs(a.createdAt) || 0) - (toMs(b.createdAt) || 0));
     });
-    host.innerHTML = list.length ? list.map(receivedCard).join('') : emptyState('bi-clipboard2-check', recv.length ? 'No received samples in the selected wards.' : 'No received samples in the last ' + RECEIVED_DAYS + ' days.');
+    host.innerHTML = list.length ? list.map(receivedCard).join('') : emptyState('bi-clipboard2-check', labMonth ? 'No received samples in ' + monthLabel(labMonth) + '.' : recvShown.length ? 'No received samples in the selected wards.' : 'No received samples in the last ' + RECEIVED_DAYS + ' days.');
     return;
   }
-  const pending = all.filter(o => !wards.size || wards.has(o.ward)).sort(labSort === 'ward'
+  const pending = all.filter(o => (!wards.size || wards.has(o.ward)) && (!labMonth || inMonth(o))).sort(labSort === 'ward'
     ? (a, b) => wardLabel(a.ward).localeCompare(wardLabel(b.ward)) || (toMs(a.createdAt) || 0) - (toMs(b.createdAt) || 0)
     : (a, b) => (toMs(a.createdAt) || 0) - (toMs(b.createdAt) || 0));
   host.innerHTML = pending.length ? pending.map(o => {
@@ -362,7 +376,7 @@ export function renderLab() {
       <div class="order-meta"><div><i class="bi bi-calendar3"></i><span class="txt">${esc(fmtDate(o.orderDate))}</span></div><div><i class="bi bi-person-badge"></i><span class="txt rtl-txt" dir="auto">${esc(drName(o.doctorName))}</span></div>${hrs != null ? `<div class="age-row age-${lvl || 'ok'}"><i class="bi bi-hourglass-split"></i><span class="txt">Waiting ${fmtHours(hrs)}</span>${lvl === 'crit' ? ' <span class="tag overdue">Overdue</span>' : lvl === 'warn' ? ' <span class="tag late">Waiting long</span>' : ''}</div>` : ''}</div>
       <div class="lab-actions">${LAB_BUTTONS.map(st => `<button class="btn btn-status" style="background:${STATUS_META[st].color}" data-act="status" data-id="${esc(o.id)}" data-status="${st}"><i class="bi ${STATUS_META[st].icon} me-2"></i>${STATUS_META[st].short}</button>`).join('')}</div>
       <div class="d-flex justify-content-end mt-2"><button class="mini-btn" data-act="detail" data-id="${esc(o.id)}" aria-label="History and notes"><i class="bi bi-chat-left-text"></i>${ns === 'new' ? '<span class="dot-new"></span>' : ''}</button></div></article>`;
-  }).join('') : emptyState('bi-check2-circle', wards.size && all.length ? 'No waiting samples in the selected wards.' : 'No samples are waiting for the laboratory.');
+  }).join('') : emptyState('bi-check2-circle', labMonth ? 'No waiting samples in ' + monthLabel(labMonth) + '.' : wards.size && all.length ? 'No waiting samples in the selected wards.' : 'No samples are waiting for the laboratory.');
 }
 
 // Plain-text digest for chat apps: counts per ward only, never patient names.
@@ -542,8 +556,10 @@ export function initOrders() {
   $('ordersList').addEventListener('click', onCard); $('recentList').addEventListener('click', onCard);
   $('labModalBody').addEventListener('click', async (e) => { const b = e.target.closest('[data-status]'); if (!b) return; await hideModal('labModal'); await setLabStatus(activeLabId, b.dataset.status); });
   $('labList').addEventListener('click', (e) => { const d = e.target.closest('[data-act="detail"]'); if (d) return openDetail(d.dataset.id); const rs = e.target.closest('[data-act="result"]'); if (rs) return setCultureResult(rs.dataset.id); const b = e.target.closest('[data-act="status"]'); if (b) setLabStatus(b.dataset.id, b.dataset.status); });
+  fillLabMonths();
+  $('labMonth').addEventListener('change', () => { labMonth = $('labMonth').value; renderLab(); loadLabMonth(); });
   $('labSortSeg').addEventListener('click', (e) => { const b = e.target.closest('button[data-sort]'); if (!b) return; labSort = b.dataset.sort; $('labSortSeg').querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b)); renderLab(); });
-  $('labModeSeg').addEventListener('click', (e) => { const b = e.target.closest('button[data-mode]'); if (!b) return; labMode = b.dataset.mode; renderLab(); if (labMode === 'received') loadReceivedRange(); });
+  $('labModeSeg').addEventListener('click', (e) => { const b = e.target.closest('button[data-mode]'); if (!b) return; labMode = b.dataset.mode; fillLabMonths(); renderLab(); if (labMonth) loadLabMonth(); else if (labMode === 'received') loadReceivedRange(); });
   $('labShare').onclick = shareSummary; $('detailNoteSend').onclick = sendNote;
   data.on('orders', () => { renderList(); renderLab(); refreshLists(); });
   data.on('settings', () => { refreshLists(); prefillLast(); });
