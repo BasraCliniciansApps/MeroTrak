@@ -324,7 +324,7 @@ function detectNew(pending) {
   if (data.state.ordersReady) alertPrimed = true;
   if (fresh) { notifyNew(); toast(fresh === 1 ? 'New request waiting for the laboratory.' : `${fresh} new requests waiting for the laboratory.`); }
 }
-export function resetLabState() { labMode = 'waiting'; labMonth = ''; if ($('labMonth')) fillLabMonths(); knownPending.clear(); alertPrimed = false; setTitleCount(0); }
+export function resetLabState() { if ($('labSearch')) $('labSearch').value = ''; labMode = 'waiting'; labMonth = ''; if ($('labMonth')) fillLabMonths(); knownPending.clear(); alertPrimed = false; setTitleCount(0); }
 const ageLevel = (hours) => hours >= data.settings.labCritH ? 'crit' : hours >= data.settings.labWarnH ? 'warn' : '';
 
 const RECEIVED_DAYS = 60;
@@ -365,7 +365,7 @@ export function renderLab() {
   const recvShown = labMonth ? listed.filter(o => statusKey(o) === 'confirmed' && inMonth(o)) : recv;
   const noRes = recv.filter(o => !CULTURE_RESULTS[o.cultureResult]);
   detectNew(all);
-  const wards = msLabWard.getSelected();
+  const wards = msLabWard.getSelected(); const lq = normName($('labSearch').value); const byName = (o) => !lq || normName(o.patientName).includes(lq);
   $('labCount').textContent = all.length; const badge = $('labBadge'); badge.textContent = all.length; badge.classList.toggle('d-none', !all.length); setTitleCount(all.length);
   $('labTabWaiting').textContent = all.length; $('labTabReceived').textContent = noRes.length;
   const rcv = labMode === 'received';
@@ -373,14 +373,14 @@ export function renderLab() {
   ['labSortField'].forEach(id => $(id).classList.toggle('d-none', rcv)); $('labShare').classList.toggle('d-none', rcv);
   $('labHintWaiting').classList.toggle('d-none', rcv); $('labHintReceived').classList.toggle('d-none', !rcv);
   if (rcv) {
-    const list = recvShown.filter(o => !wards.size || wards.has(o.ward)).sort((a, b) => {
+    const list = recvShown.filter(o => (!wards.size || wards.has(o.ward)) && byName(o)).sort((a, b) => {
       const ha = CULTURE_RESULTS[a.cultureResult] ? 1 : 0, hb = CULTURE_RESULTS[b.cultureResult] ? 1 : 0;
       return ha - hb || (ha ? (toMs(b.createdAt) || 0) - (toMs(a.createdAt) || 0) : (toMs(a.createdAt) || 0) - (toMs(b.createdAt) || 0));
     });
     host.innerHTML = list.length ? list.map(receivedCard).join('') : emptyState('bi-clipboard2-check', labMonth ? 'No received samples in ' + monthLabel(labMonth) + '.' : recvShown.length ? 'No received samples in the selected wards.' : 'No received samples in the last ' + RECEIVED_DAYS + ' days.');
     return;
   }
-  const pending = all.filter(o => (!wards.size || wards.has(o.ward)) && (!labMonth || inMonth(o))).sort(labSort === 'ward'
+  const pending = all.filter(o => (!wards.size || wards.has(o.ward)) && byName(o) && (!labMonth || inMonth(o))).sort(labSort === 'ward'
     ? (a, b) => wardLabel(a.ward).localeCompare(wardLabel(b.ward)) || (toMs(a.createdAt) || 0) - (toMs(b.createdAt) || 0)
     : (a, b) => (toMs(a.createdAt) || 0) - (toMs(b.createdAt) || 0));
   host.innerHTML = pending.length ? pending.map(o => {
@@ -580,6 +580,7 @@ export function initOrders() {
   $('labMonth').addEventListener('change', () => { labMonth = $('labMonth').value; renderLab(); loadLabMonth(); });
   $('labSortSeg').addEventListener('click', (e) => { const b = e.target.closest('button[data-sort]'); if (!b) return; labSort = b.dataset.sort; $('labSortSeg').querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b)); renderLab(); });
   $('labModeSeg').addEventListener('click', (e) => { const b = e.target.closest('button[data-mode]'); if (!b) return; labMode = b.dataset.mode; fillLabMonths(); renderLab(); if (labMonth) loadLabMonth(); else if (labMode === 'received') loadReceivedRange(); });
+  let labT; $('labSearch').addEventListener('input', () => { clearTimeout(labT); labT = setTimeout(renderLab, 150); });
   $('labShare').onclick = shareSummary; $('detailNoteSend').onclick = sendNote;
   data.on('orders', () => { renderList(); renderLab(); refreshLists(); });
   data.on('settings', () => { refreshLists(); prefillLast(); });

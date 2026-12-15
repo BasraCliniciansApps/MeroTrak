@@ -154,6 +154,7 @@
       <div class="section-title"><h2 id="labHeading">Laboratory worklist</h2><span class="count-pill" id="labCount">0</span></div>
       <div class="seg mb-3" id="labModeSeg" role="tablist" aria-label="Laboratory view"><button type="button" data-mode="waiting" class="active">Waiting <b id="labTabWaiting">0</b></button><button type="button" data-mode="received">Received <b id="labTabReceived">0</b></button></div>
       <div class="panel"><div class="panel-body">
+        <div class="field mb-3"><label class="form-label" for="labSearch">Patient name</label><input type="search" id="labSearch" class="form-control" dir="rtl" lang="ar" placeholder="Search by patient name" autocomplete="off"></div>
         <div class="form-grid">
           <div class="field"><label class="form-label">Ward</label><div id="msLabWard"></div></div>
           <div class="field"><label class="form-label" for="labMonth">Month</label><select id="labMonth" class="form-select"></select></div>
@@ -276,8 +277,12 @@
       </div>
       <div class="section-title mt-4"><h2>Entries</h2><span class="count-pill" id="spCount">0</span></div>
       <div class="panel"><div class="panel-body">
-        <div class="field"><label class="form-label" for="sp_month">Month</label><input type="month" id="sp_month" class="form-control"></div>
+        <div class="form-grid">
+          <div class="field"><label class="form-label" for="sp_month">Month</label><input type="month" id="sp_month" class="form-control"></div>
+          <div class="field"><label class="form-label" for="spSearch">Patient name</label><input type="search" id="spSearch" class="form-control" dir="rtl" lang="ar" placeholder="Search by patient name" autocomplete="off"></div>
+        </div>
         <div class="sp-sum" id="spSummary"></div>
+        <details class="sp-stats mt-3" id="spStats"><summary>Dispensing statistics</summary><div id="spStatsBody" class="mt-2"></div></details>
         <button type="button" class="btn btn-outline-success w-100 mt-3" id="spShare"><i class="bi bi-whatsapp me-2"></i>Share patients without the official form <span class="count-pill ms-2" id="spShareCount">0</span></button>
       </div></div>
       <div id="spList"></div>

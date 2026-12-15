@@ -44,6 +44,26 @@ async function ensureMonth(ym) {
 const all = () => [...entries.values()];
 const byDate = (a, b) => (a.startDate < b.startDate ? -1 : a.startDate > b.startDate ? 1 : ms(a.createdAt) - ms(b.createdAt));
 const monthEntries = () => all().filter(e => ymOf(e.startDate) === $('sp_month').value).sort(byDate);
+const rowsOf = (gs, bucket) => { const top = [...bucket.entries()].map(([k, set]) => [k, set.size]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5); const mx = top.length ? top[0][1] : 1;
+  return top.length ? top.map(([k, n]) => `<div class="st-row"><span class="st-name" dir="auto">${esc(k)}</span><span class="st-n">${n}</span><span class="st-track"><span class="st-fill" style="width:${Math.round(n / mx * 100)}%"></span></span></div>`).join('') : '<div class="text-muted small">No data.</div>'; };
+function statsHtml(gs) {
+  if (!gs.length) return '<div class="text-muted small">No entries in this month.</div>';
+  const pat = new Map(); const dx = new Map(); const reg = new Map(); let g1 = 0, g5 = 0, days = 0;
+  gs.forEach(g => {
+    const k = normName(g.last.patientName); const rec = pat.get(k) || { sex: '', age: null, renal: false, noForm: false }; pat.set(k, rec);
+    rec.sex = g.last.sex || rec.sex; if (g.last.ageYears != null) rec.age = g.last.ageYears; if (g.periods.some(p => p.renalAdj)) rec.renal = true; if (g.periods.some(p => p.noForm)) rec.noForm = true;
+    if (g.last.vial === 1000) g1 += g.vials; else g5 += g.vials; days += g.periods.reduce((a, p) => a + p.effCounted, 0);
+    const d = (g.last.diagnosis || '').trim(); if (d) { const dk = d.toLowerCase(); if (!dx.has(dk)) dx.set(dk, { label: d, set: new Set() }); dx.get(dk).set.add(k); }
+    const rk = `${g.last.dose} mg \u00d7 ${g.last.freq}`; if (!reg.has(rk)) reg.set(rk, new Set()); reg.get(rk).add(k);
+  });
+  const ps = [...pat.values()]; const ages = ps.map(r => r.age).filter(a => a != null); const n = ps.length;
+  const dxBucket = new Map([...dx.values()].map(v => [v.label, v.set]));
+  const pills = [['Patients', n], ['Total vials', g1 + g5], ['Dispensed days', days], ['Avg days per patient', (days / n).toFixed(1)], ['Male', ps.filter(r => r.sex === 'M').length], ['Female', ps.filter(r => r.sex === 'F').length],
+    ['Avg age (years)', ages.length ? (ages.reduce((a, b) => a + b, 0) / ages.length).toFixed(1) : '-'], ['Need renal dose modification', ps.filter(r => r.renal).length], ['No official form', ps.filter(r => r.noForm).length]];
+  return `<div class="sp-sum">${pills.map(([l, v]) => `<div class="pill"><b>${v}</b>${l}</div>`).join('')}</div>
+    <div class="st-title">Top diagnoses (patients)</div>${rowsOf(gs, dxBucket)}
+    <div class="st-title">Regimens (patients)</div>${rowsOf(gs, reg)}`;
+}
 const lastOf = (name) => all().filter(e => e.patientName === name).sort((a, b) => (b.startDate < a.startDate ? -1 : b.startDate > a.startDate ? 1 : ms(b.createdAt) - ms(a.createdAt)))[0];
 const endOf = (e) => addDaysISO(e.startDate, (e.days || 1) - 1);
 
@@ -188,7 +208,9 @@ function render() {
   const gs = groupsOf(monthEntries()); $('spCount').textContent = gs.length;
   const pts = new Set(gs.map(g => normName(g.last.patientName))).size; const g1 = gs.filter(g => g.last.vial === 1000).reduce((a, g) => a + g.vials, 0); const g5 = gs.filter(g => g.last.vial === 500).reduce((a, g) => a + g.vials, 0);
   $('spSummary').innerHTML = [['Rows', gs.length], ['Patients', pts], ['1 g vials', g1], ['500 mg vials', g5]].map(([l, v]) => `<div class="pill"><b>${v}</b>${l}</div>`).join('');
-  $('spList').innerHTML = gs.length ? gs.map(card).join('') : emptyState('bi-capsule', 'No entries in ' + monthLabel($('sp_month').value) + '.');
+  const sq = normName($('spSearch').value); const vis = sq ? gs.filter(g => normName(g.last.patientName).includes(sq)) : gs;
+  $('spList').innerHTML = vis.length ? vis.map(card).join('') : emptyState('bi-capsule', sq ? 'No patient matches the search.' : 'No entries in ' + monthLabel($('sp_month').value) + '.');
+  $('spStatsBody').innerHTML = statsHtml(gs);
   const nf = noFormPatients(); $('spShareCount').textContent = nf.length; $('spShare').disabled = !nf.length;
   $('spExportLabel').textContent = 'Export ' + monthLabel($('sp_month').value); $('spExport').disabled = !gs.length;
 }
@@ -245,7 +267,7 @@ export async function openSupply() {
   try { await ensureMonth($('sp_month').value); } catch (e) { toast('Could not load the entries.', false); }
   render();
 }
-export function resetSupply() { entries.clear(); loadedMonths.clear(); loadedFloor = null; if ($('spForm')) { resetForm(); $('sp_month').value = ''; $('spList').innerHTML = ''; } }
+export function resetSupply() { if ($('spSearch')) $('spSearch').value = ''; entries.clear(); loadedMonths.clear(); loadedFloor = null; if ($('spForm')) { resetForm(); $('sp_month').value = ''; $('spList').innerHTML = ''; } }
 
 export function initSupply() {
   if (!$('spForm')) return;
@@ -259,6 +281,7 @@ export function initSupply() {
   $('sp_hol').addEventListener('input', () => dateHint('sp_hol', 'spHolHint'));
   $('sp_hol').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('spHolAdd').click(); } });
   $('sp_date').addEventListener('input', syncRegDate);
+  let spT; $('spSearch').addEventListener('input', () => { clearTimeout(spT); spT = setTimeout(render, 150); });
   $('sp_date').addEventListener('change', () => { const d = isoOf('sp_date'); if (d) store.set(LS.date, d); });
   ['sp_date', 'sr_date'].forEach(id => $(id).addEventListener('blur', () => { const iso = isoOf(id); if (iso) setDate(id, iso); recalc(); }));
   $('sp_circle').value = store.get(LS.circle, 'البصرة'); $('sp_hosp').value = store.get(LS.hosp, 'الموانئ التعليمي');

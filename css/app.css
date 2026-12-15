@@ -417,3 +417,11 @@ button, .btn, select, input { touch-action: manipulation; }
 .sp-period:last-child { border-bottom: 0; }
 .sp-period > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sp-card .order-meta .form-check { padding-top: 2px; font-size: .8125rem; color: var(--slate-600); }
+
+.sp-stats > summary { cursor: pointer; font-weight: 600; padding: .5rem 0; }
+.sp-stats .st-title { font-weight: 600; margin: .9rem 0 .4rem; }
+.st-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .75rem; align-items: center; padding: .25rem 0; }
+.st-row .st-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-row .st-n { font-variant-numeric: tabular-nums; font-weight: 600; }
+.st-row .st-track { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--bs-tertiary-bg, #eef1f5); overflow: hidden; }
+.st-row .st-fill { display: block; height: 100%; border-radius: 3px; background: #0f766e; }
