@@ -92,3 +92,4 @@ Stored values are never renamed. Legacy values (Arabic ward names, service-gap l
 - The inactivity sign-out waits for the connection when offline (signing out offline would lock the person out).
 - A change rejected by the server after being saved offline shows a message and disappears from the lists.
 - Dispensing: the pencil-person button on a card edits the patient's own details (name, sex, age with unit, diagnosis, ward) once for every period of that patient in the selected month. Date fields (start date, holiday, register date) can be typed or stepped with the keyboard: Up/Down one day, Shift+Up/Down one week, PageUp/PageDown one month.
+- Statistics: every chart has an image button (top right of its card) that saves it as a 4K PNG (3840 px wide, white background, title and legend).

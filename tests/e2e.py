@@ -320,6 +320,10 @@ with sync_playwright() as p:
     check(page.locator('#qualityList li').count() == 7, 'data-quality panel lists seven indicators')
     check('Culture before antibiotics' in page.inner_text('#kpiGrid'), 'KPI uses the culture-before definition')
     check(page.locator('.chart-card:has(#ch_wards) .no-data').count() == 0 and page.locator('.chart-card:has(#ch_compliance) .no-data').count() == 0, 'charts with data show no empty-state overlay')
+    with page.expect_download() as dlx: page.click('.chart-card:has(#ch_compliance) .img-btn')
+    dli = dlx.value; dli.save_as('/tmp/e2e_chart.png')
+    from PIL import Image
+    im = Image.open('/tmp/e2e_chart.png'); check(im.width == 3840 and im.height > 800 and dli.suggested_filename.endswith('4K.png'), 'chart saved as a 4K PNG: ' + str(im.size) + ' ' + dli.suggested_filename)
     om = page.input_value('#s_month'); page.fill('#s_month', '2025-01'); page.dispatch_event('#s_month', 'change'); page.wait_for_timeout(1500)
     check(page.locator('.chart-card.is-empty').count() >= 5 and not page.is_visible('.chart-card:has(#ch_trend) .chart-box') and page.is_visible('.chart-card:has(#ch_trend) .no-data'), 'a chart without data collapses to a one-line note')
     page.fill('#s_month', om); page.dispatch_event('#s_month', 'change'); page.wait_for_timeout(1500)

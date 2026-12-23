@@ -57,6 +57,9 @@ function drawChart(id, cfg, table, hasData) {
   const card = $(id).closest('.chart-card'); card.querySelector('.no-data')?.remove(); card.classList.toggle('is-empty', !hasData);
   if (hasData) charts[id] = new Chart($(id).getContext('2d'), cfg);
   else { const d = document.createElement('div'); d.className = 'no-data'; d.textContent = 'No data for this selection'; card.querySelector('.chart-head').after(d); }
+  { const head = card.querySelector('.chart-head'); let b = head.querySelector('.img-btn');
+    if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'img-btn'; b.title = 'Save as 4K image'; b.setAttribute('aria-label', 'Save the chart as a 4K image'); b.innerHTML = '<i class="bi bi-image"></i>'; head.appendChild(b); }
+    b.dataset.chart = id; b.classList.toggle('d-none', !hasData); }
   const wrap = $(id).closest('.chart-scroll'); if (wrap) requestAnimationFrame(() => { wrap.scrollLeft = Math.max(0, (Number(wrap.dataset.focus) + 1) * Number(wrap.dataset.px) + 40 - wrap.clientWidth); });
   const host = $(id).closest('.chart-card').querySelector('.chart-table > div');
   host.innerHTML = table ? `<table><thead><tr>${table[0].map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${table.slice(1).map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '';
@@ -290,6 +293,7 @@ function summaryText(c) {
 }
 
 export function initStats() {
+  $('view-stats').addEventListener('click', (e) => { const b = e.target.closest('.img-btn'); if (b) withProgress(() => saveChartImage(b.dataset.chart)).then(() => toast('Image saved (4K).')).catch(() => toast('The image could not be created.', false)); });
   const now = new Date(); $('s_month').value = localDateStr(now).slice(0, 7); $('s_month').max = $('s_month').value;
   for (let y = now.getFullYear(); y >= now.getFullYear() - 5; y--) $('s_year').insertAdjacentHTML('beforeend', `<option value="${y}">${y}</option>`);
   $('s_from').value = $('s_to').value = localDateStr(now);
@@ -313,4 +317,33 @@ export function initStats() {
   $('btnCopy').onclick = () => { if (!current || $('statsBody').classList.contains('d-none')) return toast('Open the statistics first.', false); shareText(summaryText(current)); };
   $('defToggle').onclick = () => { const b = $('defBody'); const open = b.classList.toggle('d-none') === false; $('defToggle').setAttribute('aria-expanded', String(open)); };
   window.addEventListener('beforeprint', () => Object.values(charts).forEach(c => c.resize()));
+}
+
+// ---- save a chart as a 4K (3840 px wide) PNG with a white background, title and legend ----
+const legendOf = (ch) => {
+  const ds = ch.data.datasets || []; const col = (c) => Array.isArray(c) ? c[0] : (typeof c === 'string' ? c : '#64748b');
+  const pie = ['doughnut', 'pie'].includes(ch.config.type) || (ds.length === 1 && Array.isArray(ds[0].backgroundColor));
+  if (pie && ds[0]) return (ch.data.labels || []).map((l, i) => ({ label: String(l), color: Array.isArray(ds[0].backgroundColor) ? ds[0].backgroundColor[i % ds[0].backgroundColor.length] : col(ds[0].backgroundColor) }));
+  return ds.length > 1 ? ds.filter(d => d.label && !/^_/.test(d.label)).map(d => ({ label: d.label, color: col(d.backgroundColor || d.borderColor) })) : [];
+};
+export async function saveChartImage(id) {
+  const ch = charts[id]; if (!ch) return;
+  const W = 3840, PAD = 90; const card = $(id).closest('.chart-card'); const title = (card.querySelector('.chart-head h3') || {}).textContent || 'Chart';
+  const cw = ch.canvas.clientWidth || ch.width; const k = (W - 2 * PAD) / cw; const prev = ch.options.devicePixelRatio; const prevAnim = ch.options.animation;
+  let img; ch.stop(); ch.options.animation = false; ch.options.devicePixelRatio = k; ch.resize(); ch.update('none');
+  try {
+    const src = ch.canvas; const own = !!(ch.options.plugins && ch.options.plugins.legend && ch.options.plugins.legend.display); const legend = own ? [] : legendOf(ch); const FS = 72, LS = 52;
+    const probe = document.createElement('canvas').getContext('2d'); probe.font = `500 ${LS}px Inter, sans-serif`;
+    let rows = legend.length ? 1 : 0; { let x = 0; legend.forEach(l => { const w = LS + 14 + probe.measureText(l.label).width + 60; if (x + w > W - 2 * PAD) { rows++; x = 0; } x += w; }); }
+    const head = PAD + FS + 40 + (rows ? rows * (LS + 30) + 20 : 0); const H = head + src.height + PAD;
+    img = document.createElement('canvas'); img.width = W; img.height = H; const c = img.getContext('2d');
+    c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H); c.textBaseline = 'top';
+    c.fillStyle = '#0f172a'; c.font = `700 ${FS}px Inter, sans-serif`; c.fillText(title, PAD, PAD);
+    let x = PAD, y = PAD + FS + 40; c.font = `500 ${LS}px Inter, sans-serif`;
+    legend.forEach(l => { const w = LS + 14 + c.measureText(l.label).width + 60; if (x + w > W - PAD && x > PAD) { x = PAD; y += LS + 30; } c.fillStyle = l.color; c.fillRect(x, y + 3, LS - 6, LS - 6); c.fillStyle = '#334155'; c.fillText(l.label, x + LS + 8, y); x += w; });
+    c.drawImage(src, PAD, head, src.width, src.height);
+  } finally { if (prev === undefined) delete ch.options.devicePixelRatio; else ch.options.devicePixelRatio = prev; ch.options.animation = prevAnim; ch.resize(); ch.update('none'); }
+  const blob = await new Promise(res => img.toBlob(res, 'image/png'));
+  const name = 'MeroTrak ' + title.replace(/[^A-Za-z0-9 ._-]+/g, ' ').replace(/\s+/g, ' ').trim() + ' 4K.png';
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }

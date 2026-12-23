@@ -425,3 +425,7 @@ button, .btn, select, input { touch-action: manipulation; }
 .st-row .st-n { font-variant-numeric: tabular-nums; font-weight: 600; }
 .st-row .st-track { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--bs-tertiary-bg, #eef1f5); overflow: hidden; }
 .st-row .st-fill { display: block; height: 100%; border-radius: 3px; background: #0f766e; }
+
+.chart-head { position: relative; }
+.chart-head .img-btn { position: absolute; top: 0; right: 0; border: 0; background: transparent; color: var(--slate-500); padding: 2px 6px; border-radius: 6px; line-height: 1; }
+.chart-head .img-btn:hover, .chart-head .img-btn:focus-visible { background: var(--slate-100, #f1f5f9); color: #0f766e; }
