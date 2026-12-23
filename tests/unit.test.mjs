@@ -121,6 +121,11 @@ console.log('drName tests passed');
     assert.equal(st.n, 2); assert.equal(st.pills.g1, 6); assert.equal(st.pills.g5, 18); assert.equal(st.trend.length, 12); assert.equal(st.trend[11].g1, 6);
     assert.equal(ageGroupOf(25), 'Neonate (<28 days)'); assert.deepEqual(st.ageList.map(a => a[0]), ['Neonate (<28 days)', 'Older adult (65+ years)']);
     assert.equal(st.compliance[0][1], 1); assert.equal(st.compliance[1][1], 1); assert.equal(st.compliance[2][1], 1);
+    assert.equal(st.pills.days, 5); assert.equal(st.pills.medianAgeDays, (25 + 70 * 365.25) / 2);
+    { // a course that crosses into the previous month counts as one course; a separate earlier episode does not
+      const gp = grp([mk('أ', '2026-11-29', 3)]); const gq = grp([mk('أ', '2026-10-01', 2)]);
+      const s2 = buildSupplyStats({ ym: '2026-12', groups: [g1], groupsFor: (m) => m === '2026-12' ? [g1] : m === '2026-11' ? [gp, gq] : [], orders: [], ordersFrom: '' });
+      assert.equal(s2.pills.avgStay, 5); assert.equal(s2.pills.days, 2); }
     assert.equal(st.link.withReq, 1); assert.equal(st.link.received, 1); assert.equal(st.link.result, 1); assert.deepEqual(st.link.without, ['ب']); assert.equal(st.link.lagMedian, 1);
     assert.equal(st.pills.avgStay, 2.5); assert.equal(st.pills.medianStay, 2.5); assert.equal(st.stayByWard.length, 1); assert.equal(st.stayByWard[0].n, 2); assert.equal(st.stayByWard[0].mean, 2.5); assert.equal(st.stayByWard[0].max, 3);
     assert.equal(st.waste.advance, 3); assert.equal(Math.round(st.waste.dispensed), 6000 + 9000); assert.equal(st.wardStack.data.flat().reduce((a, b) => a + b, 0), st.pills.g1 + st.pills.g5); assert.ok(st.regStack.regs.length > 0);

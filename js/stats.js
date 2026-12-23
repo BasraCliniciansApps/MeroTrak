@@ -394,10 +394,10 @@ export async function renderDispensing() {
   $('spsKpi').innerHTML = [
     kpi('Patients', fmtInt(s.n), `${fmtInt(p.male)} male \u00b7 ${fmtInt(p.female)} female`, '', true),
     kpi('Vials dispensed', fmtInt(p.total), `${fmtInt(p.g1)} \u00d7 1 g \u00b7 ${fmtInt(p.g5)} \u00d7 500 mg`),
-    kpi('Average stay on meropenem', `${f1(p.avgStay)} days`, p.medianStay == null ? '' : `median ${f1(p.medianStay)} days`),
-    kpi('Dispensed days', fmtInt(p.days), 'every day counted once'),
-    kpi('Average age', ageText(p.avgAgeDays), 'from the age as entered'),
-    kpi('Unused in vials', s.waste.dispensed ? `${Math.round(s.waste.waste / s.waste.dispensed * 100)}%` : '-', `${fmtInt(Math.round(s.waste.waste))} mg of ${fmtInt(Math.round(s.waste.dispensed))} mg`)
+    kpi('Average stay on meropenem', `${f1(p.avgStay)} days`, `${p.medianStay == null ? '' : `median ${f1(p.medianStay)} days \u00b7 `}whole course, including the neighbouring months`),
+    kpi('Days of therapy (DOT)', fmtInt(p.days), 'patient-days in this month, each day counted once'),
+    kpi('Median age', ageText(p.medianAgeDays), p.q1AgeDays == null ? 'from the age as entered' : `IQR ${ageText(p.q1AgeDays)} to ${ageText(p.q3AgeDays)}`),
+    kpi('Potential unused in vials', s.waste.dispensed ? `${Math.round(s.waste.waste / s.waste.dispensed * 100)}%` : '-', `${fmtInt(Math.round(s.waste.waste))} mg of ${fmtInt(Math.round(s.waste.dispensed))} mg`)
   ].join('');
   // consumption trend
   drawSp('ch_sp_trend', { type: 'bar', data: { labels: s.trend.map(t => monthShort(t.ym)), datasets: [{ label: '1 g vials', data: s.trend.map(t => t.g1), backgroundColor: PRIMARY, borderRadius: 3 }, { label: '500 mg vials', data: s.trend.map(t => t.g5), backgroundColor: AMBER, borderRadius: 3 }] }, options: stackedOpts(false) },
@@ -418,15 +418,20 @@ export async function renderDispensing() {
   boxH('ch_sp_age', s.ageList.length);
   drawSp('ch_sp_age', { type: 'bar', data: { labels: s.ageList.map(a => a[0]), datasets: [{ data: s.ageList.map(a => a[1]), backgroundColor: PRIMARY, borderRadius: 4 }] }, options: hOpts(), plugins: [endLabels(v => String(v))] }, [['Age group', 'Patients', 'Share'], ...s.ageList.map(a => [a[0], a[1], pctOf(a[1], s.n)])], s.ageList.length > 0);
   // compliance
+  const cin = (k) => { const w = wilson(k, s.n); return w ? `95% CI ${Math.round(w.low * 100)}\u2013${Math.round(w.high * 100)}%` : ''; };
+  const small = s.n < MIN_N ? ' \u00b7 small number' : '';
   drawSp('ch_sp_comp', { type: 'bar', data: { labels: s.compliance.map(c => c[0]), datasets: [{ data: s.compliance.map(c => Math.round(c[1] / s.n * 1000) / 10), backgroundColor: [PRIMARY, PRIMARY, AMBER], borderRadius: 4 }] },
-    options: { ...hOpts(), scales: { x: { beginAtZero: true, max: 100, ticks: { callback: (v) => v + '%' }, grid: { color: GRID }, border: { display: false } }, y: { grid: { display: false }, ticks: { autoSkip: false } } }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${s.compliance[c.dataIndex][1]} of ${s.n} patients (${c.raw}%)` } } } }, plugins: [endLabels((v, i) => `${s.compliance[i][1]} of ${s.n}`)] },
-    [['Item', 'Patients', 'Share'], ...s.compliance.map(c => [c[0], `${c[1]} of ${s.n}`, pctOf(c[1], s.n)])], true);
+    options: { ...hOpts(), scales: { x: { beginAtZero: true, max: 100, ticks: { callback: (v) => v + '%' }, grid: { color: GRID }, border: { display: false } }, y: { grid: { display: false }, ticks: { autoSkip: false } } }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${s.compliance[c.dataIndex][1]} of ${s.n} patients (${c.raw}%, ${cin(s.compliance[c.dataIndex][1])})` } } } }, plugins: [endLabels((v, i) => `${s.compliance[i][1]} of ${s.n}`)] },
+    [['Item', 'Patients', 'Share', '95% CI'], ...s.compliance.map(c => [c[0], `${c[1]} of ${s.n}`, pctOf(c[1], s.n), cin(c[1]) + small])], true);
   // prescribed vs dispensed
-  const mgs = [['Prescribed', Math.round(s.waste.prescribed), PRIMARY], ['Dispensed', Math.round(s.waste.dispensed), '#0369a1'], ['Unused', Math.round(s.waste.waste), RED]];
+  const mgs = [['Prescribed', Math.round(s.waste.prescribed), PRIMARY], ['Dispensed', Math.round(s.waste.dispensed), '#0369a1'], ['Potential unused', Math.round(s.waste.waste), RED]];
   drawSp('ch_sp_waste', { type: 'bar', data: { labels: mgs.map(m => m[0]), datasets: [{ data: mgs.map(m => m[1]), backgroundColor: mgs.map(m => m[2]), borderRadius: 4 }] }, options: { ...vOpts(), scales: { y: { beginAtZero: true, ticks: { callback: (v) => fmtInt(v) + ' mg' }, grid: { color: GRID }, border: { display: false } }, x: { grid: { display: false } } }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${fmtInt(c.raw)} mg` } } } }, plugins: [endLabels(v => fmtInt(v))] },
     [['Item', 'Milligrams'], ...mgs.map(m => [m[0], fmtInt(m[1])]), ['Advance doses (Friday and holidays), vials', s.waste.advance]], true);
   // link with the register and laboratory
   const notes = []; let linkRows;
+  if (s.n < MIN_N) notes.push(`Only ${s.n} patient${s.n === 1 ? '' : 's'} in this month: percentages and averages are unreliable.`);
+  notes.push('Potential unused vials: assumes an opened vial is not shared between doses, so it is an upper limit.');
+  notes.push('Sensitivity test is marked as requested by the user when dispensing; the register link shows what was actually received.');
   if (s.covered) { const l = s.link; linkRows = [['Dispensed patients', s.n], ['With a register request', l.withReq], ['Sample received', l.received], ['Culture result recorded', l.result]];
     if (l.lagMedian != null) notes.push(`Median time from the register request to the first dispensing: ${f1(l.lagMedian)} day${Math.abs(l.lagMedian) === 1 ? '' : 's'}.`);
     if (l.without.length) notes.push(`Dispensed without a register request (${l.without.length}): ${l.without.slice(0, 15).join(' \u00b7 ')}${l.without.length > 15 ? ' ...' : ''}`); }
