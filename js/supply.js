@@ -3,8 +3,8 @@
 import { F, db, auth, persistent } from './fb.js';
 import { esc, cleanName, fmtDate, localDateStr, wardLabel } from './config.js';
 import { session, isAdmin } from './auth.js';
-import { $, toast, confirmBox, withProgress, withTimeout, localFirst, setBusy, setFieldError, wireNameField, validateName, createCombo, emptyState } from './ui.js';
-import { calcSupply, dedupePeriods, parseDate, addDaysISO, isThursday, weekdayName, ageToYears, parseDateInput } from './supply-calc.js';
+import { $, toast, confirmBox, withProgress, withTimeout, localFirst, hideModal, showModal, latinKeys, setBusy, setFieldError, wireNameField, validateName, createCombo, emptyState } from './ui.js';
+import { calcSupply, dedupePeriods, fmtISO, parseDate, addDaysISO, isThursday, weekdayName, ageToYears, parseDateInput } from './supply-calc.js';
 import { buildSupplyXlsx } from './xlsx.js';
 import * as data from './data.js';
 import { reg, lastRegisterInfo, confirmDuplicate, createRegisterRequest } from './orders.js';
@@ -122,6 +122,27 @@ function fillFrom(e, { forEdit }) {
   vial = e.vial; store.set(LS.vial, vial); setSeg('spVial', vial); $('sp_ward').innerHTML = reg.wardOptions(e.ward || ''); $('sp_noform').checked = !!e.noForm; $('sp_renal').checked = !!e.renalAdj;
   if (forEdit) { $('sp_days').value = e.days; setDate('sp_date', e.startDate); holidays = [...(e.holidays || [])]; $('sp_thu').checked = e.thursdayDouble !== false; $('sp_sens').checked = e.sens !== 'No'; $('spSensLbl').textContent = $('sp_sens').checked ? 'Yes' : 'No'; }
 }
+// Edit the patient's own details once; they are applied to every period of that patient in the selected month.
+let peIds = []; let peSnap = '';
+const peVals = () => JSON.stringify([$('pe_name').value.trim(), $('pe_sex').value, $('pe_age').value.trim(), $('pe_unit').value, $('pe_dx').value.trim(), $('pe_ward').value]);
+async function editPatient(en) {
+  const key = normName(en.patientName); peIds = monthEntries().filter(x => normName(x.patientName) === key).map(x => x.id);
+  $('pe_name').value = en.patientName; $('pe_sex').value = en.sex || 'M'; $('pe_unit').value = en.ageUnit || 'years'; $('pe_age').value = en.ageValue ?? en.ageYears ?? ''; $('pe_dx').value = en.diagnosis || '';
+  $('pe_ward').innerHTML = reg.wardOptions(en.ward || ''); setFieldError('pe_name', ''); setFieldError('pe_age', ''); peSnap = peVals();
+  await showModal('spPatientModal');
+}
+async function savePatient(ev) {
+  ev.preventDefault();
+  if (!validateName($('pe_name'), { label: 'Patient name' })) return;
+  const a = parseFloat($('pe_age').value.replace(',', '.')); if (!(a > 0)) { setFieldError('pe_age', 'Enter the age.'); return; } setFieldError('pe_age', '');
+  const ageYears = ageToYears(a, $('pe_unit').value); const patch = { patientName: cleanName($('pe_name').value), sex: $('pe_sex').value, ageValue: a, ageUnit: $('pe_unit').value, ageYears, diagnosis: cleanName($('pe_dx').value) };
+  const ward = $('pe_ward').value; const btn = $('peSave'); setBusy(btn, true, 'Saving');
+  try {
+    await withProgress(async () => { const b = F.writeBatch(db); peIds.forEach(id => b.update(ref(id), { ...patch, ...(ward ? { ward } : {}), updatedAt: F.serverTimestamp() })); await localFirst(b.commit()); });
+    peIds.forEach(id => { const cur = entries.get(id); if (cur) entries.set(id, { ...cur, ...patch, ...(ward ? { ward } : {}) }); });
+    await hideModal('spPatientModal'); render(); toast('Patient details updated.');
+  } catch (e) { toast('The changes could not be saved.', false); } finally { setBusy(btn, false); }
+}
 function pickPatient(name) {
   const ri = lastRegisterInfo(name); if (ri) { if (!cleanName($('sr_doctor').value) && ri.doctor) $('sr_doctor').value = ri.doctor; fillWards(); if (!$('sp_ward').value && ri.ward) $('sp_ward').value = ri.ward; }
   const e = lastOf(name); if (!e) { $('sp_dx').focus(); return; }
@@ -199,8 +220,8 @@ const periodLine = (e) => {
 };
 function card(g) {
   const e = g.last; const qty = e.vial === 1000 ? `${g.vials} \u00d7 1 g` : `${g.vials} \u00d7 500 mg`;
-  return `<article class="order-card sp-card" style="border-left-color:#0d9488"><div class="order-top"><h3 class="order-name rtl-txt" dir="auto">${esc(e.patientName)}</h3><div class="order-actions"><button class="mini-btn" data-act="next" data-id="${esc(e.id)}" aria-label="Add next period"><i class="bi bi-plus-lg"></i></button></div></div>
-    <div class="order-meta"><div class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" role="switch" id="nf_${esc(e.id)}" data-nf="${esc(e.id)}" ${g.periods.some(p => p.noForm) ? 'checked' : ''}><label class="form-check-label" for="nf_${esc(e.id)}">No official request form</label></div><div><i class="bi bi-person"></i><span class="txt">${e.sex === 'F' ? 'Female' : 'Male'}, ${esc(e.ageYears)} y</span></div><div><i class="bi bi-clipboard2-pulse"></i><span class="txt">${esc(e.diagnosis)}</span></div>${g.periods.some(p => p.renalAdj) ? '<div><i class="bi bi-exclamation-triangle text-warning"></i><span class="txt">Needs renal dose modification</span></div>' : ''}</div>
+  return `<article class="order-card sp-card" style="border-left-color:#0d9488"><div class="order-top"><h3 class="order-name rtl-txt" dir="auto">${esc(e.patientName)}</h3><div class="order-actions"><button class="mini-btn" data-act="next" data-id="${esc(e.id)}" aria-label="Add next period"><i class="bi bi-plus-lg"></i></button><button class="mini-btn" data-act="patient" data-id="${esc(e.id)}" aria-label="Edit patient"><i class="bi bi-person-gear"></i></button></div></div>
+    <div class="order-meta"><div class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" role="switch" id="nf_${esc(e.id)}" data-nf="${esc(e.id)}" ${g.periods.some(p => p.noForm) ? 'checked' : ''}><label class="form-check-label" for="nf_${esc(e.id)}">No official request form</label></div><div><i class="bi bi-person"></i><span class="txt">${e.sex === 'F' ? 'Female' : 'Male'}, ${esc(e.ageValue != null && e.ageUnit && e.ageUnit !== 'years' ? e.ageValue + (e.ageUnit === 'months' ? ' m' : ' d') : e.ageYears + ' y')}</span></div><div><i class="bi bi-clipboard2-pulse"></i><span class="txt">${esc(e.diagnosis)}</span></div>${g.periods.some(p => p.renalAdj) ? '<div><i class="bi bi-exclamation-triangle text-warning"></i><span class="txt">Needs renal dose modification</span></div>' : ''}</div>
     <div class="order-foot"><span class="d-flex align-items-center gap-2 flex-wrap"><span class="tag">${esc(e.dose)} mg \u00d7 ${esc(e.freq)} \u00b7 ${g.days} day${g.days === 1 ? '' : 's'}</span><span class="tag before">${qty}</span>${e.sens === 'No' ? '<span class="tag unknown">No sensitivity test</span>' : ''}</span></div>
     <div class="sp-periods">${g.periods.map(periodLine).join('')}</div></article>`;
 }
@@ -281,6 +302,16 @@ export function initSupply() {
   $('sp_hol').addEventListener('input', () => dateHint('sp_hol', 'spHolHint'));
   $('sp_hol').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('spHolAdd').click(); } });
   $('sp_date').addEventListener('input', syncRegDate);
+  wireNameField($('pe_name')); latinKeys($('pe_dx')); $('spPatientForm').addEventListener('submit', savePatient);
+  $('peCancel').addEventListener('click', async () => { if (peVals() !== peSnap && !(await confirmBox('Discard changes', 'Close without saving the changes to this patient?', { okText: 'Discard', cancelText: 'Keep editing' }))) return; hideModal('spPatientModal'); });
+  // Typed dates can also be stepped with the keyboard: Up/Down one day, Shift+Up/Down one week, PageUp/PageDown one month.
+  ['sp_date', 'sp_hol', 'sr_date'].forEach(id => { const el = $(id); if (!el) return; el.addEventListener('keydown', (e) => {
+    const k = e.key; if (!['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown'].includes(k)) return; e.preventDefault();
+    const cur = isoOf(id) || localDateStr(); const up = k === 'ArrowUp' || k === 'PageUp'; let next;
+    if (k.startsWith('Page')) { const d = parseDate(cur); const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + (up ? 1 : -1)); const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); d.setDate(Math.min(day, last)); next = fmtISO(d); }
+    else next = addDaysISO(cur, (e.shiftKey ? 7 : 1) * (up ? 1 : -1));
+    setDate(id, next); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+  }); });
   let spT; $('spSearch').addEventListener('input', () => { clearTimeout(spT); spT = setTimeout(render, 150); });
   $('sp_date').addEventListener('change', () => { const d = isoOf('sp_date'); if (d) store.set(LS.date, d); });
   ['sp_date', 'sr_date'].forEach(id => $(id).addEventListener('blur', () => { const iso = isoOf(id); if (iso) setDate(id, iso); recalc(); }));
@@ -309,6 +340,7 @@ export function initSupply() {
   $('spList').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-act]'); if (!b) return; const en = entries.get(b.dataset.id); if (!en) return;
     if (b.dataset.act === 'del') remove(en.id);
+    else if (b.dataset.act === 'patient') editPatient(en);
     else if (b.dataset.act === 'edit') { resetForm(); editingId = en.id; fillFrom(en, { forEdit: true }); $('spFormTitle').textContent = 'Edit entry'; $('spSaveLbl').textContent = 'Update entry'; $('spCancelEdit').classList.remove('d-none'); $('spSaveNext').classList.add('d-none'); syncRegBox(); recalc(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
     else if (b.dataset.act === 'next') { resetForm(); pickPatient(en.patientName); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   });

@@ -480,6 +480,25 @@
     </div></div>
   </div>
 
+  <div class="modal fade" id="spPatientModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+      <div class="modal-header"><h2 class="modal-title">Edit patient</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <form id="spPatientForm" novalidate>
+        <div class="modal-body">
+          <div class="form-grid one-col">
+            <div class="field"><label class="form-label" for="pe_name">Patient name</label><input type="text" id="pe_name" class="form-control name-input" dir="rtl" lang="ar" maxlength="60" autocomplete="off" data-name-field><div class="field-error" data-error-for="pe_name"></div></div>
+            <div class="field"><label class="form-label" for="pe_sex">Sex</label><select id="pe_sex" class="form-select"><option value="M">Male</option><option value="F">Female</option></select></div>
+            <div class="field"><label class="form-label" for="pe_age">Age</label><div class="d-flex gap-2"><input type="text" inputmode="decimal" id="pe_age" class="form-control" autocomplete="off"><select id="pe_unit" class="form-select" style="max-width:8rem"><option value="years">Years</option><option value="months">Months</option><option value="days">Days</option></select></div><div class="field-error" data-error-for="pe_age"></div></div>
+            <div class="field"><label class="form-label" for="pe_dx">Diagnosis</label><input type="text" id="pe_dx" class="form-control" maxlength="80" autocomplete="off" spellcheck="false"></div>
+            <div class="field"><label class="form-label" for="pe_ward">Ward</label><select id="pe_ward" class="form-select"></select></div>
+          </div>
+          <ul class="hint-list mt-3"><li id="peHint">The changes apply to every period of this patient in the selected month.</li></ul>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" id="peCancel">Cancel</button><button type="submit" class="btn btn-primary" id="peSave">Save changes</button></div>
+      </form>
+    </div></div>
+  </div>
+
   <!-- ===== Export ===== -->
   <div class="modal fade" id="exportModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content">

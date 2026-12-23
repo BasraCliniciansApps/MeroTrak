@@ -91,3 +91,4 @@ Stored values are never renamed. Legacy values (Arabic ward names, service-gap l
 - A device that has signed in once opens at once from its saved access level; the live access document is followed in the background, so a deactivated account is still signed out as soon as the server is reachable. The very first sign-in on a device needs internet.
 - The inactivity sign-out waits for the connection when offline (signing out offline would lock the person out).
 - A change rejected by the server after being saved offline shows a message and disappears from the lists.
+- Dispensing: the pencil-person button on a card edits the patient's own details (name, sex, age with unit, diagnosis, ward) once for every period of that patient in the selected month. Date fields (start date, holiday, register date) can be typed or stepped with the keyboard: Up/Down one day, Shift+Up/Down one week, PageUp/PageDown one month.
