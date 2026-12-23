@@ -241,9 +241,9 @@ with sync_playwright() as p:
     page.fill('#sps_month', '2026-01'); page.dispatch_event('#sps_month', 'change'); page.wait_for_timeout(1500)
     check(page.is_visible('#spsBody') and 'Average stay on meropenem' in page.inner_text('#spsKpi'), 'Dispensing statistics appear in the Statistics tab: ' + page.inner_text('#spsKpi').replace(chr(10), ' | ')[:160])
     page.locator('#spStatsSection').screenshot(path='/tmp/shot_spstats_tab.png')
-    ids = ['ch_sp_trend', 'ch_sp_stay', 'ch_sp_wards', 'ch_sp_course', 'ch_sp_age', 'ch_sp_comp', 'ch_sp_waste', 'ch_sp_weekday', 'ch_sp_link', 'ch_sp_dx', 'ch_sp_reg']
+    ids = ['ch_sp_trend', 'ch_sp_stay', 'ch_sp_wards', 'ch_sp_course', 'ch_sp_age', 'ch_sp_comp', 'ch_sp_waste', 'ch_sp_link', 'ch_sp_dx', 'ch_sp_reg']
     drawn = page.evaluate("ids => ids.filter(i => Chart.getChart(document.getElementById(i)))", ids)
-    check(len(drawn) == 10 and 'ch_sp_link' not in drawn, 'dispensing charts are drawn (the register link needs register data for the month): ' + str(len(drawn)))
+    check(len(drawn) == 9 and 'ch_sp_link' not in drawn, 'dispensing charts are drawn (the register link needs register data for the month): ' + str(len(drawn)))
     stay_t = page.evaluate("document.querySelector('.chart-card:has(#ch_sp_stay) .chart-table').textContent")
     check('Mean days' in stay_t and 'Pediatrics' in stay_t, 'average stay per ward is tabulated: ' + stay_t[:120])
     page.click('.nav-btn[data-tab="supply"]'); page.wait_for_timeout(500)

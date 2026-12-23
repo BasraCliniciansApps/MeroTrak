@@ -27,18 +27,19 @@ export function buildSupplyStats({ ym, groups, groupsFor, orders = [], ordersFro
   });
   const ps = [...pat.values()]; const n = ps.length; ps.forEach(r => { r.stayN = r.stay.size; });
   const pills = { patients: n, rows: groups.length, g1: 0, g5: 0, days: 0 };
-  const dx = new Map(); const reg = new Map(); const wardV = new Map(); const wardP = new Map(); const wd = new Array(7).fill(0);
+  const dx = new Map(); const reg = new Map(); const wardV = new Map(); const wardP = new Map(); const regW = new Map(); const wardR = new Map(); const regV = new Map();
   let prescribed = 0, dispensed = 0, advance = 0, perDoseVials = 0;
   groups.forEach(g => {
     if (g.last.vial === 1000) pills.g1 += g.vials; else pills.g5 += g.vials; pills.days += sum(g.periods.map(p => p.effCounted));
     const k = normName(g.last.patientName); const d = (g.last.diagnosis || '').trim();
     if (d) { const dk = d.toLowerCase(); if (!dx.has(dk)) dx.set(dk, { label: d, set: new Set() }); dx.get(dk).set.add(k); }
     const rk = `${g.last.dose} mg \u00d7 ${g.last.freq}`; if (!reg.has(rk)) reg.set(rk, new Set()); reg.get(rk).add(k);
+    const wl = g.last.ward ? wardLabel(g.last.ward) : 'Not recorded'; if (!regW.has(rk)) regW.set(rk, new Map()); if (!regW.get(rk).has(wl)) regW.get(rk).set(wl, new Set()); regW.get(rk).get(wl).add(k);
+    if (!wardR.has(wl)) wardR.set(wl, new Map()); wardR.get(wl).set(rk, (wardR.get(wl).get(rk) || 0) + g.vials); regV.set(rk, (regV.get(rk) || 0) + g.vials);
     const wk = g.last.ward || ''; wardV.set(wk, (wardV.get(wk) || 0) + g.vials);
     g.periods.forEach(p => {
       prescribed += (Number(p.dose) || 0) * (Number(p.freq) || 0) * p.effCounted; dispensed += p.effVials * (Number(p.vial) || 0);
       advance += (p.perDose || 1) * p.freq * (p.advanceDays || 0);
-      (p.freshDays || []).forEach(day => { const w = new Date(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10)).getDay(); wd[w] += (p.perDose || 1) * p.freq; });
     });
     perDoseVials += 0;
   });
@@ -73,7 +74,8 @@ export function buildSupplyStats({ ym, groups, groupsFor, orders = [], ordersFro
     n, rows: groups.length, trend, course, stayByWard, wardVials, ageList, link, covered,
     compliance: [['Sensitivity test', n - ps.filter(r => r.noSens).length], ['Official form', n - ps.filter(r => r.noForm).length], ['Renal dose change', ps.filter(r => r.renal).length]],
     waste: { prescribed, dispensed, waste: Math.max(0, dispensed - prescribed), advance, advancePct: totalVials ? advance / totalVials * 100 : 0 },
-    weekday: WEEK_ORDER.map(i => [DAY_NAMES[i], wd[i]]),
+    regStack: (() => { const top = [...reg.entries()].map(([k, x]) => [k, x.size]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5).map(r => r[0]); const wards = [...new Set(top.flatMap(r => [...regW.get(r).keys()]))].sort(); return { regs: top, wards, data: wards.map(w => top.map(r => (regW.get(r).get(w) || new Set()).size)) }; })(),
+    wardStack: (() => { const top = [...regV.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 6).map(r => r[0]); const wards = wardVials.map(w => w.ward); const rows = wards.map(w => { const m = wardR.get(w) || new Map(); const vals = top.map(r => m.get(r) || 0); const other = [...m.entries()].filter(([r]) => !top.includes(r)).reduce((a, [, v]) => a + v, 0); return [...vals, other]; }); const hasOther = rows.some(r => r[r.length - 1] > 0); return { regs: hasOther ? [...top, 'Other'] : top, wards, data: rows.map(r => hasOther ? r : r.slice(0, -1)) }; })(),
     wards: [...wardV.entries()].map(([w, v]) => [w ? wardLabel(w) : 'Not recorded', v, wardP.get(w) || 0]).sort((a, b) => b[1] - a[1]),
     dx: [...dx.values()].map(v => [v.label, v.set.size]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5),
     reg: [...reg.entries()].map(([k, s]) => [k, s.size]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5)

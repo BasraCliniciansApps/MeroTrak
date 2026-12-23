@@ -123,7 +123,7 @@ console.log('drName tests passed');
     assert.equal(st.compliance[0][1], 1); assert.equal(st.compliance[1][1], 1); assert.equal(st.compliance[2][1], 1);
     assert.equal(st.link.withReq, 1); assert.equal(st.link.received, 1); assert.equal(st.link.result, 1); assert.deepEqual(st.link.without, ['ب']); assert.equal(st.link.lagMedian, 1);
     assert.equal(st.pills.avgStay, 2.5); assert.equal(st.pills.medianStay, 2.5); assert.equal(st.stayByWard.length, 1); assert.equal(st.stayByWard[0].n, 2); assert.equal(st.stayByWard[0].mean, 2.5); assert.equal(st.stayByWard[0].max, 3);
-    assert.equal(st.waste.advance, 3); assert.equal(Math.round(st.waste.dispensed), 6000 + 9000); assert.equal(st.weekday.reduce((a, w) => a + w[1], 0), 6 + 18);
+    assert.equal(st.waste.advance, 3); assert.equal(Math.round(st.waste.dispensed), 6000 + 9000); assert.equal(st.wardStack.data.flat().reduce((a, b) => a + b, 0), st.pills.g1 + st.pills.g5); assert.ok(st.regStack.regs.length > 0);
   }
   { const { dedupePeriods } = await import('../js/supply-calc.js'); const mk = (d) => ({ startDate: d, days: 1, freq: 3, perDose: 1, holidays: [], thursdayDouble: true });
     const ps = dedupePeriods(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'].map(mk)); // Thu 03/12 also dispenses Fri 04/12

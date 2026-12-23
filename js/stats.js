@@ -389,7 +389,7 @@ export async function renderDispensing() {
   let s; try { s = await withProgress(() => computeSupplyStats(ym)); } catch (e) { console.error(e); $('spsBody').classList.add('d-none'); $('spsEmpty').classList.remove('d-none'); $('spsEmpty').querySelector('p').textContent = navigator.onLine ? 'Dispensing statistics could not be loaded.' : 'You are offline and this month is not on this device.'; return; }
   if (my !== spSeq) return;
   const has = s.n > 0; $('spsBody').classList.toggle('d-none', !has); $('spsEmpty').classList.toggle('d-none', has); $('spsEmpty').querySelector('p').textContent = 'No dispensing entries in this month.';
-  if (!has) { ['ch_sp_trend', 'ch_sp_stay', 'ch_sp_wards', 'ch_sp_course', 'ch_sp_age', 'ch_sp_comp', 'ch_sp_waste', 'ch_sp_weekday', 'ch_sp_link', 'ch_sp_dx', 'ch_sp_reg'].forEach(id => { if (charts[id]) { charts[id].destroy(); delete charts[id]; } }); return; }
+  if (!has) { ['ch_sp_trend', 'ch_sp_stay', 'ch_sp_wards', 'ch_sp_course', 'ch_sp_age', 'ch_sp_comp', 'ch_sp_waste', 'ch_sp_link', 'ch_sp_dx', 'ch_sp_reg'].forEach(id => { if (charts[id]) { charts[id].destroy(); delete charts[id]; } }); return; }
   const p = s.pills;
   $('spsKpi').innerHTML = [
     kpi('Patients', fmtInt(s.n), `${fmtInt(p.male)} male \u00b7 ${fmtInt(p.female)} female`, '', true),
@@ -407,10 +407,12 @@ export async function renderDispensing() {
   drawSp('ch_sp_stay', { type: 'bar', data: { labels: st.map(w => w.ward), datasets: [{ data: st.map(w => Math.round(w.mean * 10) / 10), backgroundColor: PRIMARY, borderRadius: 4 }] },
     options: { ...hOpts(), plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${c.raw} days on average (${st[c.dataIndex].n} patient${st[c.dataIndex].n === 1 ? '' : 's'})` } } } }, plugins: [endLabels(v => v + ' d')] },
     [['Ward', 'Patients', 'Mean days', 'Median days', 'Shortest', 'Longest'], ...st.map(w => [w.ward, w.n, f1(w.mean), f1(w.median), w.min, w.max]), ['All wards', s.n, f1(p.avgStay), p.medianStay == null ? '-' : f1(p.medianStay), '', '']], st.length > 0);
-  // vials by ward
-  const wv = s.wardVials; boxH('ch_sp_wards', wv.length);
-  drawSp('ch_sp_wards', { type: 'bar', data: { labels: wv.map(w => w.ward), datasets: [{ label: '1 g vials', data: wv.map(w => w.g1), backgroundColor: PRIMARY, borderColor: '#fff', borderWidth: 1 }, { label: '500 mg vials', data: wv.map(w => w.g5), backgroundColor: AMBER, borderColor: '#fff', borderWidth: 1 }] }, options: stackedOpts(true) },
-    [['Ward', 'Patients', '1 g vials', '500 mg vials', 'Total'], ...wv.map(w => [w.ward, w.patients, w.g1, w.g5, w.g1 + w.g5])], wv.length > 0);
+  // vials by ward, split by regimen
+  const PAL = [PRIMARY, '#0369a1', AMBER, '#7c3aed', '#be185d', '#0d9488', '#64748b'];
+  const stk = (id, st, unit, tblHead) => { boxH(id, st.wards.length + 1);
+    drawSp(id, { type: 'bar', data: { labels: st.wards, datasets: st.regs.map((r, j) => ({ label: r, data: st.data.map(row => row[j]), backgroundColor: PAL[j % PAL.length], borderColor: '#fff', borderWidth: 1 })) }, options: stackedOpts(true) },
+      [[tblHead, ...st.regs, 'Total'], ...st.wards.map((w, i) => [w, ...st.data[i], st.data[i].reduce((a, b) => a + b, 0)])], st.wards.length > 0); };
+  stk('ch_sp_wards', s.wardStack, 'vials', 'Ward');
   // course, age
   drawSp('ch_sp_course', { type: 'bar', data: { labels: s.course.map(c => c[0]), datasets: [{ data: s.course.map(c => c[1]), backgroundColor: PRIMARY, borderRadius: 4 }] }, options: vOpts(), plugins: [endLabels(v => String(v))] }, [['Days on meropenem', 'Patients'], ...s.course.map(c => [c[0], c[1]])], true);
   boxH('ch_sp_age', s.ageList.length);
@@ -423,8 +425,6 @@ export async function renderDispensing() {
   const mgs = [['Prescribed', Math.round(s.waste.prescribed), PRIMARY], ['Dispensed', Math.round(s.waste.dispensed), '#0369a1'], ['Unused', Math.round(s.waste.waste), RED]];
   drawSp('ch_sp_waste', { type: 'bar', data: { labels: mgs.map(m => m[0]), datasets: [{ data: mgs.map(m => m[1]), backgroundColor: mgs.map(m => m[2]), borderRadius: 4 }] }, options: { ...vOpts(), scales: { y: { beginAtZero: true, ticks: { callback: (v) => fmtInt(v) + ' mg' }, grid: { color: GRID }, border: { display: false } }, x: { grid: { display: false } } }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${fmtInt(c.raw)} mg` } } } }, plugins: [endLabels(v => fmtInt(v))] },
     [['Item', 'Milligrams'], ...mgs.map(m => [m[0], fmtInt(m[1])]), ['Advance doses (Friday and holidays), vials', s.waste.advance]], true);
-  // weekday
-  drawSp('ch_sp_weekday', { type: 'bar', data: { labels: s.weekday.map(w => w[0]), datasets: [{ data: s.weekday.map(w => w[1]), backgroundColor: PRIMARY, borderRadius: 4 }] }, options: { ...vOpts(), scales: { y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: GRID }, border: { display: false } }, x: { grid: { display: false }, ticks: { autoSkip: false, maxRotation: 0, callback(v) { return String(this.getLabelForValue(v)).slice(0, 3); } } } } }, plugins: [endLabels(v => String(v))] }, [['Weekday', 'Vials'], ...s.weekday.map(w => [w[0], w[1]])], true);
   // link with the register and laboratory
   const notes = []; let linkRows;
   if (s.covered) { const l = s.link; linkRows = [['Dispensed patients', s.n], ['With a register request', l.withReq], ['Sample received', l.received], ['Culture result recorded', l.result]];
@@ -434,9 +434,9 @@ export async function renderDispensing() {
   boxH('ch_sp_link', Math.max(linkRows.length, 3));
   drawSp('ch_sp_link', { type: 'bar', data: { labels: linkRows.map(r => r[0]), datasets: [{ data: linkRows.map(r => r[1]), backgroundColor: [PRIMARY, '#0369a1', '#0d9488', '#7c3aed'], borderRadius: 4 }] }, options: hOpts(), plugins: [endLabels(v => String(v))] }, [['Step', 'Patients', 'Share of dispensed'], ...linkRows.map(r => [r[0], r[1], pctOf(r[1], s.n)])], linkRows.length > 0);
   // diagnoses and regimens
-  boxH('ch_sp_dx', s.dx.length); boxH('ch_sp_reg', s.reg.length);
+  boxH('ch_sp_dx', s.dx.length);
   drawSp('ch_sp_dx', { type: 'bar', data: { labels: s.dx.map(d => d[0]), datasets: [{ data: s.dx.map(d => d[1]), backgroundColor: PRIMARY, borderRadius: 4 }] }, options: hOpts(), plugins: [endLabels(v => String(v))] }, [['Diagnosis', 'Patients'], ...s.dx.map(d => [d[0], d[1]])], s.dx.length > 0);
-  drawSp('ch_sp_reg', { type: 'bar', data: { labels: s.reg.map(d => d[0]), datasets: [{ data: s.reg.map(d => d[1]), backgroundColor: PRIMARY, borderRadius: 4 }] }, options: hOpts(), plugins: [endLabels(v => String(v))] }, [['Regimen', 'Patients'], ...s.reg.map(d => [d[0], d[1]])], s.reg.length > 0);
+  stk('ch_sp_reg', s.regStack, 'patients', 'Ward');
   $('spsNotes').innerHTML = notes.map(n => `<li>${esc(n)}</li>`).join('');
   Object.values(charts).forEach(c => c.resize());
 }
