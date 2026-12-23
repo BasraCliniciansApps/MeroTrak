@@ -80,7 +80,8 @@ export function dedupePeriods(ps) {
   ps.forEach(e => {
     const own = [...stayDates(e.startDate, e.days), ...extraDays(e.startDate, e.days, e.holidays, e.thursdayDouble !== false)];
     const fresh = [...new Set(own)].filter(d => !covered.has(d)); own.forEach(d => covered.add(d));
-    e.effCounted = fresh.length; e.effVials = (e.perDose || 1) * e.freq * fresh.length;
+    const adv = new Set(extraDays(e.startDate, e.days, e.holidays, e.thursdayDouble !== false));
+    e.effCounted = fresh.length; e.effVials = (e.perDose || 1) * e.freq * fresh.length; e.freshDays = fresh; e.advanceDays = fresh.filter(d => adv.has(d)).length;
   });
   return ps;
 }

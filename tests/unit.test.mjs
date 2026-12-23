@@ -112,6 +112,18 @@ console.log('drName tests passed');
   c = calcSupply({ dose: 1000, freq: 2, days: 4, start: '2026-01-05', vial: 1000, holidays: ['2026-01-06', '2026-01-08'] }); assert.equal(c.countedDays, 5); assert.equal(c.vials, 10); // Tue holiday: Wed already in the stay, no extra; Thu covers Fri once
   c = calcSupply({ dose: 1000, freq: 3, days: 3, start: '2026-12-03', vial: 1000 }); assert.equal(c.countedDays, 3); assert.equal(c.vials, 9); // Thu, Fri, Sat: Thursday dispensing already covers Friday
   c = calcSupply({ dose: 1000, freq: 3, days: 1, start: '2026-12-03', vial: 1000 }); assert.equal(c.vials, 6); c = calcSupply({ dose: 1000, freq: 3, days: 1, start: '2026-12-03', vial: 500 }); assert.equal(c.vials, 12);
+  { // statistics of the Dispensing tab
+    const { dedupePeriods } = await import('../js/supply-calc.js'); const { buildSupplyStats, ageGroupOf } = await import('../js/supply-stats.js');
+    const mk = (name, date, days, extra = {}) => ({ patientName: name, startDate: date, days, dose: 1000, freq: 3, perDose: 1, vial: 1000, holidays: [], thursdayDouble: true, sens: 'Yes', ageValue: 25, ageUnit: 'days', ageYears: 0.1, sex: 'M', ward: 'W', diagnosis: 'Sepsis', ...extra });
+    const grp = (ps) => { dedupePeriods(ps); return { periods: ps, last: ps[ps.length - 1], days: ps.reduce((a, e) => a + e.days, 0), vials: ps.reduce((a, e) => a + e.effVials, 0) }; };
+    const g1 = grp([mk('أ', '2026-12-03', 1), mk('أ', '2026-12-04', 1)]); const g2 = grp([mk('ب', '2026-12-07', 3, { ageValue: 70, ageUnit: 'years', ageYears: 70, sens: 'No', renalAdj: true, noForm: true, vial: 500, perDose: 2 })]);
+    const st = buildSupplyStats({ ym: '2026-12', groups: [g1, g2], groupsFor: (m) => m === '2026-12' ? [g1, g2] : [], orders: [{ patientName: 'أ', orderDate: '2026-12-02', status: 'confirmed', cultureResult: 'growth' }], ordersFrom: '2026-10-01' });
+    assert.equal(st.n, 2); assert.equal(st.pills.g1, 6); assert.equal(st.pills.g5, 18); assert.equal(st.trend.length, 12); assert.equal(st.trend[11].g1, 6);
+    assert.equal(ageGroupOf(25), 'Neonate (under 28 days)'); assert.deepEqual(st.ageList.map(a => a[0]), ['Neonate (under 28 days)', 'Older adult (65 years and over)']);
+    assert.equal(st.compliance[0][1], 1); assert.equal(st.compliance[1][1], 1); assert.equal(st.compliance[2][1], 1);
+    assert.equal(st.link.withReq, 1); assert.equal(st.link.received, 1); assert.equal(st.link.result, 1); assert.deepEqual(st.link.without, ['ب']); assert.equal(st.link.lagMedian, 1);
+    assert.equal(st.waste.advance, 3); assert.equal(Math.round(st.waste.dispensed), 6000 + 9000); assert.equal(st.weekday.reduce((a, w) => a + w[1], 0), 6 + 18);
+  }
   { const { dedupePeriods } = await import('../js/supply-calc.js'); const mk = (d) => ({ startDate: d, days: 1, freq: 3, perDose: 1, holidays: [], thursdayDouble: true });
     const ps = dedupePeriods(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'].map(mk)); // Thu 03/12 also dispenses Fri 04/12
     assert.deepEqual(ps.map(p => p.effVials), [3, 3, 6, 0]); assert.equal(ps.reduce((a, p) => a + p.effVials, 0), 12); }

@@ -432,3 +432,9 @@ button, .btn, select, input { touch-action: manipulation; }
 
 .chart-head .img-dd { position: absolute; top: 0; right: 0; }
 .chart-head .img-dd .img-btn { position: static; }
+
+.st-row .st-track { display: flex; }
+.st-row .st-fill.alt { background: #d97706; }
+.st-legend { display: flex; gap: 1rem; font-size: .75rem; color: var(--slate-500); margin-bottom: .25rem; }
+.st-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #0f766e; margin-right: 6px; }
+.st-key.alt { background: #d97706; }

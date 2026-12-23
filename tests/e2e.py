@@ -231,6 +231,8 @@ with sync_playwright() as p:
     check(page.evaluate("document.getElementById('spStats').open") is False, 'dispensing statistics are collapsed')
     page.click('#spStats summary'); page.wait_for_timeout(200); stx = page.inner_text('#spStatsBody')
     check('Patients' in stx and 'Total vials' in stx and 'Pneumonia' in stx and '560 mg × 2' in stx, 'dispensing statistics show the month figures: ' + stx.replace(chr(10), ' | ')[:200])
+    page.locator('#spStatsBody').screenshot(path='/tmp/shot_spstats.png')
+    check(all(t in stx for t in ['Monthly consumption', 'By ward', 'Course length', 'Age groups', 'Compliance', 'Prescribed versus dispensed', 'Vials by weekday', 'Link with the register']), 'all dispensing statistics sections are present')
     page.fill('#spSearch', 'زززز'); page.wait_for_timeout(400); check(page.locator('#spList article').count() == 0, 'dispensing search hides non-matching patients')
     page.fill('#spSearch', 'احمد'); page.wait_for_timeout(400); check(page.locator('#spList article').count() == 1, 'dispensing search finds the patient by name')
     page.locator('#spList article').first.locator('[data-act="patient"]').click(); page.wait_for_timeout(500)
