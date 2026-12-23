@@ -28,17 +28,16 @@ def fill_order(page, patient='مريض اختبار'):
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
 
-    # slow server: the form waits, keeps its data, never saves twice, and clears once the server confirms
+    # slow or missing server: the entry is stored on the device, the form clears at once, and only one write is ever made
     ctx, page, errs = new_page(browser); login(page, 'admin')
     fill_order(page); page.evaluate("window.__store.hang = true; 0"); page.click('#orderSubmit')
-    page.wait_for_timeout(10800)
-    check(page.is_visible('#pendingNote') and page.input_value('#f_patient') == 'مريض اختبار', 'unconfirmed save shows a waiting note and keeps the form')
-    page.click('#orderSubmit'); page.wait_for_timeout(300)
+    page.wait_for_timeout(3800)
+    check(page.input_value('#f_patient') == '' and 'Saved on this device' in page.inner_text('body'), 'a save the server has not confirmed is kept on the device and the form clears')
     paths = page.evaluate("window.__setPaths.filter(p => p.startsWith('meropenem_orders/'))")
-    check(len(paths) == 1, 'tapping Submit again does not start a second write: ' + str(len(paths)))
+    check(len(paths) == 1, 'only one write was started: ' + str(len(paths)))
     page.evaluate("window.__store.hang = false; window.__store.release(); 0"); page.wait_for_timeout(700)
     created = page.evaluate("Object.values(window.__store.docs).filter(d => d.patientName === 'مريض اختبار')")
-    check(len(created) == 1 and not page.is_visible('#pendingNote') and page.input_value('#f_patient') == '', 'exactly one record is created and the form clears when the server confirms')
+    check(len(created) == 1, 'exactly one record is created when the server confirms')
     check(not errs, 'no console errors (slow save): ' + '; '.join(errs)[:200]); ctx.close()
 
     # connection problem at sign-in: cached permissions keep the person in; with no cache nobody is signed out
