@@ -85,3 +85,9 @@ Stored values are never renamed. Legacy values (Arabic ward names, service-gap l
 - English text fields (diagnosis, other organism) understand the Arabic keyboard layout: typing س with the Arabic layout gives s, so suggestions work without switching language.
 - A day already dispensed by an earlier period of the same patient (Thursday dispensing Friday's dose) is never counted again when Friday is entered as its own period: Thu 6 vials, Fri 0, so Thu+Fri = 2 days of doses. Overlapping periods are counted once.
 - Patient-name search boxes on the Laboratory worklist and the Dispensing entries (besides the Search tab). Dispensing statistics are a collapsed panel under the entries filter: patients, vials, dispensed days, sex, age, renal flag, no-form count, top diagnoses and regimens.
+
+## Offline use
+- Firestore runs with a persistent on-device cache (IndexedDB, shared by all tabs; `vendor/firebase.js` was rebuilt from firebase 10.8.0 with `initializeFirestore`, `persistentLocalCache`, `persistentMultipleTabManager`). Reads work without a connection and anything entered offline (requests, laboratory updates, notes, dispensing entries) is stored on the device and sent automatically when the connection returns. The header pill shows Online, Offline or Syncing.
+- A device that has signed in once opens at once from its saved access level; the live access document is followed in the background, so a deactivated account is still signed out as soon as the server is reachable. The very first sign-in on a device needs internet.
+- The inactivity sign-out waits for the connection when offline (signing out offline would lock the person out).
+- A change rejected by the server after being saved offline shows a message and disappears from the lists.

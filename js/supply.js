@@ -1,9 +1,9 @@
 // Dispensing tab (administrator only): meropenem supplied per patient, with the quantity worked out from the
 // dose, frequency, stay, vial size and the days that count double. One-tap export in the laboratory's own workbook layout.
-import { F, db, auth } from './fb.js';
+import { F, db, auth, persistent } from './fb.js';
 import { esc, cleanName, fmtDate, localDateStr, wardLabel } from './config.js';
 import { session, isAdmin } from './auth.js';
-import { $, toast, confirmBox, withProgress, withTimeout, setBusy, setFieldError, wireNameField, validateName, createCombo, emptyState } from './ui.js';
+import { $, toast, confirmBox, withProgress, withTimeout, localFirst, setBusy, setFieldError, wireNameField, validateName, createCombo, emptyState } from './ui.js';
 import { calcSupply, dedupePeriods, parseDate, addDaysISO, isThursday, weekdayName, ageToYears, parseDateInput } from './supply-calc.js';
 import { buildSupplyXlsx } from './xlsx.js';
 import * as data from './data.js';
@@ -163,15 +163,15 @@ async function save(keepPatient) {
       stage = 'request'; const doctor = await reg.resolveDoctor('sr_doctor'); const ward = $('sp_ward').value;
       const sig = JSON.stringify([doc.patientName, doctor, ward, rq.date, rq.sample]); const oid = (regPending && regPending.sig === sig) ? regPending.id : data.autoId(); regPending = { id: oid, sig };
       const r = await withProgress(() => withTimeout(createRegisterRequest(oid, { patient: doc.patientName, doctor, ward, date: rq.date, sample: rq.sample }), 10000));
-      if (r === 'timeout') { toast('The register request is not confirmed yet. Check the connection and save again.', false); return; }
+      if (r === 'timeout' && !persistent) { toast('The register request is not confirmed yet. Check the connection and save again.', false); return; }
       doc.orderId = oid; stage = 'entry';
     }
     if (editingId) {
-      await withProgress(() => F.updateDoc(ref(editingId), { ...doc, updatedAt: F.serverTimestamp() }));
+      await withProgress(() => localFirst(F.updateDoc(ref(editingId), { ...doc, updatedAt: F.serverTimestamp() })));
       entries.set(editingId, { ...entries.get(editingId), ...doc }); toast('Entry updated.');
     } else {
       const id = savedId = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
-      await withProgress(() => F.setDoc(ref(id), { ...doc, createdBy: session.name || session.email || '', createdAt: F.serverTimestamp(), updatedAt: F.serverTimestamp() }));
+      await withProgress(() => localFirst(F.setDoc(ref(id), { ...doc, createdBy: session.name || session.email || '', createdAt: F.serverTimestamp(), updatedAt: F.serverTimestamp() })));
       entries.set(id, { id, ...doc, createdAt: Date.now() }); { const merged = groupsOf(all().filter(x => x.ym === doc.ym)).find(g => g.periods.some(p => p.id === savedId)); toast(link ? 'Entry saved and the request was sent to the laboratory.' : merged && merged.periods.length > 1 ? 'Added to the existing row of this patient.' : 'Entry saved.'); }
     }
     regPending = null; if (isoOf('sp_date')) store.set(LS.date, isoOf('sp_date')); store.set(LS.circle, fx.circle); store.set(LS.hosp, fx.hospital);
@@ -231,14 +231,14 @@ function shareNoForm() {
 async function setNoForm(id, on) {
   const g = groupsOf(monthEntries()).find(x => x.periods.some(p => p.id === id)); if (!g) return;
   try {
-    await withProgress(async () => { const b = F.writeBatch(db); g.periods.forEach(p => b.update(ref(p.id), { noForm: on, updatedAt: F.serverTimestamp() })); await b.commit(); });
+    await withProgress(async () => { const b = F.writeBatch(db); g.periods.forEach(p => b.update(ref(p.id), { noForm: on, updatedAt: F.serverTimestamp() })); await localFirst(b.commit()); });
     g.periods.forEach(p => { entries.set(p.id, { ...entries.get(p.id), noForm: on }); }); render();
   } catch (e) { toast('Not saved. Publish the updated Firestore rules.', false); render(); }
 }
 async function remove(id) {
   const e = entries.get(id); if (!e) return;
   const ok = await confirmBox('Delete entry', `Delete the period of ${e.patientName} starting ${fmtDate(e.startDate)}? This cannot be undone.`, { danger: true, okText: 'Delete' }); if (!ok) return;
-  try { await withProgress(() => F.deleteDoc(ref(id))); entries.delete(id); if (editingId === id) resetForm(); render(); toast('Entry deleted.'); }
+  try { await withProgress(() => localFirst(F.deleteDoc(ref(id)))); entries.delete(id); if (editingId === id) resetForm(); render(); toast('Entry deleted.'); }
   catch (err) { toast('Not deleted.', false); }
 }
 function exportMonth() {

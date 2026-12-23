@@ -51,11 +51,11 @@ function onSignedOut() {
 }
 
 function setNet() {
-  const on = navigator.onLine; $('offlineBanner').classList.toggle('d-none', on); $('netPill').classList.toggle('offline', !on); $('netPill').querySelector('.net-text').textContent = on ? 'Online' : 'Offline';
+  const on = navigator.onLine; $('offlineBanner').classList.toggle('d-none', on); $('netPill').classList.toggle('offline', !on); $('netPill').querySelector('.net-text').textContent = !on ? 'Offline' : data.state.pending ? 'Syncing' : 'Online';
 }
 
 function boot() {
-  initOrders(); initStats(); initExport(); initUsers(); initSettings(); initSupply();
+  data.on('orders', setNet); initOrders(); initStats(); initExport(); initUsers(); initSettings(); initSupply();
   document.querySelector('.bottom-nav').addEventListener('click', (e) => { const b = e.target.closest('.nav-btn'); if (b) showTab(b.dataset.tab); });
   $('btnInfo').onclick = () => modal('infoModal').show(); $('btnInstall').onclick = () => modal('installModal').show();
   $('btnExportStats').onclick = () => { const r = statsRange(); openExport(r && r.start, r && r.end); };

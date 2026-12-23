@@ -10,7 +10,7 @@ const emit = (ev, ...a) => (handlers[ev] || []).forEach(f => { try { f(...a); } 
 
 export const WINDOW_DAYS = 14; // recent history kept live (must exceed the duplicate window); older data is fetched on demand
 export const settings = { wards: [...DEFAULT_WARDS], physicians: [], organisms: [...DEFAULT_ORGANISMS], doctorAliases: {}, dupDays: 2, labWarnH: 6, labCritH: 24 };
-export const state = { ordersReady: false, settingsReady: false, windowStart: '' };
+export const state = { pending: false, ordersReady: false, settingsReady: false, windowStart: '' };
 
 const win = new Map(), pend = new Map(), extra = new Map();
 let unsubs = [];
@@ -39,8 +39,8 @@ export function startData({ lab = false } = {}) {
     settings.labWarnH = Number.isFinite(d.labWarnH) ? d.labWarnH : 6; settings.labCritH = Number.isFinite(d.labCritH) ? d.labCritH : 24;
     state.settingsReady = true; emit('settings');
   }, (e) => emit('error', 'settings', e)));
-  unsubs.push(F.onSnapshot(F.query(ordersCol, F.where('orderDate', '>=', state.windowStart)), (snap) => {
-    win.clear(); snap.forEach(d => win.set(d.id, toDoc(d))); state.ordersReady = true; emit('orders');
+  unsubs.push(F.onSnapshot(F.query(ordersCol, F.where('orderDate', '>=', state.windowStart)), { includeMetadataChanges: true }, (snap) => {
+    win.clear(); snap.forEach(d => win.set(d.id, toDoc(d))); state.ordersReady = true; state.pending = !!(snap.metadata && snap.metadata.hasPendingWrites); emit('orders');
   }, (e) => emit('error', 'orders', e)));
   if (lab) unsubs.push(F.onSnapshot(F.query(ordersCol, F.where('status', '==', 'pending')), (snap) => {
     pend.clear(); snap.forEach(d => pend.set(d.id, toDoc(d))); emit('orders');

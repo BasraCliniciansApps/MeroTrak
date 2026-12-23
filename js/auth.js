@@ -25,7 +25,7 @@ async function loadRole(user) {
     info = !d ? 'missing' : d.active === false ? 'disabled' : (['admin', 'user', 'lab'].includes(d.role) ? '' : 'badrole');
     if (d && d.active !== false && ['admin', 'user', 'lab'].includes(d.role)) {
       session.role = d.role; session.perms = d.role === 'lab' ? { lab: true, orders: true } : (d.perms || {}); session.name = d.name || null; roleSig = sigOf(d);
-      try { localStorage.setItem(cacheKey(user.uid), JSON.stringify({ role: session.role, perms: session.perms, name: session.name })); } catch (e) {}
+      try { localStorage.setItem(cacheKey(user.uid), JSON.stringify({ role: session.role, perms: session.perms, name: session.name, sig: roleSig })); } catch (e) {}
     }
   } catch (e) {
     const network = !navigator.onLine || NETWORK_CODES.includes(e.code) || /offline/i.test(e.message || '');
@@ -39,12 +39,17 @@ async function loadRole(user) {
 
 // Follow the account's access document so that a deactivated or changed account takes effect without a new login.
 function watchRole(user) {
-  if (unsubRole) unsubRole();
+  if (unsubRole) unsubRole(); let started = false; setTimeout(() => { started = true; }, 0);
   unsubRole = F.onSnapshot(F.doc(db, 'roles', user.uid), (snap) => {
     const d = snap.exists() ? snap.data() : null;
+    if (!d && snap.metadata && snap.metadata.fromCache) return; // not known on this device yet: says nothing about the account
     if (!d || d.active === false || !['admin', 'user', 'lab'].includes(d.role)) { if (session.role) autoLogout('Your access was changed by an administrator. Sign in again.'); return; }
-    const sig = sigOf(d); if (!roleSig) { roleSig = sig; return; }
-    if (sig !== roleSig) { roleSig = sig; hooks.roleChanged(); }
+    const sig = sigOf(d);
+    if (sig !== roleSig) {
+      roleSig = sig; Object.assign(session, { role: d.role, perms: d.role === 'lab' ? { lab: true, orders: true } : (d.perms || {}), name: d.name || session.name });
+      try { localStorage.setItem(cacheKey(user.uid), JSON.stringify({ role: session.role, perms: session.perms, name: session.name, sig })); } catch (e) {}
+      if (started) hooks.roleChanged();
+    }
   }, () => {});
 }
 
@@ -59,7 +64,12 @@ function onVisibility() {
 const keepSignedIn = () => { try { return localStorage.getItem('merotrak_keep') !== '0'; } catch (e) { return true; } };
 function startIdle() { if (idleOn || keepSignedIn()) return; idleOn = true; ['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach(ev => window.addEventListener(ev, bump, { passive: true, capture: true })); document.addEventListener('visibilitychange', onVisibility); bump(); }
 function stopIdle() { idleOn = false; clearTimeout(idleTimer); ['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach(ev => window.removeEventListener(ev, bump, { capture: true })); document.removeEventListener('visibilitychange', onVisibility); }
-async function autoLogout(msg) { loginMsg = msg; stopIdle(); try { await F.signOut(auth); } catch (e) {} }
+let deferredLogout = null;
+window.addEventListener('online', () => { if (deferredLogout) { const m = deferredLogout; deferredLogout = null; autoLogout(m); } });
+async function autoLogout(msg) {
+  // Offline, signing out would lock the person out until the connection returns, so it waits for the connection.
+  if (!navigator.onLine && auth.currentUser && !/administrator/.test(msg)) { deferredLogout = msg; return; }
+  loginMsg = msg; stopIdle(); try { await F.signOut(auth); } catch (e) {} }
 
 export function showLogin(msg) {
   const err = $('appLoginError'); err.textContent = msg || ''; err.classList.toggle('d-none', !msg);
@@ -67,6 +77,14 @@ export function showLogin(msg) {
 }
 
 async function handleUser(user) {
+  // A device that has signed in before opens at once from the saved access level (it only decides what the screen shows;
+  // the rules still check every read and write). The live access document is followed in the background.
+  const c = readCache(user.uid);
+  if (c && c.role && !retryUser) {
+    clearSession(); info = ''; roleSig = c.sig || '';
+    Object.assign(session, { uid: user.uid, email: user.email || null, role: c.role, perms: c.perms || {}, name: c.name || null });
+    $('appLogin').classList.add('d-none'); watchRole(user); startIdle(); hooks.signedIn(session); return;
+  }
   await loadRole(user);
   if (!session.role) {
     if (info === 'network') { // do not sign out: the account is fine, the connection is not

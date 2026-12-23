@@ -14,7 +14,7 @@ const run = (q) => snapOf(inCol(q.col).filter(x => matches(x.data(), q.cons)));
 const notify = () => S.subs.forEach(s => s.fire());
 
 export const initializeApp = (cfg, name) => ({ name: name || '[DEFAULT]' });
-export const getFirestore = () => ({}); export const getAuth = (app) => ({ app, get currentUser() { return S.current; } });
+export const getFirestore = () => ({}); export const initializeFirestore = () => ({}); export const persistentLocalCache = () => ({}); export const persistentMultipleTabManager = () => ({}); export const getAuth = (app) => ({ app, get currentUser() { return S.current; } });
 export const collection = (db, ...parts) => ({ type: 'col', col: parts.join('/'), cons: [] });
 export const doc = (db, ...parts) => ({ type: 'doc', path: parts.join('/'), id: parts[parts.length - 1] });
 export const where = (f, op, v) => ({ f, op, v }); export const orderBy = () => ({}); export const limit = () => ({});
@@ -22,7 +22,8 @@ export const query = (col, ...cons) => ({ type: 'q', col: col.col, cons: cons.fi
 const docSnap = (path) => ({ exists: () => !!S.docs[path], data: () => S.docs[path], id: path.split('/').pop() });
 export const getDoc = async (ref) => { if (S.failRoleCode && ref.path.startsWith('roles/')) { const e = new Error('offline'); e.code = S.failRoleCode; throw e; } return docSnap(ref.path); };
 export const getDocs = async (q) => { (window.__reads = window.__reads || []).push(q.col); return run(q); };
-export const onSnapshot = (target, cb, err) => {
+export const onSnapshot = (target, a, b, c) => {
+  let cb = a, err = b; if (typeof a === 'object') { cb = b; err = c; }
   const sub = { fire: () => { if (target.type === 'doc') cb(docSnap(target.path)); else if (target.type === 'col') cb(run({ col: target.col, cons: [] })); else cb(run(target)); } };
   S.subs.push(sub); setTimeout(sub.fire, 0); return () => { S.subs = S.subs.filter(x => x !== sub); };
 };

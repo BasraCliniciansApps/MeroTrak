@@ -1,3 +1,4 @@
+import { persistent } from './fb.js';
 import { normName, NAME_STRIP_RE, NAME_ERROR, isValidName, cleanName, NAME_MIN_LETTERS, esc } from './config.js';
 // Search ignores hamza, yaa/alif-maqsura, taa marbuta, diacritics and letter case, so أحمد finds احمد.
 const fold = (v) => normName(String(v || '')).toLowerCase();
@@ -10,7 +11,15 @@ let busy = 0;
 export function progress(on) { busy = Math.max(0, busy + (on ? 1 : -1)); $('progress').classList.toggle('on', busy > 0); }
 export async function withProgress(fn) { progress(true); try { return await fn(); } finally { progress(false); } }
 // Resolves to the promise's value, or to the string 'timeout' if it has not settled in time (the promise keeps running).
-export const withTimeout = (p, ms = 10000) => Promise.race([p, new Promise(res => setTimeout(() => res('timeout'), ms))]);
+// With the on-device cache a write is already stored locally when it is issued, so waiting long for the server only
+// delays the person. Offline it gives up almost at once; the write keeps running and is sent when the connection returns.
+export const withTimeout = (p, ms = 10000) => { const t = persistent ? (navigator.onLine ? Math.min(ms, 3000) : 300) : ms; return Promise.race([p, new Promise(res => setTimeout(() => res('timeout'), t))]); };
+// Same idea for writes that are simply awaited: resolves to 'queued' when the server has not answered in time.
+export const localFirst = (p, ms = 2500) => {
+  if (!persistent) return p;
+  let queued = false; const watch = Promise.resolve(p).catch((e) => { if (queued) toast('A change saved offline was rejected by the server. Check your permissions.', false); throw e; });
+  return Promise.race([watch, new Promise(res => setTimeout(() => { queued = true; watch.catch(() => {}); res('queued'); }, navigator.onLine ? ms : 250))]);
+};
 export function setBusy(btn, on, label) {
   if (!btn) return;
   if (on) { btn.dataset.html = btn.innerHTML; btn.classList.add('is-busy'); btn.disabled = true; btn.innerHTML = `<span class="spinner-border" aria-hidden="true"></span>${esc(label || 'Please wait')}`; }

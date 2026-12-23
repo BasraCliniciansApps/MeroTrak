@@ -2,7 +2,7 @@
 import { STATUSES, STATUS_META, statusKey, SAMPLE_TYPES, REASONS, LAB_REASONS, labReasonLabel, NOTE_MAX, LAB_NOTE_MAX, wardLabel, fmtDate, fmtDateTime, fmtHours, localDateStr, esc, cleanName, normName, similarName, CULTURE_RESULTS, drName, MAX_ORGANISMS, ORGANISM_RE, resultLabel } from './config.js';
 import { SERVICE_TIMINGS, SERVICE_TIME_TOKEN, buildServiceDetails, parseServiceDetails } from './legacy.js';
 import { toMs, addDays } from './analytics.js';
-import { auth } from './fb.js';
+import { auth, persistent } from './fb.js';
 import { F } from './fb.js';
 import * as data from './data.js';
 import { session, hasPerm, isAdmin } from './auth.js';
@@ -217,6 +217,10 @@ async function submitOrder(e) {
     const write = (pendingWrite && pendingWrite.id === id) ? pendingWrite.p : data.createOrder({ patientName: patient, doctorName: doc, ward: $('f_ward').value, orderDate: date, ...s.data, isDeleted: false, isArchived: false, isSmartForm: false, submitterId: deviceId, submitterUid: auth.currentUser.uid }, id);
     pendingWrite = { id, sig, p: write };
     const res = await withProgress(() => withTimeout(write, 10000));
+    if (res === 'timeout' && persistent) {
+      write.catch(() => { if (pendingWrite && pendingWrite.id === id) pendingWrite = null; toast('The server rejected the request.', false); });
+      toast('Saved on this device. It will sync when the connection returns.'); afterSaved(id); return;
+    }
     if (res === 'timeout') {
       $('pendingNote').classList.remove('d-none');
       write.then(() => afterSaved(id)).catch(() => { if (pendingWrite && pendingWrite.id === id) pendingWrite = null; $('pendingNote').classList.add('d-none'); toast('The server rejected the request.', false); });
@@ -453,9 +457,9 @@ async function setCultureResult(id) {
   const event = { status: 'culture_result', by, byUid: auth.currentUser.uid, reason: r.result, ...(r.organisms.length ? { note: r.organisms.join(', ') } : {}) };
   try {
     const res = await withProgress(() => withTimeout(data.labUpdate(id, patch, event), 10000));
-    if (res === 'timeout') { toast('Not confirmed yet. It will apply when the connection returns.', false); return false; }
-    data.patchLocal(id, { cultureResult: r.result, organisms: r.organisms, resultBy: by }); toast('Result saved.');
-    for (const n of r.organisms) { if (!data.settings.organisms.some(x => x.toLowerCase() === n.toLowerCase())) { try { await data.addOrganism(n); } catch (e) { /* the result is saved; the list entry is optional */ } } }
+    if (res === 'timeout' && !persistent) { toast('Not confirmed yet. It will apply when the connection returns.', false); return false; }
+    data.patchLocal(id, { cultureResult: r.result, organisms: r.organisms, resultBy: by }); toast(res === 'timeout' ? 'Saved on this device. It will sync when the connection returns.' : 'Result saved.');
+    if (res !== 'timeout') for (const n of r.organisms) { if (!data.settings.organisms.some(x => x.toLowerCase() === n.toLowerCase())) { try { await data.addOrganism(n); } catch (e) { /* the result is saved; the list entry is optional */ } } }
     return true;
   } catch (e) { await alertBox('Update failed', navigator.onLine ? 'The server rejected the update. You may not have permission.' : 'You are offline. Reconnect and try again.', false); return false; }
 }
@@ -469,8 +473,8 @@ async function setLabStatus(id, status) {
   const event = { status, by, byUid: auth.currentUser.uid, ...(reason ? { reason } : {}), ...(note ? { note } : {}) };
   try {
     const res = await withProgress(() => withTimeout(data.labUpdate(id, patch, event), 10000));
-    if (res === 'timeout') { toast('Not confirmed yet. It will apply when the connection returns.', false); return false; }
-    data.patchLocal(id, { status, labBy: by, labReason: reason || null, labNote: note || null }); toast('Status updated.'); return true;
+    if (res === 'timeout' && !persistent) { toast('Not confirmed yet. It will apply when the connection returns.', false); return false; }
+    data.patchLocal(id, { status, labBy: by, labReason: reason || null, labNote: note || null }); toast(res === 'timeout' ? 'Saved on this device. It will sync when the connection returns.' : 'Status updated.'); return true;
   } catch (e) { await alertBox('Update failed', navigator.onLine ? 'The server rejected the update. You may not have permission.' : 'You are offline. Reconnect and try again.', false); return false; }
 }
 
@@ -502,7 +506,7 @@ async function sendNote() {
   $('detailNoteErr').textContent = ''; const btn = $('detailNoteSend'); setBusy(btn, true, 'Sending');
   try {
     const res = await withProgress(() => withTimeout(data.addNote(detailId, t, auth.currentUser.uid, session.name || session.email || ''), 10000));
-    if (res === 'timeout') toast('Not confirmed yet. It will be sent when the connection returns.', false); else { $('detailNoteText').value = ''; await loadDetail(detailId); }
+    if (res === 'timeout' && persistent) { $('detailNoteText').value = ''; toast('Saved on this device. It will sync when the connection returns.'); } else if (res === 'timeout') toast('Not confirmed yet. It will be sent when the connection returns.', false); else { $('detailNoteText').value = ''; await loadDetail(detailId); }
   } catch (e) { toast('The note could not be sent.', false); } finally { setBusy(btn, false); }
 }
 

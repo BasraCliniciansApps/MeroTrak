@@ -4,7 +4,13 @@ import { firebaseConfig } from './config.js';
 
 export { F };
 export const app = F.initializeApp(firebaseConfig);
-export const db = F.getFirestore(app);
+// Offline use: Firestore keeps a persistent local cache (IndexedDB, shared by all tabs). Reads are served from it
+// without a connection, and writes made offline are stored on the device and sent when the connection returns.
+let _db; let _persistent = false;
+try { _db = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); _persistent = true; }
+catch (e) { _db = F.getFirestore(app); }
+export const db = _db;
+export const persistent = _persistent;
 export const auth = F.getAuth(app);
 export const ordersCol = F.collection(db, 'meropenem_orders');
 export const settingsRef = F.doc(db, 'settings', 'lab_config');
