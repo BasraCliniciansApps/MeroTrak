@@ -429,3 +429,6 @@ button, .btn, select, input { touch-action: manipulation; }
 .chart-head { position: relative; }
 .chart-head .img-btn { position: absolute; top: 0; right: 0; border: 0; background: transparent; color: var(--slate-500); padding: 2px 6px; border-radius: 6px; line-height: 1; }
 .chart-head .img-btn:hover, .chart-head .img-btn:focus-visible { background: var(--slate-100, #f1f5f9); color: #0f766e; }
+
+.chart-head .img-dd { position: absolute; top: 0; right: 0; }
+.chart-head .img-dd .img-btn { position: static; }

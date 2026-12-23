@@ -57,9 +57,9 @@ function drawChart(id, cfg, table, hasData) {
   const card = $(id).closest('.chart-card'); card.querySelector('.no-data')?.remove(); card.classList.toggle('is-empty', !hasData);
   if (hasData) charts[id] = new Chart($(id).getContext('2d'), cfg);
   else { const d = document.createElement('div'); d.className = 'no-data'; d.textContent = 'No data for this selection'; card.querySelector('.chart-head').after(d); }
-  { const head = card.querySelector('.chart-head'); let b = head.querySelector('.img-btn');
-    if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'img-btn'; b.title = 'Save as 4K image'; b.setAttribute('aria-label', 'Save the chart as a 4K image'); b.innerHTML = '<i class="bi bi-image"></i>'; head.appendChild(b); }
-    b.dataset.chart = id; b.classList.toggle('d-none', !hasData); }
+  { const head = card.querySelector('.chart-head'); let dd = head.querySelector('.img-dd');
+    if (!dd) { dd = document.createElement('div'); dd.className = 'dropdown img-dd'; dd.innerHTML = '<button type="button" class="img-btn" data-bs-toggle="dropdown" aria-expanded="false" title="Save as 4K image" aria-label="Save the chart as a 4K image"><i class="bi bi-image"></i></button><ul class="dropdown-menu dropdown-menu-end"><li><button type="button" class="dropdown-item" data-img="chart">Chart only</button></li><li><button type="button" class="dropdown-item" data-img="table">Chart with table</button></li></ul>'; head.appendChild(dd); }
+    dd.dataset.chart = id; dd.classList.toggle('d-none', !hasData); dd.querySelector('[data-img="table"]').classList.toggle('d-none', !table); }
   const wrap = $(id).closest('.chart-scroll'); if (wrap) requestAnimationFrame(() => { wrap.scrollLeft = Math.max(0, (Number(wrap.dataset.focus) + 1) * Number(wrap.dataset.px) + 40 - wrap.clientWidth); });
   const host = $(id).closest('.chart-card').querySelector('.chart-table > div');
   host.innerHTML = table ? `<table><thead><tr>${table[0].map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${table.slice(1).map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '';
@@ -293,7 +293,7 @@ function summaryText(c) {
 }
 
 export function initStats() {
-  $('view-stats').addEventListener('click', (e) => { const b = e.target.closest('.img-btn'); if (b) withProgress(() => saveChartImage(b.dataset.chart)).then(() => toast('Image saved (4K).')).catch(() => toast('The image could not be created.', false)); });
+  $('view-stats').addEventListener('click', (e) => { const b = e.target.closest('[data-img]'); if (b) withProgress(() => saveChartImage(b.closest('.img-dd').dataset.chart, b.dataset.img === 'table')).then(() => toast('Image saved (4K).')).catch(() => toast('The image could not be created.', false)); });
   const now = new Date(); $('s_month').value = localDateStr(now).slice(0, 7); $('s_month').max = $('s_month').value;
   for (let y = now.getFullYear(); y >= now.getFullYear() - 5; y--) $('s_year').insertAdjacentHTML('beforeend', `<option value="${y}">${y}</option>`);
   $('s_from').value = $('s_to').value = localDateStr(now);
@@ -326,7 +326,7 @@ const legendOf = (ch) => {
   if (pie && ds[0]) return (ch.data.labels || []).map((l, i) => ({ label: String(l), color: Array.isArray(ds[0].backgroundColor) ? ds[0].backgroundColor[i % ds[0].backgroundColor.length] : col(ds[0].backgroundColor) }));
   return ds.length > 1 ? ds.filter(d => d.label && !/^_/.test(d.label)).map(d => ({ label: d.label, color: col(d.backgroundColor || d.borderColor) })) : [];
 };
-export async function saveChartImage(id) {
+export async function saveChartImage(id, withTable = false) {
   const ch = charts[id]; if (!ch) return;
   const W = 3840, PAD = 90; const card = $(id).closest('.chart-card'); const title = (card.querySelector('.chart-head h3') || {}).textContent || 'Chart';
   const cw = ch.canvas.clientWidth || ch.width; const k = (W - 2 * PAD) / cw; const prev = ch.options.devicePixelRatio; const prevAnim = ch.options.animation;
@@ -335,13 +335,27 @@ export async function saveChartImage(id) {
     const src = ch.canvas; const own = !!(ch.options.plugins && ch.options.plugins.legend && ch.options.plugins.legend.display); const legend = own ? [] : legendOf(ch); const FS = 72, LS = 52;
     const probe = document.createElement('canvas').getContext('2d'); probe.font = `500 ${LS}px Inter, sans-serif`;
     let rows = legend.length ? 1 : 0; { let x = 0; legend.forEach(l => { const w = LS + 14 + probe.measureText(l.label).width + 60; if (x + w > W - 2 * PAD) { rows++; x = 0; } x += w; }); }
-    const head = PAD + FS + 40 + (rows ? rows * (LS + 30) + 20 : 0); const H = head + src.height + PAD;
+    const head = PAD + FS + 40 + (rows ? rows * (LS + 30) + 20 : 0);
+    const trs = withTable ? [...card.querySelectorAll('.chart-table table tr')].map(tr => [...tr.children].map(c => c.textContent.trim())) : []; const RH = 76, TF = 40; const tableH = trs.length ? trs.length * RH + 80 : 0;
+    const H = head + src.height + tableH + PAD;
     img = document.createElement('canvas'); img.width = W; img.height = H; const c = img.getContext('2d');
     c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H); c.textBaseline = 'top';
     c.fillStyle = '#0f172a'; c.font = `700 ${FS}px Inter, sans-serif`; c.fillText(title, PAD, PAD);
     let x = PAD, y = PAD + FS + 40; c.font = `500 ${LS}px Inter, sans-serif`;
     legend.forEach(l => { const w = LS + 14 + c.measureText(l.label).width + 60; if (x + w > W - PAD && x > PAD) { x = PAD; y += LS + 30; } c.fillStyle = l.color; c.fillRect(x, y + 3, LS - 6, LS - 6); c.fillStyle = '#334155'; c.fillText(l.label, x + LS + 8, y); x += w; });
     c.drawImage(src, PAD, head, src.width, src.height);
+    if (trs.length) {
+      const cols = trs[0].length; const first = cols > 1 ? Math.round((W - 2 * PAD) * 0.36) : W - 2 * PAD; const rest = cols > 1 ? Math.floor((W - 2 * PAD - first) / (cols - 1)) : 0; let ty = head + src.height + 60;
+      const fit = (t, w) => { let o = t; while (o.length > 1 && c.measureText(o).width > w - 40) o = o.slice(0, -1); return o === t ? t : o.trimEnd() + '\u2026'; };
+      trs.forEach((r, ri) => {
+        if (ri === 0) { c.fillStyle = '#f1f5f9'; c.fillRect(PAD, ty, W - 2 * PAD, RH); }
+        c.fillStyle = '#e2e8f0'; c.fillRect(PAD, ty + RH - 2, W - 2 * PAD, 2);
+        c.font = `${ri === 0 ? 700 : 500} ${TF}px Inter, sans-serif`; c.fillStyle = ri === 0 ? '#0f172a' : '#334155'; c.textBaseline = 'middle';
+        r.forEach((t, ci) => { const x0 = PAD + (ci === 0 ? 0 : first + (ci - 1) * rest); const w = ci === 0 ? first : rest; c.textAlign = ci === 0 ? 'left' : 'right'; c.fillText(fit(t, w), ci === 0 ? x0 + 20 : x0 + w - 20, ty + RH / 2); });
+        ty += RH;
+      });
+      c.textAlign = 'left'; c.textBaseline = 'top';
+    }
   } finally { if (prev === undefined) delete ch.options.devicePixelRatio; else ch.options.devicePixelRatio = prev; ch.options.animation = prevAnim; ch.resize(); ch.update('none'); }
   const blob = await new Promise(res => img.toBlob(res, 'image/png'));
   const name = 'MeroTrak ' + title.replace(/[^A-Za-z0-9 ._-]+/g, ' ').replace(/\s+/g, ' ').trim() + ' 4K.png';
