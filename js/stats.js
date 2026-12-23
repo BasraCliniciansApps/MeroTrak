@@ -3,7 +3,8 @@ import { drName, CULTURE_RESULTS, STATUSES, STATUS_META, TIMING_META, REASONS, M
 import { SERVICE_TIMINGS } from './legacy.js';
 import { normalize, applyFilters, computeMetrics, computeQuality, wilson, buildTrend, monthRange, yearRange, previousRange, daysBetween } from './analytics.js';
 import * as data from './data.js';
-import { hasPerm } from './auth.js';
+import { hasPerm, isAdmin } from './auth.js';
+import { computeSupplyStats } from './supply.js';
 import { $, createMultiSelect, skeletons, withProgress, toast, setBusy, shareText } from './ui.js';
 
 const PRIMARY = '#0f766e'; const GRID = '#e2e8f0'; const INK = '#475569';
@@ -241,7 +242,7 @@ export async function refreshStats({ force = false } = {}) {
     $('statsLoading').classList.add('d-none'); $('statsBody').classList.remove('d-none');
     const filtered = applyFilters(records, filters); const q = computeQuality(filtered);
     current = { r, m, pm, trend, filters, q, excluded: docs.length - records.length }; renderAll(r, m, pm, trend, filters, q, docs.length - records.length);
-    Object.values(charts).forEach(c => c.resize());
+    Object.values(charts).forEach(c => c.resize()); renderDispensing();
   } catch (e) {
     console.error(e); $('statsLoading').innerHTML = `<div class="empty-state"><i class="bi bi-wifi-off"></i><p>${navigator.onLine ? 'Statistics could not be loaded.' : 'You are offline. Statistics need a connection.'}</p><button class="btn btn-outline-secondary mt-3" id="retryStats">Try again</button></div>`;
     $('retryStats').onclick = () => refreshStats({ force: true });
@@ -294,7 +295,8 @@ function summaryText(c) {
 
 export function initStats() {
   $('view-stats').addEventListener('click', (e) => { const b = e.target.closest('[data-img]'); if (b) withProgress(() => saveChartImage(b.closest('.img-dd').dataset.chart, b.dataset.img === 'table')).then(() => toast('Image saved (4K).')).catch(() => toast('The image could not be created.', false)); });
-  const now = new Date(); $('s_month').value = localDateStr(now).slice(0, 7); $('s_month').max = $('s_month').value;
+  const now = new Date(); $('s_month').value = localDateStr(now).slice(0, 7); $('s_month').max = $('s_month').value; $('sps_month').value = $('s_month').value; $('sps_month').max = $('s_month').value;
+  $('sps_month').addEventListener('change', renderDispensing); $('spsRefresh').addEventListener('click', renderDispensing);
   for (let y = now.getFullYear(); y >= now.getFullYear() - 5; y--) $('s_year').insertAdjacentHTML('beforeend', `<option value="${y}">${y}</option>`);
   $('s_from').value = $('s_to').value = localDateStr(now);
   const saved = localStorage.getItem('merotrak_overdue'); if (saved) $('s_overdue').value = saved;
@@ -360,4 +362,81 @@ export async function saveChartImage(id, withTable = false) {
   const blob = await new Promise(res => img.toBlob(res, 'image/png'));
   const name = 'MeroTrak ' + title.replace(/[^A-Za-z0-9 ._-]+/g, ' ').replace(/\s+/g, ' ').trim() + ' 4K.png';
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+// ---------- Dispensing statistics (administrator only; one month plus a 12-month trend) ----------
+let spSeq = 0;
+const AMBER = '#d97706'; const RED = '#be123c';
+const monthShort = (ym) => new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1).toLocaleDateString('en-GB', { month: 'short', year: '2-digit' });
+// Prints the value at the end of every bar (first dataset only, so stacked charts are left alone).
+const endLabels = (fmt) => ({ id: 'endLabels', afterDatasetsDraw(chart) {
+  const ds = chart.data.datasets[0]; if (chart.data.datasets.length > 1) return; const meta = chart.getDatasetMeta(0); const ctx = chart.ctx; const horiz = chart.options.indexAxis === 'y';
+  ctx.save(); ctx.font = '600 11px Inter, sans-serif'; ctx.fillStyle = '#334155'; ctx.textBaseline = 'middle';
+  meta.data.forEach((el, i) => { const v = ds.data[i]; if (v == null) return; const t = fmt(v, i); if (horiz) { ctx.textAlign = 'left'; ctx.fillText(t, el.x + 5, el.y); } else { ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(t, el.x, el.y - 4); } });
+  ctx.restore(); } });
+const hOpts = (extra = {}) => { const o = barOpts(true); return { ...o, layout: { padding: { right: 46 } }, ...extra }; };
+const vOpts = () => { const o = barOpts(false); return { ...o, layout: { padding: { top: 18 } } }; };
+const stackedOpts = (horizontal) => { const o = barOpts(horizontal); const a = horizontal ? 'x' : 'y'; const b = horizontal ? 'y' : 'x';
+  return { ...o, interaction: { mode: 'index', intersect: false }, scales: { [a]: { ...o.scales[a], stacked: true }, [b]: { ...o.scales[b], stacked: true } }, plugins: { legend: { display: true, position: 'bottom', labels: { boxWidth: 12, boxHeight: 12, usePointStyle: false } } } }; };
+const boxH = (id, rows) => { $(id).parentElement.style.height = Math.max(200, rows * 36 + 50) + 'px'; };
+const drawSp = (id, cfg, table, has) => { (cfg.data.datasets || []).forEach(d => { if (d.maxBarThickness == null) d.maxBarThickness = 40; }); drawChart(id, cfg, table, has); };
+const ageText = (d) => d == null ? '-' : d < 60 ? `${Math.round(d)} days` : d < 730 ? `${f1(d / 30.4)} months` : `${f1(d / 365.25)} years`;
+const f1 = (x) => (Math.round(x * 10) / 10).toString();
+
+export async function renderDispensing() {
+  const sec = $('spStatsSection'); if (!sec || !isAdmin()) return;
+  const ym = $('sps_month').value; if (!ym) return; const my = ++spSeq;
+  let s; try { s = await withProgress(() => computeSupplyStats(ym)); } catch (e) { console.error(e); $('spsBody').classList.add('d-none'); $('spsEmpty').classList.remove('d-none'); $('spsEmpty').querySelector('p').textContent = navigator.onLine ? 'Dispensing statistics could not be loaded.' : 'You are offline and this month is not on this device.'; return; }
+  if (my !== spSeq) return;
+  const has = s.n > 0; $('spsBody').classList.toggle('d-none', !has); $('spsEmpty').classList.toggle('d-none', has); $('spsEmpty').querySelector('p').textContent = 'No dispensing entries in this month.';
+  if (!has) { ['ch_sp_trend', 'ch_sp_stay', 'ch_sp_wards', 'ch_sp_course', 'ch_sp_age', 'ch_sp_comp', 'ch_sp_waste', 'ch_sp_weekday', 'ch_sp_link', 'ch_sp_dx', 'ch_sp_reg'].forEach(id => { if (charts[id]) { charts[id].destroy(); delete charts[id]; } }); return; }
+  const p = s.pills;
+  $('spsKpi').innerHTML = [
+    kpi('Patients', fmtInt(s.n), `${fmtInt(p.male)} male \u00b7 ${fmtInt(p.female)} female`, '', true),
+    kpi('Vials dispensed', fmtInt(p.total), `${fmtInt(p.g1)} \u00d7 1 g \u00b7 ${fmtInt(p.g5)} \u00d7 500 mg`),
+    kpi('Average stay on meropenem', `${f1(p.avgStay)} days`, p.medianStay == null ? '' : `median ${f1(p.medianStay)} days`),
+    kpi('Dispensed days', fmtInt(p.days), 'every day counted once'),
+    kpi('Average age', ageText(p.avgAgeDays), 'from the age as entered'),
+    kpi('Unused in vials', s.waste.dispensed ? `${Math.round(s.waste.waste / s.waste.dispensed * 100)}%` : '-', `${fmtInt(Math.round(s.waste.waste))} mg of ${fmtInt(Math.round(s.waste.dispensed))} mg`)
+  ].join('');
+  // consumption trend
+  drawSp('ch_sp_trend', { type: 'bar', data: { labels: s.trend.map(t => monthShort(t.ym)), datasets: [{ label: '1 g vials', data: s.trend.map(t => t.g1), backgroundColor: PRIMARY, borderRadius: 3 }, { label: '500 mg vials', data: s.trend.map(t => t.g5), backgroundColor: AMBER, borderRadius: 3 }] }, options: stackedOpts(false) },
+    [['Month', '1 g vials', '500 mg vials', 'Total'], ...s.trend.map(t => [monthShort(t.ym), t.g1, t.g5, t.g1 + t.g5])], true);
+  // stay by ward
+  const st = [...s.stayByWard].sort((a, b) => b.mean - a.mean); boxH('ch_sp_stay', st.length);
+  drawSp('ch_sp_stay', { type: 'bar', data: { labels: st.map(w => w.ward), datasets: [{ data: st.map(w => Math.round(w.mean * 10) / 10), backgroundColor: PRIMARY, borderRadius: 4 }] },
+    options: { ...hOpts(), plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${c.raw} days on average (${st[c.dataIndex].n} patient${st[c.dataIndex].n === 1 ? '' : 's'})` } } } }, plugins: [endLabels(v => v + ' d')] },
+    [['Ward', 'Patients', 'Mean days', 'Median days', 'Shortest', 'Longest'], ...st.map(w => [w.ward, w.n, f1(w.mean), f1(w.median), w.min, w.max]), ['All wards', s.n, f1(p.avgStay), p.medianStay == null ? '-' : f1(p.medianStay), '', '']], st.length > 0);
+  // vials by ward
+  const wv = s.wardVials; boxH('ch_sp_wards', wv.length);
+  drawSp('ch_sp_wards', { type: 'bar', data: { labels: wv.map(w => w.ward), datasets: [{ label: '1 g vials', data: wv.map(w => w.g1), backgroundColor: PRIMARY, borderColor: '#fff', borderWidth: 1 }, { label: '500 mg vials', data: wv.map(w => w.g5), backgroundColor: AMBER, borderColor: '#fff', borderWidth: 1 }] }, options: stackedOpts(true) },
+    [['Ward', 'Patients', '1 g vials', '500 mg vials', 'Total'], ...wv.map(w => [w.ward, w.patients, w.g1, w.g5, w.g1 + w.g5])], wv.length > 0);
+  // course, age
+  drawSp('ch_sp_course', { type: 'bar', data: { labels: s.course.map(c => c[0]), datasets: [{ data: s.course.map(c => c[1]), backgroundColor: PRIMARY, borderRadius: 4 }] }, options: vOpts(), plugins: [endLabels(v => String(v))] }, [['Days on meropenem', 'Patients'], ...s.course.map(c => [c[0], c[1]])], true);
+  boxH('ch_sp_age', s.ageList.length);
+  drawSp('ch_sp_age', { type: 'bar', data: { labels: s.ageList.map(a => a[0]), datasets: [{ data: s.ageList.map(a => a[1]), backgroundColor: PRIMARY, borderRadius: 4 }] }, options: hOpts(), plugins: [endLabels(v => String(v))] }, [['Age group', 'Patients', 'Share'], ...s.ageList.map(a => [a[0], a[1], pctOf(a[1], s.n)])], s.ageList.length > 0);
+  // compliance
+  drawSp('ch_sp_comp', { type: 'bar', data: { labels: s.compliance.map(c => c[0]), datasets: [{ data: s.compliance.map(c => Math.round(c[1] / s.n * 1000) / 10), backgroundColor: [PRIMARY, PRIMARY, AMBER], borderRadius: 4 }] },
+    options: { ...hOpts(), scales: { x: { beginAtZero: true, max: 100, ticks: { callback: (v) => v + '%' }, grid: { color: GRID }, border: { display: false } }, y: { grid: { display: false }, ticks: { autoSkip: false } } }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${s.compliance[c.dataIndex][1]} of ${s.n} patients (${c.raw}%)` } } } }, plugins: [endLabels((v, i) => `${s.compliance[i][1]} of ${s.n}`)] },
+    [['Item', 'Patients', 'Share'], ...s.compliance.map(c => [c[0], `${c[1]} of ${s.n}`, pctOf(c[1], s.n)])], true);
+  // prescribed vs dispensed
+  const mgs = [['Prescribed', Math.round(s.waste.prescribed), PRIMARY], ['Dispensed', Math.round(s.waste.dispensed), '#0369a1'], ['Unused', Math.round(s.waste.waste), RED]];
+  drawSp('ch_sp_waste', { type: 'bar', data: { labels: mgs.map(m => m[0]), datasets: [{ data: mgs.map(m => m[1]), backgroundColor: mgs.map(m => m[2]), borderRadius: 4 }] }, options: { ...vOpts(), scales: { y: { beginAtZero: true, ticks: { callback: (v) => fmtInt(v) + ' mg' }, grid: { color: GRID }, border: { display: false } }, x: { grid: { display: false } } }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${fmtInt(c.raw)} mg` } } } }, plugins: [endLabels(v => fmtInt(v))] },
+    [['Item', 'Milligrams'], ...mgs.map(m => [m[0], fmtInt(m[1])]), ['Advance doses (Friday and holidays), vials', s.waste.advance]], true);
+  // weekday
+  drawSp('ch_sp_weekday', { type: 'bar', data: { labels: s.weekday.map(w => w[0]), datasets: [{ data: s.weekday.map(w => w[1]), backgroundColor: PRIMARY, borderRadius: 4 }] }, options: { ...vOpts(), scales: { y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: GRID }, border: { display: false } }, x: { grid: { display: false }, ticks: { autoSkip: false, maxRotation: 0, callback(v) { return String(this.getLabelForValue(v)).slice(0, 3); } } } } }, plugins: [endLabels(v => String(v))] }, [['Weekday', 'Vials'], ...s.weekday.map(w => [w[0], w[1]])], true);
+  // link with the register and laboratory
+  const notes = []; let linkRows;
+  if (s.covered) { const l = s.link; linkRows = [['Dispensed patients', s.n], ['With a register request', l.withReq], ['Sample received', l.received], ['Culture result recorded', l.result]];
+    if (l.lagMedian != null) notes.push(`Median time from the register request to the first dispensing: ${f1(l.lagMedian)} day${Math.abs(l.lagMedian) === 1 ? '' : 's'}.`);
+    if (l.without.length) notes.push(`Dispensed without a register request (${l.without.length}): ${l.without.slice(0, 15).join(' \u00b7 ')}${l.without.length > 15 ? ' ...' : ''}`); }
+  else { linkRows = []; notes.push('The register data for this month is not loaded, so the link with the register cannot be shown.'); }
+  boxH('ch_sp_link', Math.max(linkRows.length, 3));
+  drawSp('ch_sp_link', { type: 'bar', data: { labels: linkRows.map(r => r[0]), datasets: [{ data: linkRows.map(r => r[1]), backgroundColor: [PRIMARY, '#0369a1', '#0d9488', '#7c3aed'], borderRadius: 4 }] }, options: hOpts(), plugins: [endLabels(v => String(v))] }, [['Step', 'Patients', 'Share of dispensed'], ...linkRows.map(r => [r[0], r[1], pctOf(r[1], s.n)])], linkRows.length > 0);
+  // diagnoses and regimens
+  boxH('ch_sp_dx', s.dx.length); boxH('ch_sp_reg', s.reg.length);
+  drawSp('ch_sp_dx', { type: 'bar', data: { labels: s.dx.map(d => d[0]), datasets: [{ data: s.dx.map(d => d[1]), backgroundColor: PRIMARY, borderRadius: 4 }] }, options: hOpts(), plugins: [endLabels(v => String(v))] }, [['Diagnosis', 'Patients'], ...s.dx.map(d => [d[0], d[1]])], s.dx.length > 0);
+  drawSp('ch_sp_reg', { type: 'bar', data: { labels: s.reg.map(d => d[0]), datasets: [{ data: s.reg.map(d => d[1]), backgroundColor: PRIMARY, borderRadius: 4 }] }, options: hOpts(), plugins: [endLabels(v => String(v))] }, [['Regimen', 'Patients'], ...s.reg.map(d => [d[0], d[1]])], s.reg.length > 0);
+  $('spsNotes').innerHTML = notes.map(n => `<li>${esc(n)}</li>`).join('');
+  Object.values(charts).forEach(c => c.resize());
 }

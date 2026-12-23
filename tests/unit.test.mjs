@@ -119,9 +119,10 @@ console.log('drName tests passed');
     const g1 = grp([mk('أ', '2026-12-03', 1), mk('أ', '2026-12-04', 1)]); const g2 = grp([mk('ب', '2026-12-07', 3, { ageValue: 70, ageUnit: 'years', ageYears: 70, sens: 'No', renalAdj: true, noForm: true, vial: 500, perDose: 2 })]);
     const st = buildSupplyStats({ ym: '2026-12', groups: [g1, g2], groupsFor: (m) => m === '2026-12' ? [g1, g2] : [], orders: [{ patientName: 'أ', orderDate: '2026-12-02', status: 'confirmed', cultureResult: 'growth' }], ordersFrom: '2026-10-01' });
     assert.equal(st.n, 2); assert.equal(st.pills.g1, 6); assert.equal(st.pills.g5, 18); assert.equal(st.trend.length, 12); assert.equal(st.trend[11].g1, 6);
-    assert.equal(ageGroupOf(25), 'Neonate (under 28 days)'); assert.deepEqual(st.ageList.map(a => a[0]), ['Neonate (under 28 days)', 'Older adult (65 years and over)']);
+    assert.equal(ageGroupOf(25), 'Neonate (<28 days)'); assert.deepEqual(st.ageList.map(a => a[0]), ['Neonate (<28 days)', 'Older adult (65+ years)']);
     assert.equal(st.compliance[0][1], 1); assert.equal(st.compliance[1][1], 1); assert.equal(st.compliance[2][1], 1);
     assert.equal(st.link.withReq, 1); assert.equal(st.link.received, 1); assert.equal(st.link.result, 1); assert.deepEqual(st.link.without, ['ب']); assert.equal(st.link.lagMedian, 1);
+    assert.equal(st.pills.avgStay, 2.5); assert.equal(st.pills.medianStay, 2.5); assert.equal(st.stayByWard.length, 1); assert.equal(st.stayByWard[0].n, 2); assert.equal(st.stayByWard[0].mean, 2.5); assert.equal(st.stayByWard[0].max, 3);
     assert.equal(st.waste.advance, 3); assert.equal(Math.round(st.waste.dispensed), 6000 + 9000); assert.equal(st.weekday.reduce((a, w) => a + w[1], 0), 6 + 18);
   }
   { const { dedupePeriods } = await import('../js/supply-calc.js'); const mk = (d) => ({ startDate: d, days: 1, freq: 3, perDose: 1, holidays: [], thursdayDouble: true });

@@ -96,3 +96,6 @@ Stored values are never renamed. Legacy values (Arabic ward names, service-gap l
 - Statistics image button is a small menu: Chart only, or Chart with table (the table under the chart is drawn into the 4K image).
 
 - Dispensing statistics (collapsed panel, `js/supply-stats.js`): patients, vials, dispensed days, median course, sex, mean age; 12-month consumption by vial size (the last 12 months load when the panel is opened); vials and patients by ward; course length buckets; age groups (neonate to older adult, from the age as entered); compliance (sensitivity test, official form, renal dose modification); prescribed versus dispensed mg with unused mg and advance Friday/holiday doses; vials by weekday; link with the register (requests, received samples, culture results, median request-to-dispense time, patients dispensed without a request); top diagnoses and regimens.
+
+### Dispensing statistics
+Admin-only charts in the Statistics tab (month picker): consumption trend, average stay on meropenem per ward, course length, age groups, compliance, prescribed vs dispensed, weekday, register link, diagnoses, regimens. Each chart can be saved as a 4K image.

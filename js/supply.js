@@ -4,7 +4,7 @@ import { F, db, auth, persistent } from './fb.js';
 import { esc, cleanName, fmtDate, localDateStr, wardLabel } from './config.js';
 import { session, isAdmin } from './auth.js';
 import { $, toast, confirmBox, withProgress, withTimeout, localFirst, hideModal, showModal, latinKeys, setBusy, setFieldError, wireNameField, validateName, createCombo, emptyState } from './ui.js';
-import { buildSupplyStats, renderSupplyStats } from './supply-stats.js';
+import { buildSupplyStats } from './supply-stats.js';
 import { calcSupply, dedupePeriods, fmtISO, parseDate, addDaysISO, isThursday, weekdayName, ageToYears, parseDateInput } from './supply-calc.js';
 import { buildSupplyXlsx } from './xlsx.js';
 import * as data from './data.js';
@@ -210,10 +210,11 @@ async function ensureYear() {
   const floor = addDaysISO(localDateStr(), -365);
   if (loadedFloor && loadedFloor > floor) { const old = loadedFloor; loadedFloor = floor; await withProgress(() => fetchRange(floor, addDaysISO(old, -1))); }
 }
-function renderStats(gs) {
-  if (!$('spStats').open) return;
-  const ym = $('sp_month').value; const orders = data.allOrders().filter(o => data.isCounted(o));
-  $('spStatsBody').innerHTML = renderSupplyStats(buildSupplyStats({ ym, groups: gs, groupsFor: (m) => groupsOf(all().filter(e => ymOf(e.startDate) === m)), orders, ordersFrom: data.state.windowStart }), monthLabel);
+// Used by the Statistics tab: loads the data it needs and returns the Dispensing statistics of one month.
+export async function computeSupplyStats(ym) {
+  await ensureMonth(ym); await ensureYear();
+  const orders = data.allOrders().filter(o => data.isCounted(o));
+  return buildSupplyStats({ ym, groups: groupsOf(all().filter(e => ymOf(e.startDate) === ym)), groupsFor: (m) => groupsOf(all().filter(e => ymOf(e.startDate) === m)), orders, ordersFrom: data.state.windowStart });
 }
 function render() {
   const gs = groupsOf(monthEntries()); $('spCount').textContent = gs.length;
@@ -221,7 +222,6 @@ function render() {
   $('spSummary').innerHTML = [['Rows', gs.length], ['Patients', pts], ['1 g vials', g1], ['500 mg vials', g5]].map(([l, v]) => `<div class="pill"><b>${v}</b>${l}</div>`).join('');
   const sq = normName($('spSearch').value); const vis = sq ? gs.filter(g => normName(g.last.patientName).includes(sq)) : gs;
   $('spList').innerHTML = vis.length ? vis.map(card).join('') : emptyState('bi-capsule', sq ? 'No patient matches the search.' : 'No entries in ' + monthLabel($('sp_month').value) + '.');
-  renderStats(gs);
   const nf = noFormPatients(); $('spShareCount').textContent = nf.length; $('spShare').disabled = !nf.length;
   $('spExportLabel').textContent = 'Export ' + monthLabel($('sp_month').value); $('spExport').disabled = !gs.length;
 }
@@ -302,7 +302,6 @@ export function initSupply() {
     else next = addDaysISO(cur, (e.shiftKey ? 7 : 1) * (up ? 1 : -1));
     setDate(id, next); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
   }); });
-  $('spStats').addEventListener('toggle', async () => { if ($('spStats').open) { try { await ensureYear(); } catch (e) {} } render(); });
   let spT; $('spSearch').addEventListener('input', () => { clearTimeout(spT); spT = setTimeout(render, 150); });
   $('sp_date').addEventListener('change', () => { const d = isoOf('sp_date'); if (d) store.set(LS.date, d); });
   ['sp_date', 'sr_date'].forEach(id => $(id).addEventListener('blur', () => { const iso = isoOf(id); if (iso) setDate(id, iso); recalc(); }));
