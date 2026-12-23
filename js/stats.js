@@ -90,7 +90,7 @@ function renderAll(r, m, pm, trend, filters, q, excluded) {
   // Culture results: timing x result, and organisms
   const resKeys = ['growth', 'no_growth', 'contaminated']; const tKeys = ['before', 'after', 'unknown'];
   $('resLegend').innerHTML = resKeys.map(k => `<span class="lg"><i style="background:${CULTURE_RESULTS[k].color}"></i>${esc(CULTURE_RESULTS[k].label)}</span>`).join('');
-  const ciText = (p) => p.n ? `${(p.rate * 100).toFixed(0)}% (95% interval ${(p.ci.low * 100).toFixed(0)}–${(p.ci.high * 100).toFixed(0)}%, n=${p.n})${p.n < MIN_N ? ' · small number' : ''}` : 'no results';
+  const ciText = (p) => p.n ? `${(p.rate * 100).toFixed(0)}% (95% CI ${(p.ci.low * 100).toFixed(0)}–${(p.ci.high * 100).toFixed(0)}%, n=${p.n})${p.n < MIN_N ? ' · small number' : ''}` : 'no results';
   const tot = (t) => resKeys.reduce((a, k) => a + C.byTiming[t][k], 0);
   const segLabels = { id: 'segLabels', afterDatasetsDraw(ch) {
     const ctx = ch.ctx; ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '600 11px Inter, sans-serif';
@@ -197,7 +197,7 @@ function renderAll(r, m, pm, trend, filters, q, excluded) {
     'Pending: samples sent that still await a laboratory status. Overdue: waiting longer than the chosen threshold.',
     'Not sent: requests where no culture sample was sent, whatever the reason.',
     'Service gap: requests where no sample was sent because the culture service was unavailable.',
-    'Confidence interval: 95% Wilson interval shown under each ward or physician rate. Rows with fewer than ' + MIN_N + ' requests are greyed because small numbers give unstable rates.',
+    '95% CI (Wilson confidence interval) shown under each ward or physician rate. Rows with fewer than ' + MIN_N + ' requests are greyed because small numbers give unstable rates.',
     'Comparison: previous calendar month or year, or the equal-length period just before a custom range.'
   ].map(t => `<li>${esc(t)}</li>`).join('');
 
