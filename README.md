@@ -103,3 +103,5 @@ Admin-only charts in the Statistics tab (month picker): consumption trend, avera
 Dispensing statistics notes: course length counts the whole unbroken course across neighbouring months; days of therapy (DOT) count each patient-day once; median age with IQR; percentages carry a 95% CI and a small-number warning.
 
 Every percentage in the Statistics tables, report and share summary is followed by its 95% Wilson confidence interval.
+
+Charts: click a legend item or a bar/label to hide it (red line); it is also left out of the saved 4K image and its table. Click again to show it.

@@ -369,6 +369,7 @@ button, .btn, select, input { touch-action: manipulation; }
 .chart-scroll .chart-box { min-width: 100%; }
 .chart-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 8px; font-size: .75rem; color: var(--slate-600); }
 .chart-legend .lg { display: inline-flex; align-items: center; gap: 6px; }
+.chart-legend .lg { cursor: pointer; user-select: none; } .chart-legend .lg.off { color: var(--slate-400); text-decoration: line-through #dc2626 2px; } .chart-legend .lg.off i { opacity: .35; }
 .chart-legend .lg i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 
 /* a chart without data collapses to its title and a one-line note */

@@ -8,6 +8,9 @@ import { computeSupplyStats } from './supply.js';
 import { $, createMultiSelect, skeletons, withProgress, toast, setBusy, shareText } from './ui.js';
 
 const PRIMARY = '#0f766e'; const GRID = '#e2e8f0'; const INK = '#475569';
+const HIDDEN_RED = '#dc2626';
+const catAxisId = (ch) => ch.options.indexAxis === 'y' ? 'y' : 'x';
+const isPie = (ch) => ['doughnut', 'pie'].includes(ch.config.type);
 let kind = 'month'; let msWard, msStatus, msDoctor; let charts = {}; let seq = 0; let current = null;
 
 // Chart.js (205 KB) loads only when the Statistics tab is first opened, so the register opens faster.
@@ -15,6 +18,15 @@ let chartLoad = null;
 function configureChart() {
   Chart.defaults.font.family = "'Inter', system-ui, sans-serif"; Chart.defaults.font.size = 12; Chart.defaults.color = INK;
   Chart.defaults.plugins.tooltip.padding = 10; Chart.defaults.plugins.tooltip.cornerRadius = 8; Chart.defaults.plugins.tooltip.backgroundColor = '#0f172a';
+  { const gl = Chart.defaults.plugins.legend.labels.generateLabels; // a hidden item is struck through in red
+    Chart.defaults.plugins.legend.labels.generateLabels = (ch) => gl(ch).map(it => it.hidden ? { ...it, fontColor: HIDDEN_RED } : it); }
+  { const base = Chart.defaults.scale.ticks.color; Chart.defaults.scale.ticks.color = (ctx, o) => { const ch = ctx.chart; return ch.$off && ch.$off.has(ctx.index) && ctx.scale.id === catAxisId(ch) ? HIDDEN_RED : (typeof base === 'function' ? base(ctx, o) : (base || INK)); }; }
+  Chart.register({ id: 'hiddenCats', afterDraw(ch) {
+    { const lg = ch.legend; if (lg && lg.legendItems && lg.legendHitBoxes) { const c = ch.ctx; c.save(); c.strokeStyle = HIDDEN_RED; c.lineWidth = 3; lg.legendItems.forEach((it, k) => { const b = lg.legendHitBoxes[k]; if (!it.hidden || !b) return; c.beginPath(); c.moveTo(b.left, b.top + b.height / 2); c.lineTo(b.left + b.width, b.top + b.height / 2); c.stroke(); }); c.restore(); } }
+    if (!ch.$off || !ch.$off.size) return; const id = catAxisId(ch); const sc = ch.scales[id]; if (!sc) return; const a = ch.chartArea; const c = ch.ctx;
+    c.save(); c.strokeStyle = HIDDEN_RED; c.lineWidth = 2; c.setLineDash([6, 4]);
+    ch.$off.forEach(i => { const t = sc.getPixelForValue(i); c.beginPath(); if (id === 'x') { c.moveTo(t, a.top); c.lineTo(t, a.bottom); } else { c.moveTo(a.left, t); c.lineTo(a.right, t); } c.stroke(); });
+    c.restore(); } });
   Chart.defaults.plugins.legend.labels.usePointStyle = true; Chart.defaults.plugins.legend.labels.boxWidth = 8; Chart.defaults.plugins.legend.labels.padding = 14;
 }
 function loadChart() {
@@ -95,7 +107,7 @@ function renderAll(r, m, pm, trend, filters, q, excluded) {
 
   // Culture results: timing x result, and organisms
   const resKeys = ['growth', 'no_growth', 'contaminated']; const tKeys = ['before', 'after', 'unknown'];
-  $('resLegend').innerHTML = resKeys.map(k => `<span class="lg"><i style="background:${CULTURE_RESULTS[k].color}"></i>${esc(CULTURE_RESULTS[k].label)}</span>`).join('');
+  $('resLegend').innerHTML = resKeys.map(k => `<span class="lg" role="button" tabindex="0" title="Click to hide or show"><i style="background:${CULTURE_RESULTS[k].color}"></i>${esc(CULTURE_RESULTS[k].label)}</span>`).join('');
   const ciText = (p) => p.n ? `${(p.rate * 100).toFixed(0)}% (95% CI ${(p.ci.low * 100).toFixed(0)}–${(p.ci.high * 100).toFixed(0)}%, n=${p.n})${p.n < MIN_N ? ' · small number' : ''}` : 'no results';
   const tot = (t) => resKeys.reduce((a, k) => a + C.byTiming[t][k], 0);
   const segLabels = { id: 'segLabels', afterDatasetsDraw(ch) {
@@ -113,7 +125,7 @@ function renderAll(r, m, pm, trend, filters, q, excluded) {
     if (!sb) { sb = document.createElement('button'); sb.type = 'button'; sb.className = 'btn btn-sm btn-outline-secondary show-all mt-2'; card.querySelector('.chart-table').before(sb); }
     sb.classList.toggle('d-none', list.length <= 10); sb.textContent = all ? 'Show top 10' : `Show all (${list.length})`; sb.onclick = () => { showAll.ch_organisms = !showAll.ch_organisms; const c = current; renderAll(c.r, c.m, c.pm, c.trend, c.filters, c.q, c.excluded); Object.values(charts).forEach(x => x.resize()); };
     $('box_orgs').style.height = Math.max(240, rows.length * 34 + 40) + 'px';
-    $('orgLegend').innerHTML = tKeys.map(k => `<span class="lg"><i style="background:${TIMING_META[k].color}"></i>${esc(TIMING_META[k].label)}</span>`).join('');
+    $('orgLegend').innerHTML = tKeys.map(k => `<span class="lg" role="button" tabindex="0" title="Click to hide or show"><i style="background:${TIMING_META[k].color}"></i>${esc(TIMING_META[k].label)}</span>`).join('');
     const bo = barOpts(true); const orgTotal = list.reduce((a, o) => a + o.count, 0);
     drawChart('ch_organisms', { type: 'bar', data: { labels: rows.map(o => o.name), datasets: tKeys.map(k => ({ label: TIMING_META[k].label, data: rows.map(o => o[k]), backgroundColor: TIMING_META[k].color, borderColor: '#fff', borderWidth: 1, borderRadius: 2 })) },
       options: { ...bo, interaction: { mode: 'index', intersect: false }, scales: { x: { ...bo.scales.x, stacked: true }, y: { ...bo.scales.y, stacked: true } }, plugins: { legend: { display: false }, tooltip: { callbacks: { footer: (it) => `Total: ${rows[it[0].dataIndex].count} (${pctOf(rows[it[0].dataIndex].count, orgTotal)} of isolates)` } } } } },
@@ -124,7 +136,7 @@ function renderAll(r, m, pm, trend, filters, q, excluded) {
   const keys = ['before', 'after', 'unknown', 'not_sent'];
   const lastData = trend.series.reduce((a, s, i) => s.total > 0 ? i : a, trend.keys.length - 1);
   fitScroll('ch_trend', trend.keys.length, 40, lastData);
-  $('trendLegend').innerHTML = keys.map(k => `<span class="lg"><i style="background:${TIMING_META[k].color}"></i>${esc(TIMING_META[k].label)}</span>`).join('');
+  $('trendLegend').innerHTML = keys.map(k => `<span class="lg" role="button" tabindex="0" title="Click to hide or show"><i style="background:${TIMING_META[k].color}"></i>${esc(TIMING_META[k].label)}</span>`).join('');
   drawChart('ch_trend', { type: 'bar', data: { labels: lbl, datasets: keys.map(k => ({ label: TIMING_META[k].label, data: trend.series.map(s => s[k]), backgroundColor: TIMING_META[k].color, borderColor: '#fff', borderWidth: 1, borderRadius: 3, maxBarThickness: 40 })) },
     options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: false }, tooltip: { callbacks: { title: (i) => trend.keys[i[0].dataIndex], footer: (i) => `Total: ${trend.series[i[0].dataIndex].total}` } } }, scales: { x: { stacked: true, grid: { display: false }, ticks: { maxRotation: 0, autoSkip: false, font: { size: 11 } } }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, grid: { color: GRID }, border: { display: false } } } } },
     [['Period', ...keys.map(k => TIMING_META[k].label), 'Total'], ...trend.keys.map((k, i) => [k, ...keys.map(x => trend.series[i][x]), trend.series[i].total])], m.total > 0);
@@ -159,7 +171,7 @@ function renderAll(r, m, pm, trend, filters, q, excluded) {
     sb.classList.toggle('d-none', list.length <= 10); sb.textContent = all ? 'Show top 10' : `Show all (${list.length})`; sb.onclick = () => { showAll[id] = !showAll[id]; entityChart(id, boxId, list, label); }; $(boxId).style.height = Math.max(240, rows.length * 34 + 40) + 'px';
     const tk = ['before', 'after', 'unknown', 'not_sent']; const tv = (w, k) => k === 'not_sent' ? w.notSent : w[k];
     let lg = card.querySelector('.chart-legend'); if (!lg) { lg = document.createElement('div'); lg.className = 'chart-legend'; $(boxId).before(lg); }
-    lg.innerHTML = tk.map(k => `<span class="lg"><i style="background:${TIMING_META[k].color}"></i>${esc(TIMING_META[k].label)}</span>`).join('');
+    lg.innerHTML = tk.map(k => `<span class="lg" role="button" tabindex="0" title="Click to hide or show"><i style="background:${TIMING_META[k].color}"></i>${esc(TIMING_META[k].label)}</span>`).join('');
     const bo = barOpts(true);
     drawChart(id, { type: 'bar', data: { labels: rows.map(w => label(w.name)), datasets: tk.map(k => ({ label: TIMING_META[k].label, data: rows.map(w => tv(w, k)), backgroundColor: TIMING_META[k].color, borderColor: '#fff', borderWidth: 1, borderRadius: 2 })) },
       options: { ...bo, interaction: { mode: 'index', intersect: false }, scales: { x: { ...bo.scales.x, stacked: true }, y: { ...bo.scales.y, stacked: true } }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${c.raw}`, footer: (it) => { const w = rows[it[0].dataIndex]; return `Total: ${w.total}\nSample sent: ${pctOf(w.sent, w.total)}\nCulture before antibiotics: ${pctOf(w.before, w.before + w.after + w.notSent)}`; } } } } } },
@@ -298,7 +310,29 @@ function summaryText(c) {
   return [`MeroTrak - ${rangeLabel(r)}`, `Requests: ${fmtInt(m.total)} (${fmtInt(m.sent)} with a sample sent, ${pctCI(m.sent, m.total)})`, `Culture before antibiotics: ${pctCI(m.timing.before, m.known)}`, `Laboratory receipt rate: ${pctCI(m.byStatus.confirmed, m.answeredN)}`, `Median laboratory response: ${fmtHours(m.response.median)}`, `Pending: ${fmtInt(m.pending.n)} (${fmtInt(m.pending.overdue)} overdue)`, '', ...observations(c).map(t => '- ' + t)].join('\n');
 }
 
+// Click a legend item to hide it from the chart (and from the saved image); click again to show it.
+function toggleLegend(span) {
+  const card = span.closest('.chart-card'); const cv = card && card.querySelector('canvas'); const ch = cv && charts[cv.id]; if (!ch) return;
+  const i = [...span.parentElement.children].indexOf(span); if (i < 0 || i >= ch.data.datasets.length) return;
+  ch.setDatasetVisibility(i, !ch.isDatasetVisible(i)); ch.update(); span.classList.toggle('off', !ch.isDatasetVisible(i)); span.setAttribute('aria-pressed', String(!ch.isDatasetVisible(i)));
+}
+// Click a bar (or its label) to hide that category from the chart and the saved image; click its label again to show it.
+function toggleCategory(ch, i) {
+  ch.$off = ch.$off || new Set(); if (ch.$off.has(i)) ch.$off.delete(i); else ch.$off.add(i);
+  ch.data.datasets.forEach(d => { if (!d.$orig) d.$orig = [...d.data]; d.data = d.$orig.map((v, j) => ch.$off.has(j) ? null : v); }); ch.update();
+}
+function chartClick(e) {
+  const cv = e.target.closest && e.target.closest('.chart-card canvas'); const ch = cv && charts[cv.id]; if (!ch || isPie(ch)) return;
+  const pos = Chart.helpers.getRelativePosition(e, ch); const lg = ch.legend; if (lg && lg.options.display && pos.x >= lg.left && pos.x <= lg.right && pos.y >= lg.top && pos.y <= lg.bottom) return;
+  const sc = ch.scales[catAxisId(ch)]; if (!sc) return; const n = (ch.data.labels || []).length; let i = -1;
+  if (pos.x >= sc.left && pos.x <= sc.right && pos.y >= sc.top && pos.y <= sc.bottom) i = Math.round(sc.getValueForPixel(catAxisId(ch) === 'x' ? pos.x : pos.y));
+  else { const el = ch.getElementsAtEventForMode(e, 'nearest', { intersect: true }, false)[0]; if (el) i = el.index; }
+  if (i >= 0 && i < n && ch.data.datasets.length) toggleCategory(ch, i);
+}
 export function initStats() {
+  $('view-stats').addEventListener('click', chartClick);
+  $('view-stats').addEventListener('click', (e) => { const sp = e.target.closest('.chart-legend .lg'); if (sp) toggleLegend(sp); });
+  $('view-stats').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.chart-legend .lg')) { e.preventDefault(); toggleLegend(e.target); } });
   $('view-stats').addEventListener('click', (e) => { const b = e.target.closest('[data-img]'); if (b) withProgress(() => saveChartImage(b.closest('.img-dd').dataset.chart, b.dataset.img === 'table')).then(() => toast('Image saved (4K).')).catch(() => toast('The image could not be created.', false)); });
   const now = new Date(); $('s_month').value = localDateStr(now).slice(0, 7); $('s_month').max = $('s_month').value; $('sps_month').value = $('s_month').value; $('sps_month').max = $('s_month').value;
   $('sps_month').addEventListener('change', renderDispensing); $('spsRefresh').addEventListener('click', renderDispensing);
@@ -330,20 +364,28 @@ export function initStats() {
 const legendOf = (ch) => {
   const ds = ch.data.datasets || []; const col = (c) => Array.isArray(c) ? c[0] : (typeof c === 'string' ? c : '#64748b');
   const pie = ['doughnut', 'pie'].includes(ch.config.type) || (ds.length === 1 && Array.isArray(ds[0].backgroundColor));
-  if (pie && ds[0]) return (ch.data.labels || []).map((l, i) => ({ label: String(l), color: Array.isArray(ds[0].backgroundColor) ? ds[0].backgroundColor[i % ds[0].backgroundColor.length] : col(ds[0].backgroundColor) }));
-  return ds.length > 1 ? ds.filter(d => d.label && !/^_/.test(d.label)).map(d => ({ label: d.label, color: col(d.backgroundColor || d.borderColor) })) : [];
+  if (pie && ds[0]) return (ch.data.labels || []).map((l, i) => ({ label: String(l), color: Array.isArray(ds[0].backgroundColor) ? ds[0].backgroundColor[i % ds[0].backgroundColor.length] : col(ds[0].backgroundColor), hidden: !ch.getDataVisibility(i) })).filter(l => !l.hidden);
+  return ds.length > 1 ? ds.map((d, i) => ({ d, i })).filter(({ d, i }) => d.label && !/^_/.test(d.label) && ch.isDatasetVisible(i)).map(({ d }) => ({ label: d.label, color: col(d.backgroundColor || d.borderColor) })) : [];
 };
 export async function saveChartImage(id, withTable = false) {
   const ch = charts[id]; if (!ch) return;
   const W = 3840, PAD = 90; const card = $(id).closest('.chart-card'); const title = (card.querySelector('.chart-head h3') || {}).textContent || 'Chart';
   const cw = ch.canvas.clientWidth || ch.width; const k = (W - 2 * PAD) / cw; const prev = ch.options.devicePixelRatio; const prevAnim = ch.options.animation;
+  const offIdx = ch.$off && ch.$off.size && !isPie(ch) ? [...ch.$off].sort((a, b) => a - b) : []; const saved = offIdx.length ? { labels: ch.data.labels, sets: ch.data.datasets.map(d => d.data), off: ch.$off, bg: ch.data.datasets.map(d => d.backgroundColor) } : null; const offLabels = offIdx.map(i => String((saved ? saved.labels : [])[i]).toLowerCase());
+  if (saved) { const keep = (a) => a.filter((_, j) => !saved.off.has(j)); ch.$off = new Set(); ch.data.labels = keep(saved.labels); ch.data.datasets.forEach((d, k) => { d.data = keep(d.$orig || saved.sets[k]); if (Array.isArray(d.backgroundColor)) d.backgroundColor = keep(d.backgroundColor); }); }
   let img; ch.stop(); ch.options.animation = false; ch.options.devicePixelRatio = k; ch.resize(); ch.update('none');
   try {
     const src = ch.canvas; const own = !!(ch.options.plugins && ch.options.plugins.legend && ch.options.plugins.legend.display); const legend = own ? [] : legendOf(ch); const FS = 72, LS = 52;
     const probe = document.createElement('canvas').getContext('2d'); probe.font = `500 ${LS}px Inter, sans-serif`;
     let rows = legend.length ? 1 : 0; { let x = 0; legend.forEach(l => { const w = LS + 14 + probe.measureText(l.label).width + 60; if (x + w > W - 2 * PAD) { rows++; x = 0; } x += w; }); }
     const head = PAD + FS + 40 + (rows ? rows * (LS + 30) + 20 : 0);
-    const trs = withTable ? [...card.querySelectorAll('.chart-table table tr')].map(tr => [...tr.children].map(c => c.textContent.trim())) : []; const RH = 76, TF = 40; const tableH = trs.length ? trs.length * RH + 80 : 0;
+    let trs = withTable ? [...card.querySelectorAll('.chart-table table tr')].map(tr => [...tr.children].map(c => c.textContent.trim())) : [];
+    if (offLabels.length) trs = trs.filter((r, ri) => ri === 0 || !offLabels.includes(String(r[0]).toLowerCase()));
+    if (trs.length) { // leave hidden items out of the table too
+      const pie = ['doughnut', 'pie'].includes(ch.config.type); const low = (t) => String(t).toLowerCase();
+      const off = pie ? (ch.data.labels || []).filter((_, i) => !ch.getDataVisibility(i)).map(low) : ch.data.datasets.filter((_, i) => !ch.isDatasetVisible(i)).map(d => low(d.label || '')).filter(Boolean);
+      if (off.length) { if (pie) trs = trs.filter((r, ri) => ri === 0 || !off.includes(low(r[0]))); else { const drop = new Set(trs[0].map((h, ci) => ci > 0 && off.some(o => o === low(h) || o.startsWith(low(h) + ' ')) ? ci : -1).filter(ci => ci > 0)); trs = trs.map(r => r.filter((_, ci) => !drop.has(ci))); } }
+    } const RH = 76, TF = 40; const tableH = trs.length ? trs.length * RH + 80 : 0;
     const H = head + src.height + tableH + PAD;
     img = document.createElement('canvas'); img.width = W; img.height = H; const c = img.getContext('2d');
     c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H); c.textBaseline = 'top';
@@ -363,7 +405,8 @@ export async function saveChartImage(id, withTable = false) {
       });
       c.textAlign = 'left'; c.textBaseline = 'top';
     }
-  } finally { if (prev === undefined) delete ch.options.devicePixelRatio; else ch.options.devicePixelRatio = prev; ch.options.animation = prevAnim; ch.resize(); ch.update('none'); }
+  } finally { if (saved) { ch.$off = saved.off; ch.data.labels = saved.labels; ch.data.datasets.forEach((d, k) => { d.data = d.$orig ? d.$orig.map((v, j) => ch.$off.has(j) ? null : v) : saved.sets[k]; d.backgroundColor = saved.bg[k]; }); }
+    if (prev === undefined) delete ch.options.devicePixelRatio; else ch.options.devicePixelRatio = prev; ch.options.animation = prevAnim; ch.resize(); ch.update('none'); }
   const blob = await new Promise(res => img.toBlob(res, 'image/png'));
   const name = 'MeroTrak ' + title.replace(/[^A-Za-z0-9 ._-]+/g, ' ').replace(/\s+/g, ' ').trim() + ' 4K.png';
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
