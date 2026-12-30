@@ -72,6 +72,11 @@ const barOpts = (horizontal, extra = {}) => ({
 });
 const topN = (arr, n) => arr.length <= n ? arr : [...arr.slice(0, n), arr.slice(n).reduce((a, b) => ({ name: `Others (${arr.length - n})`, total: a.total + b.total, sent: a.sent + b.sent, before: a.before + b.before, after: a.after + b.after, unknown: a.unknown + b.unknown, notSent: a.notSent + b.notSent, received: a.received + b.received }), { name: '', total: 0, sent: 0, before: 0, after: 0, unknown: 0, notSent: 0, received: 0 })];
 const pctOf = (n, d) => d ? `${(n / d * 100).toFixed(0)}%` : '—';
+// every percentage in a table, report or summary carries its 95% Wilson confidence interval
+const ciOf = (k, n) => { const w = wilson(k, n); return w ? `${Math.round(w.low * 100)}\u2013${Math.round(w.high * 100)}%` : ''; };
+const pctCI = (k, n) => n ? `${pctOf(k, n)} (95% CI ${ciOf(k, n)})` : '\u2014';
+const ciSub = (k, n) => n ? `<span class="d-block">95% CI ${ciOf(k, n)}</span>` : '';
+const pcs = (k, n) => `${pctOf(k, n)}${n ? `<span class="ci" title="95% CI, n=${n}">${ciOf(k, n)}</span>` : ''}`;
 
 // ---------- render ----------
 function renderAll(r, m, pm, trend, filters, q, excluded) {
@@ -79,11 +84,11 @@ function renderAll(r, m, pm, trend, filters, q, excluded) {
   const R = m.rates, P = pm ? pm.rates : {}; const C = m.culture;
   $('kpiGrid').innerHTML = [
     kpi('Requests', fmtInt(m.total), `${fmtInt(m.sent)} with a sample sent`, compare ? delta(m.total, pm.total, 'count') : '', true),
-    kpi('Sample-sent rate', fmtPct(R.sentRate), `${fmtInt(m.sent)} of ${fmtInt(m.total)} requests`, compare ? delta(R.sentRate, P.sentRate, 'rate') : ''),
-    kpi('Culture before antibiotics', fmtPct(R.cultureBefore), `${fmtInt(m.timing.before)} of ${fmtInt(m.known)} with known timing${m.timing.unknown ? ` · ${fmtInt(m.timing.unknown)} unknown` : ''}`, compare ? delta(R.cultureBefore, P.cultureBefore, 'rate') : ''),
-    kpi('Culture positivity: before antibiotics', fmtPct(C.positivity.before.rate), C.positivity.before.n ? `${fmtInt(C.positivity.before.k)} growth of ${fmtInt(C.positivity.before.n)} results` : 'No results recorded'),
-    kpi('Culture positivity: after antibiotics', fmtPct(C.positivity.after.rate), C.positivity.after.n ? `${fmtInt(C.positivity.after.k)} growth of ${fmtInt(C.positivity.after.n)} results` : 'No results recorded'),
-    kpi('Laboratory receipt rate', fmtPct(R.receiptRate), `${fmtInt(m.byStatus.confirmed)} of ${fmtInt(m.answeredN)} results${m.byStatus.pending ? ` · ${fmtInt(m.byStatus.pending)} pending` : ''}`, compare ? delta(R.receiptRate, P.receiptRate, 'rate') : ''),
+    kpi('Sample-sent rate', fmtPct(R.sentRate), `${fmtInt(m.sent)} of ${fmtInt(m.total)} requests${ciSub(m.sent, m.total)}`, compare ? delta(R.sentRate, P.sentRate, 'rate') : ''),
+    kpi('Culture before antibiotics', fmtPct(R.cultureBefore), `${fmtInt(m.timing.before)} of ${fmtInt(m.known)} with known timing${ciSub(m.timing.before, m.known)}${m.timing.unknown ? ` · ${fmtInt(m.timing.unknown)} unknown` : ''}`, compare ? delta(R.cultureBefore, P.cultureBefore, 'rate') : ''),
+    kpi('Culture positivity: before antibiotics', fmtPct(C.positivity.before.rate), C.positivity.before.n ? `${fmtInt(C.positivity.before.k)} growth of ${fmtInt(C.positivity.before.n)} results${ciSub(C.positivity.before.k, C.positivity.before.n)}` : 'No results recorded'),
+    kpi('Culture positivity: after antibiotics', fmtPct(C.positivity.after.rate), C.positivity.after.n ? `${fmtInt(C.positivity.after.k)} growth of ${fmtInt(C.positivity.after.n)} results${ciSub(C.positivity.after.k, C.positivity.after.n)}` : 'No results recorded'),
+    kpi('Laboratory receipt rate', fmtPct(R.receiptRate), `${fmtInt(m.byStatus.confirmed)} of ${fmtInt(m.answeredN)} results${ciSub(m.byStatus.confirmed, m.answeredN)}${m.byStatus.pending ? ` · ${fmtInt(m.byStatus.pending)} pending` : ''}`, compare ? delta(R.receiptRate, P.receiptRate, 'rate') : ''),
     kpi('Median lab response', fmtHours(m.response.median), m.response.n ? `${fmtInt(m.response.n)} timed requests` : 'No timed requests', compare ? delta(m.response.median, pm.response.median, 'hours', false) : ''),
     kpi('Pending samples', fmtInt(m.pending.n), `${fmtInt(m.pending.overdue)} overdue (over ${m.pending.overdueHours >= 48 ? m.pending.overdueHours / 24 + ' days' : m.pending.overdueHours + ' h'})`)
   ].join('');
@@ -102,7 +107,7 @@ function renderAll(r, m, pm, trend, filters, q, excluded) {
     })); ctx.restore(); } };
   drawChart('ch_resultTiming', { type: 'bar', plugins: [segLabels], data: { labels: tKeys.map(k => TIMING_META[k].label), datasets: resKeys.map(k => ({ label: CULTURE_RESULTS[k].label, data: tKeys.map(t => C.byTiming[t][k]), backgroundColor: CULTURE_RESULTS[k].color, borderColor: '#fff', borderWidth: 1, borderRadius: 3, maxBarThickness: 56 })) },
     options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${c.raw} (${pctOf(c.raw, tot(tKeys[c.dataIndex]))})`, footer: (it) => 'Positivity: ' + ciText(C.positivity[tKeys[it[0].dataIndex]]) } } }, scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, grid: { color: GRID }, border: { display: false } } } } },
-    [['Sample timing', 'Growth', 'No growth', 'Contaminated', 'Positivity'], ...tKeys.map(t => [TIMING_META[t].label, ...resKeys.map(k => `${C.byTiming[t][k]} (${pctOf(C.byTiming[t][k], tot(t))})`), ciText(C.positivity[t])])], C.withResult > 0);
+    [['Sample timing', 'Growth', 'No growth', 'Contaminated', 'Positivity'], ...tKeys.map(t => [TIMING_META[t].label, ...resKeys.map(k => `${C.byTiming[t][k]} (${pctCI(C.byTiming[t][k], tot(t))})`), ciText(C.positivity[t])])], C.withResult > 0);
   { const all = !!showAll.ch_organisms; const list = C.organisms; const rows = all ? list : list.slice(0, 10);
     const card = $('ch_organisms').closest('.chart-card'); let sb = card.querySelector('.show-all');
     if (!sb) { sb = document.createElement('button'); sb.type = 'button'; sb.className = 'btn btn-sm btn-outline-secondary show-all mt-2'; card.querySelector('.chart-table').before(sb); }
@@ -112,7 +117,7 @@ function renderAll(r, m, pm, trend, filters, q, excluded) {
     const bo = barOpts(true); const orgTotal = list.reduce((a, o) => a + o.count, 0);
     drawChart('ch_organisms', { type: 'bar', data: { labels: rows.map(o => o.name), datasets: tKeys.map(k => ({ label: TIMING_META[k].label, data: rows.map(o => o[k]), backgroundColor: TIMING_META[k].color, borderColor: '#fff', borderWidth: 1, borderRadius: 2 })) },
       options: { ...bo, interaction: { mode: 'index', intersect: false }, scales: { x: { ...bo.scales.x, stacked: true }, y: { ...bo.scales.y, stacked: true } }, plugins: { legend: { display: false }, tooltip: { callbacks: { footer: (it) => `Total: ${rows[it[0].dataIndex].count} (${pctOf(rows[it[0].dataIndex].count, orgTotal)} of isolates)` } } } } },
-      [['Organism', 'Total', 'Share', 'Before', 'After', 'Unknown'], ...list.map(o => [o.name, o.count, pctOf(o.count, orgTotal), o.before, o.after, o.unknown])], list.length > 0); }
+      [['Organism', 'Total', 'Share', 'Before', 'After', 'Unknown'], ...list.map(o => [o.name, o.count, pctCI(o.count, orgTotal), o.before, o.after, o.unknown])], list.length > 0); }
 
   // Trend
   const lbl = trend.keys.map(k => trend.monthly ? new Date(k + '-01T00:00:00Z').toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' }) : k.slice(8) + '/' + k.slice(5, 7));
@@ -127,24 +132,24 @@ function renderAll(r, m, pm, trend, filters, q, excluded) {
   // Compliance
   drawChart('ch_compliance', { type: 'doughnut', data: { labels: keys.map(k => TIMING_META[k].label), datasets: [{ data: keys.map(k => m.timing[k]), backgroundColor: keys.map(k => TIMING_META[k].color), borderColor: '#fff', borderWidth: 2 }] },
     options: { responsive: true, maintainAspectRatio: false, cutout: '62%', plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: (c) => ` ${c.label}: ${c.raw} (${pctOf(c.raw, m.total)})` } } } } },
-    [['Category', 'Requests', 'Share'], ...keys.map(k => [TIMING_META[k].label, m.timing[k], pctOf(m.timing[k], m.total)])], m.total > 0);
+    [['Category', 'Requests', 'Share'], ...keys.map(k => [TIMING_META[k].label, m.timing[k], pctCI(m.timing[k], m.total)])], m.total > 0);
 
   // Outcomes among sent
   const oc = ['confirmed', 'rejected', 'failed_draw', 'failed_culture', 'pending'];
   drawChart('ch_outcomes', { type: 'bar', data: { labels: oc.map(s => STATUS_META[s].label), datasets: [{ data: oc.map(s => m.byStatus[s]), backgroundColor: oc.map(s => STATUS_META[s].color), borderRadius: 4 }] },
     options: { ...barOpts(true), plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${c.raw} samples (${pctOf(c.raw, m.sent)} of sent)` } } } } },
-    [['Outcome', 'Samples', 'Share of sent'], ...oc.map(s => [STATUS_META[s].label, m.byStatus[s], pctOf(m.byStatus[s], m.sent)])], m.sent > 0);
+    [['Outcome', 'Samples', 'Share of sent'], ...oc.map(s => [STATUS_META[s].label, m.byStatus[s], pctCI(m.byStatus[s], m.sent)])], m.sent > 0);
 
   // Reasons
   const rk = Object.keys(REASONS);
   drawChart('ch_reasons', { type: 'bar', data: { labels: rk.map(k => REASONS[k]), datasets: [{ data: rk.map(k => m.reasons[k]), backgroundColor: PRIMARY, borderRadius: 4 }] },
     options: { ...barOpts(true), plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${c.raw} requests (${pctOf(c.raw, m.notSent)} of not sent)` } } } } },
-    [['Reason', 'Requests', 'Share of not sent'], ...rk.map(k => [REASONS[k], m.reasons[k], pctOf(m.reasons[k], m.notSent)])], m.notSent > 0);
+    [['Reason', 'Requests', 'Share of not sent'], ...rk.map(k => [REASONS[k], m.reasons[k], pctCI(m.reasons[k], m.notSent)])], m.notSent > 0);
 
   // Laboratory problem reasons
   const lrKeys = Object.keys(m.labReasons).sort((a, b) => m.labReasons[b] - m.labReasons[a]); const lrName = (k) => k === 'unspecified' ? 'Not specified' : labReasonLabel(k); const lrTotal = lrKeys.reduce((a, k) => a + m.labReasons[k], 0);
   drawChart('ch_labReasons', { type: 'bar', data: { labels: lrKeys.map(lrName), datasets: [{ data: lrKeys.map(k => m.labReasons[k]), backgroundColor: PRIMARY, borderRadius: 4 }] }, options: { ...barOpts(true), plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${c.raw} samples (${pctOf(c.raw, lrTotal)})` } } } } },
-    [['Reason', 'Samples', 'Share'], ...lrKeys.map(k => [lrName(k), m.labReasons[k], pctOf(m.labReasons[k], lrTotal)])], lrTotal > 0);
+    [['Reason', 'Samples', 'Share'], ...lrKeys.map(k => [lrName(k), m.labReasons[k], pctCI(m.labReasons[k], lrTotal)])], lrTotal > 0);
 
   // Wards / physicians
   const entityChart = (id, boxId, list, label) => {
@@ -158,7 +163,7 @@ function renderAll(r, m, pm, trend, filters, q, excluded) {
     const bo = barOpts(true);
     drawChart(id, { type: 'bar', data: { labels: rows.map(w => label(w.name)), datasets: tk.map(k => ({ label: TIMING_META[k].label, data: rows.map(w => tv(w, k)), backgroundColor: TIMING_META[k].color, borderColor: '#fff', borderWidth: 1, borderRadius: 2 })) },
       options: { ...bo, interaction: { mode: 'index', intersect: false }, scales: { x: { ...bo.scales.x, stacked: true }, y: { ...bo.scales.y, stacked: true } }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${c.raw}`, footer: (it) => { const w = rows[it[0].dataIndex]; return `Total: ${w.total}\nSample sent: ${pctOf(w.sent, w.total)}\nCulture before antibiotics: ${pctOf(w.before, w.before + w.after + w.notSent)}`; } } } } } },
-      [['Name', 'Requests', 'Before', 'After', 'Unknown', 'Not sent', 'Sample sent', 'Culture before antibiotics'], ...list.map(w => [label(w.name), w.total, w.before, w.after, w.unknown, w.notSent, pctOf(w.sent, w.total), pctOf(w.before, w.before + w.after + w.notSent)])], list.length > 0);
+      [['Name', 'Requests', 'Before', 'After', 'Unknown', 'Not sent', 'Sample sent', 'Culture before antibiotics'], ...list.map(w => [label(w.name), w.total, w.before, w.after, w.unknown, w.notSent, pctCI(w.sent, w.total), pctCI(w.before, w.before + w.after + w.notSent)])], list.length > 0);
   };
   entityChart('ch_wards', 'box_wards', m.wards, wardLabel);
   if (hasPerm('adminStats')) entityChart('ch_doctors', 'box_doctors', m.doctors, drName);
@@ -181,8 +186,8 @@ function renderAll(r, m, pm, trend, filters, q, excluded) {
 
   // Tables
   const tbl = (rows, nameFn, rtl) => `<thead><tr><th>${rtl ? 'Physician' : 'Ward'}</th><th>Requests</th><th>Sent</th><th>Culture before</th><th class="hide-sm">Received</th><th class="hide-sm">Not sent</th></tr></thead><tbody>` +
-    (rows.length ? rows.slice(0, 60).map(w => { const known = w.before + w.after + w.notSent; const ci = wilson(w.before, known); const low = w.total < MIN_N; const resolved = w.received + w.rejected + w.failed;
-      return `<tr class="${low ? 'low-n' : ''}" ${low ? `title="Fewer than ${MIN_N} requests: read the rates with caution"` : ''}><td class="${rtl ? 'rtl' : ''}">${esc(nameFn(w.name))}</td><td>${w.total}</td><td>${pctOf(w.sent, w.total)}</td><td>${pctOf(w.before, known)}${ci ? `<span class="ci" title="95% interval, n=${known}">${(ci.low * 100).toFixed(0)}–${(ci.high * 100).toFixed(0)}%</span>` : ''}</td><td class="hide-sm">${pctOf(w.received, resolved)}</td><td class="hide-sm">${pctOf(w.notSent, w.total)}</td></tr>`; }).join('') : '<tr><td colspan="6" class="text-center text-muted">No data</td></tr>') + '</tbody>';
+    (rows.length ? rows.slice(0, 60).map(w => { const known = w.before + w.after + w.notSent; const low = w.total < MIN_N; const resolved = w.received + w.rejected + w.failed;
+      return `<tr class="${low ? 'low-n' : ''}" ${low ? `title="Fewer than ${MIN_N} requests: read the rates with caution"` : ''}><td class="${rtl ? 'rtl' : ''}">${esc(nameFn(w.name))}</td><td>${w.total}</td><td>${pcs(w.sent, w.total)}</td><td>${pcs(w.before, known)}</td><td class="hide-sm">${pcs(w.received, resolved)}</td><td class="hide-sm">${pcs(w.notSent, w.total)}</td></tr>`; }).join('') : '<tr><td colspan="6" class="text-center text-muted">No data</td></tr>') + '</tbody>';
   $('tblWards').innerHTML = tbl(m.wards, wardLabel, false);
   if (hasPerm('adminStats')) $('tblDoctors').innerHTML = tbl(m.doctors, drName, true);
 
@@ -198,13 +203,13 @@ function renderAll(r, m, pm, trend, filters, q, excluded) {
     'Pending: samples sent that still await a laboratory status. Overdue: waiting longer than the chosen threshold.',
     'Not sent: requests where no culture sample was sent, whatever the reason.',
     'Service gap: requests where no sample was sent because the culture service was unavailable.',
-    '95% CI (Wilson confidence interval) shown under each ward or physician rate. Rows with fewer than ' + MIN_N + ' requests are greyed because small numbers give unstable rates.',
+    '95% CI (Wilson confidence interval) is shown with every percentage in the tables, report and summary. Rows with fewer than ' + MIN_N + ' requests are greyed because small numbers give unstable rates.',
     'Comparison: previous calendar month or year, or the equal-length period just before a custom range.'
   ].map(t => `<li>${esc(t)}</li>`).join('');
 
   const flag = (n) => n ? ' flag' : '';
   $('qualityList').innerHTML = [
-    ['Sent samples with unknown timing', `${fmtInt(q.unknownTiming)} of ${fmtInt(q.sentN)} (${pctOf(q.unknownTiming, q.sentN)})`, q.unknownTiming],
+    ['Sent samples with unknown timing', `${fmtInt(q.unknownTiming)} of ${fmtInt(q.sentN)} (${pctCI(q.unknownTiming, q.sentN)})`, q.unknownTiming],
     ['Laboratory results without a recorded time', `${fmtInt(q.untimedAnswers)} of ${fmtInt(q.answeredN)}`, q.untimedAnswers],
     ['"Other" given as the reason for no sample', `${fmtInt(q.otherReason)} of ${fmtInt(q.notSentN)}`, q.otherReason],
     ['Requests without a ward', fmtInt(q.unspecifiedWard), q.unspecifiedWard],
@@ -253,11 +258,11 @@ export const statsRange = () => currentRange();
 // ---------- report and summary (everything computed from the loaded data) ----------
 function observations(c) {
   const { m, pm, q } = c; const out = []; const R = m.rates;
-  if (R.cultureBefore != null) out.push(`Culture before antibiotics: ${fmtPct(R.cultureBefore)} (${fmtInt(m.timing.before)} of ${fmtInt(m.known)} requests with known timing).`);
+  if (R.cultureBefore != null) out.push(`Culture before antibiotics: ${pctCI(m.timing.before, m.known)} (${fmtInt(m.timing.before)} of ${fmtInt(m.known)} requests with known timing).`);
   if (m.timing.unknown && R.cultureBeforeWorst != null) out.push(`${fmtInt(m.timing.unknown)} sent samples have unknown timing; counting them all as late or all as early, the rate would lie between ${fmtPct(R.cultureBeforeWorst)} and ${fmtPct(R.cultureBeforeBest)} of all requests.`);
   if (pm && R.cultureBefore != null && pm.rates.cultureBefore != null) { const d = (R.cultureBefore - pm.rates.cultureBefore) * 100; out.push(`Culture before antibiotics ${Math.abs(d) < 0.05 ? 'did not change' : (d > 0 ? 'rose by ' : 'fell by ') + Math.abs(d).toFixed(1) + ' percentage points'} compared with the previous period.`); }
   const eligible = m.wards.filter(w => w.total >= MIN_N && (w.before + w.after + w.notSent) > 0).map(w => ({ ...w, rate: w.before / (w.before + w.after + w.notSent) })).sort((a, b) => a.rate - b.rate);
-  if (eligible.length && R.cultureBefore != null && eligible[0].rate < R.cultureBefore) out.push(`Lowest culture-before rate among wards with ${MIN_N}+ requests: ${wardLabel(eligible[0].name)} at ${fmtPct(eligible[0].rate)} (${fmtInt(eligible[0].total)} requests).`);
+  if (eligible.length && R.cultureBefore != null && eligible[0].rate < R.cultureBefore) out.push(`Lowest culture-before rate among wards with ${MIN_N}+ requests: ${wardLabel(eligible[0].name)} at ${pctCI(eligible[0].before, eligible[0].before + eligible[0].after + eligible[0].notSent)} (${fmtInt(eligible[0].total)} requests).`);
   const topReason = Object.entries(m.reasons).sort((a, b) => b[1] - a[1])[0]; if (topReason && topReason[1] > 0) out.push(`Most common reason for no sample: ${REASONS[topReason[0]]} (${fmtInt(topReason[1])} of ${fmtInt(m.notSent)} not sent).`);
   if (m.pending.overdue) out.push(`${fmtInt(m.pending.overdue)} pending sample(s) have waited longer than the overdue limit.`);
   const lr = Object.entries(m.labReasons).sort((a, b) => b[1] - a[1])[0]; if (lr && lr[0] !== 'unspecified') out.push(`Most common laboratory problem: ${labReasonLabel(lr[0])} (${fmtInt(lr[1])}).`);
@@ -272,13 +277,13 @@ function reportHtml(c) {
   const { r, m, pm, q } = c; const R = m.rates; const P = pm ? pm.rates : {}; const cmp = (cur, prev, mode) => pm && cur != null && prev != null ? ` <span>${mode === 'rate' ? `${(cur - prev) * 100 >= 0 ? '+' : ''}${((cur - prev) * 100).toFixed(1)} pp` : `${cur - prev >= 0 ? '+' : ''}${fmtInt(cur - prev)}`} vs previous</span>` : '';
   const kp = (label, value, sub, extra = '') => `<div class="rp-kpi"><span>${esc(label)}</span><b>${value}</b><span>${sub}</span>${extra}</div>`;
   const img = charts.ch_trend ? `<img alt="Requests over time" src="${charts.ch_trend.toBase64Image('image/png', 1)}"><p class="small">${['before', 'after', 'unknown', 'not_sent'].map(k => esc(TIMING_META[k].label)).join(' · ')}</p>` : '';
-  const rows = m.wards.slice(0, 15).map(w => { const known = w.before + w.after + w.notSent; return `<tr><td>${esc(wardLabel(w.name))}</td><td>${w.total}</td><td>${pctOf(w.sent, w.total)}</td><td>${pctOf(w.before, known)}</td><td>${pctOf(w.received, w.received + w.rejected + w.failed)}</td><td>${w.total < MIN_N ? 'small n' : ''}</td></tr>`; }).join('');
+  const rows = m.wards.slice(0, 15).map(w => { const known = w.before + w.after + w.notSent; return `<tr><td>${esc(wardLabel(w.name))}</td><td>${w.total}</td><td>${pctCI(w.sent, w.total)}</td><td>${pctCI(w.before, known)}</td><td>${pctCI(w.received, w.received + w.rejected + w.failed)}</td><td>${w.total < MIN_N ? 'small n' : ''}</td></tr>`; }).join('');
   return `<h1>MeroTrak monthly report</h1><div class="rp-meta">Period: ${esc(rangeLabel(r))} · ${esc(filterText(c.filters))} · Generated ${esc(fmtDateTime(new Date()))}</div>
   <h2>Key figures</h2><div class="rp-kpis">
     ${kp('Requests', fmtInt(m.total), `${fmtInt(m.sent)} with a sample sent`, cmp(m.total, pm && pm.total, 'count'))}
-    ${kp('Sample-sent rate', fmtPct(R.sentRate), `${fmtInt(m.sent)} of ${fmtInt(m.total)}`, cmp(R.sentRate, P.sentRate, 'rate'))}
-    ${kp('Culture before antibiotics', fmtPct(R.cultureBefore), `${fmtInt(m.timing.before)} of ${fmtInt(m.known)} known`, cmp(R.cultureBefore, P.cultureBefore, 'rate'))}
-    ${kp('Laboratory receipt rate', fmtPct(R.receiptRate), `${fmtInt(m.byStatus.confirmed)} of ${fmtInt(m.answeredN)} results`, cmp(R.receiptRate, P.receiptRate, 'rate'))}
+    ${kp('Sample-sent rate', fmtPct(R.sentRate), `${fmtInt(m.sent)} of ${fmtInt(m.total)}${ciSub(m.sent, m.total)}`, cmp(R.sentRate, P.sentRate, 'rate'))}
+    ${kp('Culture before antibiotics', fmtPct(R.cultureBefore), `${fmtInt(m.timing.before)} of ${fmtInt(m.known)} known${ciSub(m.timing.before, m.known)}`, cmp(R.cultureBefore, P.cultureBefore, 'rate'))}
+    ${kp('Laboratory receipt rate', fmtPct(R.receiptRate), `${fmtInt(m.byStatus.confirmed)} of ${fmtInt(m.answeredN)} results${ciSub(m.byStatus.confirmed, m.answeredN)}`, cmp(R.receiptRate, P.receiptRate, 'rate'))}
     ${kp('Median laboratory response', fmtHours(m.response.median), m.response.n ? `${fmtInt(m.response.n)} timed requests` : 'No timed requests')}
     ${kp('Pending samples', fmtInt(m.pending.n), `${fmtInt(m.pending.overdue)} overdue`)}
   </div>
@@ -286,11 +291,11 @@ function reportHtml(c) {
   <h2>Wards</h2><table><thead><tr><th>Ward</th><th>Requests</th><th>Sent</th><th>Culture before</th><th>Received</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="6">No data</td></tr>'}</tbody></table>
   <h2>Key observations</h2><ul>${observations(c).map(t => `<li>${esc(t)}</li>`).join('')}</ul>
   <h2>Data quality</h2><ul>${[...$('qualityList').children].map(li => `<li>${esc(li.children[0].textContent + ': ' + li.children[1].textContent)}</li>`).join('')}</ul>
-  <div class="rp-foot">Definitions: culture before antibiotics = samples sent before the first dose ÷ requests with known timing (sent before, sent after, not sent). Receipt rate = received ÷ samples with a laboratory result. Rates from fewer than ${MIN_N} requests are marked "small n". Figures come from the records loaded at the time of generation; deleted requests are excluded and archived requests are included. This report contains no patient names.</div>`;
+  <div class="rp-foot">Definitions: culture before antibiotics = samples sent before the first dose ÷ requests with known timing (sent before, sent after, not sent). Receipt rate = received ÷ samples with a laboratory result. Rates from fewer than ${MIN_N} requests are marked "small n". Every percentage is followed by its 95% Wilson confidence interval. Figures come from the records loaded at the time of generation; deleted requests are excluded and archived requests are included. This report contains no patient names.</div>`;
 }
 function summaryText(c) {
   const { r, m } = c; const R = m.rates;
-  return [`MeroTrak - ${rangeLabel(r)}`, `Requests: ${fmtInt(m.total)} (${fmtInt(m.sent)} with a sample sent, ${fmtPct(R.sentRate)})`, `Culture before antibiotics: ${fmtPct(R.cultureBefore)}`, `Laboratory receipt rate: ${fmtPct(R.receiptRate)}`, `Median laboratory response: ${fmtHours(m.response.median)}`, `Pending: ${fmtInt(m.pending.n)} (${fmtInt(m.pending.overdue)} overdue)`, '', ...observations(c).map(t => '- ' + t)].join('\n');
+  return [`MeroTrak - ${rangeLabel(r)}`, `Requests: ${fmtInt(m.total)} (${fmtInt(m.sent)} with a sample sent, ${pctCI(m.sent, m.total)})`, `Culture before antibiotics: ${pctCI(m.timing.before, m.known)}`, `Laboratory receipt rate: ${pctCI(m.byStatus.confirmed, m.answeredN)}`, `Median laboratory response: ${fmtHours(m.response.median)}`, `Pending: ${fmtInt(m.pending.n)} (${fmtInt(m.pending.overdue)} overdue)`, '', ...observations(c).map(t => '- ' + t)].join('\n');
 }
 
 export function initStats() {
@@ -416,13 +421,13 @@ export async function renderDispensing() {
   // course, age
   drawSp('ch_sp_course', { type: 'bar', data: { labels: s.course.map(c => c[0]), datasets: [{ data: s.course.map(c => c[1]), backgroundColor: PRIMARY, borderRadius: 4 }] }, options: vOpts(), plugins: [endLabels(v => String(v))] }, [['Days on meropenem', 'Patients'], ...s.course.map(c => [c[0], c[1]])], true);
   boxH('ch_sp_age', s.ageList.length);
-  drawSp('ch_sp_age', { type: 'bar', data: { labels: s.ageList.map(a => a[0]), datasets: [{ data: s.ageList.map(a => a[1]), backgroundColor: PRIMARY, borderRadius: 4 }] }, options: hOpts(), plugins: [endLabels(v => String(v))] }, [['Age group', 'Patients', 'Share'], ...s.ageList.map(a => [a[0], a[1], pctOf(a[1], s.n)])], s.ageList.length > 0);
+  drawSp('ch_sp_age', { type: 'bar', data: { labels: s.ageList.map(a => a[0]), datasets: [{ data: s.ageList.map(a => a[1]), backgroundColor: PRIMARY, borderRadius: 4 }] }, options: hOpts(), plugins: [endLabels(v => String(v))] }, [['Age group', 'Patients', 'Share'], ...s.ageList.map(a => [a[0], a[1], pctCI(a[1], s.n)])], s.ageList.length > 0);
   // compliance
   const cin = (k) => { const w = wilson(k, s.n); return w ? `95% CI ${Math.round(w.low * 100)}\u2013${Math.round(w.high * 100)}%` : ''; };
   const small = s.n < MIN_N ? ' \u00b7 small number' : '';
   drawSp('ch_sp_comp', { type: 'bar', data: { labels: s.compliance.map(c => c[0]), datasets: [{ data: s.compliance.map(c => Math.round(c[1] / s.n * 1000) / 10), backgroundColor: [PRIMARY, PRIMARY, AMBER], borderRadius: 4 }] },
     options: { ...hOpts(), scales: { x: { beginAtZero: true, max: 100, ticks: { callback: (v) => v + '%' }, grid: { color: GRID }, border: { display: false } }, y: { grid: { display: false }, ticks: { autoSkip: false } } }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${s.compliance[c.dataIndex][1]} of ${s.n} patients (${c.raw}%, ${cin(s.compliance[c.dataIndex][1])})` } } } }, plugins: [endLabels((v, i) => `${s.compliance[i][1]} of ${s.n}`)] },
-    [['Item', 'Patients', 'Share', '95% CI'], ...s.compliance.map(c => [c[0], `${c[1]} of ${s.n}`, pctOf(c[1], s.n), cin(c[1]) + small])], true);
+    [['Item', 'Patients', 'Share'], ...s.compliance.map(c => [c[0], `${c[1]} of ${s.n}`, pctCI(c[1], s.n) + small])], true);
   // prescribed vs dispensed
   const mgs = [['Prescribed', Math.round(s.waste.prescribed), PRIMARY], ['Dispensed', Math.round(s.waste.dispensed), '#0369a1'], ['Potential unused', Math.round(s.waste.waste), RED]];
   drawSp('ch_sp_waste', { type: 'bar', data: { labels: mgs.map(m => m[0]), datasets: [{ data: mgs.map(m => m[1]), backgroundColor: mgs.map(m => m[2]), borderRadius: 4 }] }, options: { ...vOpts(), scales: { y: { beginAtZero: true, ticks: { callback: (v) => fmtInt(v) + ' mg' }, grid: { color: GRID }, border: { display: false } }, x: { grid: { display: false } } }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${fmtInt(c.raw)} mg` } } } }, plugins: [endLabels(v => fmtInt(v))] },
@@ -437,7 +442,7 @@ export async function renderDispensing() {
     if (l.without.length) notes.push(`Dispensed without a register request (${l.without.length}): ${l.without.slice(0, 15).join(' \u00b7 ')}${l.without.length > 15 ? ' ...' : ''}`); }
   else { linkRows = []; notes.push('The register data for this month is not loaded, so the link with the register cannot be shown.'); }
   boxH('ch_sp_link', Math.max(linkRows.length, 3));
-  drawSp('ch_sp_link', { type: 'bar', data: { labels: linkRows.map(r => r[0]), datasets: [{ data: linkRows.map(r => r[1]), backgroundColor: [PRIMARY, '#0369a1', '#0d9488', '#7c3aed'], borderRadius: 4 }] }, options: hOpts(), plugins: [endLabels(v => String(v))] }, [['Step', 'Patients', 'Share of dispensed'], ...linkRows.map(r => [r[0], r[1], pctOf(r[1], s.n)])], linkRows.length > 0);
+  drawSp('ch_sp_link', { type: 'bar', data: { labels: linkRows.map(r => r[0]), datasets: [{ data: linkRows.map(r => r[1]), backgroundColor: [PRIMARY, '#0369a1', '#0d9488', '#7c3aed'], borderRadius: 4 }] }, options: hOpts(), plugins: [endLabels(v => String(v))] }, [['Step', 'Patients', 'Share of dispensed'], ...linkRows.map(r => [r[0], r[1], pctCI(r[1], s.n)])], linkRows.length > 0);
   // diagnoses and regimens
   boxH('ch_sp_dx', s.dx.length);
   drawSp('ch_sp_dx', { type: 'bar', data: { labels: s.dx.map(d => d[0]), datasets: [{ data: s.dx.map(d => d[1]), backgroundColor: PRIMARY, borderRadius: 4 }] }, options: hOpts(), plugins: [endLabels(v => String(v))] }, [['Diagnosis', 'Patients'], ...s.dx.map(d => [d[0], d[1]])], s.dx.length > 0);

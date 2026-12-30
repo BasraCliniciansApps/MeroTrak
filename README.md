@@ -101,3 +101,5 @@ Stored values are never renamed. Legacy values (Arabic ward names, service-gap l
 Admin-only charts in the Statistics tab (month picker): consumption trend, average stay on meropenem per ward, course length, age groups, compliance, prescribed vs dispensed, weekday, register link, diagnoses, regimens. Each chart can be saved as a 4K image.
 
 Dispensing statistics notes: course length counts the whole unbroken course across neighbouring months; days of therapy (DOT) count each patient-day once; median age with IQR; percentages carry a 95% CI and a small-number warning.
+
+Every percentage in the Statistics tables, report and share summary is followed by its 95% Wilson confidence interval.
