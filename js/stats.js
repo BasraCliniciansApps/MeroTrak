@@ -373,12 +373,16 @@ export async function saveChartImage(id, withTable = false) {
   const cw = ch.canvas.clientWidth || ch.width; const k = (W - 2 * PAD) / cw; const prev = ch.options.devicePixelRatio; const prevAnim = ch.options.animation;
   const offIdx = ch.$off && ch.$off.size && !isPie(ch) ? [...ch.$off].sort((a, b) => a - b) : []; const saved = offIdx.length ? { labels: ch.data.labels, sets: ch.data.datasets.map(d => d.data), off: ch.$off, bg: ch.data.datasets.map(d => d.backgroundColor) } : null; const offLabels = offIdx.map(i => String((saved ? saved.labels : [])[i]).toLowerCase());
   if (saved) { const keep = (a) => a.filter((_, j) => !saved.off.has(j)); ch.$off = new Set(); ch.data.labels = keep(saved.labels); ch.data.datasets.forEach((d, k) => { d.data = keep(d.$orig || saved.sets[k]); if (Array.isArray(d.backgroundColor)) d.backgroundColor = keep(d.backgroundColor); }); }
+  const periodOf = () => { if (id.startsWith('ch_sp_')) { const ym = $('sps_month').value; if (!ym) return ''; return id === 'ch_sp_trend' ? `12 months up to ${monthLabel(ym)}` : monthLabel(ym); } return current ? rangeLabel(current.r) : ''; };
+  const period = periodOf(); const subH = period ? 70 : 0;
+  const lgl = ch.options.plugins && ch.options.plugins.legend && ch.options.plugins.legend.display ? ch.options.plugins.legend.labels : null; const prevFilter = lgl ? lgl.filter : undefined;
+  if (lgl) lgl.filter = (item) => !item.hidden; // hidden items leave the saved image, legend included
   let img; ch.stop(); ch.options.animation = false; ch.options.devicePixelRatio = k; ch.resize(); ch.update('none');
   try {
     const src = ch.canvas; const own = !!(ch.options.plugins && ch.options.plugins.legend && ch.options.plugins.legend.display); const legend = own ? [] : legendOf(ch); const FS = 72, LS = 52;
     const probe = document.createElement('canvas').getContext('2d'); probe.font = `500 ${LS}px Inter, sans-serif`;
     let rows = legend.length ? 1 : 0; { let x = 0; legend.forEach(l => { const w = LS + 14 + probe.measureText(l.label).width + 60; if (x + w > W - 2 * PAD) { rows++; x = 0; } x += w; }); }
-    const head = PAD + FS + 40 + (rows ? rows * (LS + 30) + 20 : 0);
+    const head = PAD + FS + 40 + subH + (rows ? rows * (LS + 30) + 20 : 0);
     let trs = withTable ? [...card.querySelectorAll('.chart-table table tr')].map(tr => [...tr.children].map(c => c.textContent.trim())) : [];
     if (offLabels.length) trs = trs.filter((r, ri) => ri === 0 || !offLabels.includes(String(r[0]).toLowerCase()));
     if (trs.length) { // leave hidden items out of the table too
@@ -390,7 +394,8 @@ export async function saveChartImage(id, withTable = false) {
     img = document.createElement('canvas'); img.width = W; img.height = H; const c = img.getContext('2d');
     c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H); c.textBaseline = 'top';
     c.fillStyle = '#0f172a'; c.font = `700 ${FS}px Inter, sans-serif`; c.fillText(title, PAD, PAD);
-    let x = PAD, y = PAD + FS + 40; c.font = `500 ${LS}px Inter, sans-serif`;
+    if (period) { c.fillStyle = '#475569'; c.font = `500 52px Inter, sans-serif`; c.fillText('Data: ' + period, PAD, PAD + FS + 22); }
+    let x = PAD, y = PAD + FS + 40 + subH; c.fillStyle = '#334155'; c.font = `500 ${LS}px Inter, sans-serif`;
     legend.forEach(l => { const w = LS + 14 + c.measureText(l.label).width + 60; if (x + w > W - PAD && x > PAD) { x = PAD; y += LS + 30; } c.fillStyle = l.color; c.fillRect(x, y + 3, LS - 6, LS - 6); c.fillStyle = '#334155'; c.fillText(l.label, x + LS + 8, y); x += w; });
     c.drawImage(src, PAD, head, src.width, src.height);
     if (trs.length) {
@@ -405,10 +410,11 @@ export async function saveChartImage(id, withTable = false) {
       });
       c.textAlign = 'left'; c.textBaseline = 'top';
     }
-  } finally { if (saved) { ch.$off = saved.off; ch.data.labels = saved.labels; ch.data.datasets.forEach((d, k) => { d.data = d.$orig ? d.$orig.map((v, j) => ch.$off.has(j) ? null : v) : saved.sets[k]; d.backgroundColor = saved.bg[k]; }); }
+  } finally { if (lgl) { if (prevFilter === undefined) delete lgl.filter; else lgl.filter = prevFilter; }
+    if (saved) { ch.$off = saved.off; ch.data.labels = saved.labels; ch.data.datasets.forEach((d, k) => { d.data = d.$orig ? d.$orig.map((v, j) => ch.$off.has(j) ? null : v) : saved.sets[k]; d.backgroundColor = saved.bg[k]; }); }
     if (prev === undefined) delete ch.options.devicePixelRatio; else ch.options.devicePixelRatio = prev; ch.options.animation = prevAnim; ch.resize(); ch.update('none'); }
   const blob = await new Promise(res => img.toBlob(res, 'image/png'));
-  const name = 'MeroTrak ' + title.replace(/[^A-Za-z0-9 ._-]+/g, ' ').replace(/\s+/g, ' ').trim() + ' 4K.png';
+  const name = 'MeroTrak ' + (title + (period ? ' ' + period : '')).replace(/\//g, '-').replace(/[^A-Za-z0-9 ._-]+/g, ' ').replace(/\s+/g, ' ').trim() + ' 4K.png';
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
