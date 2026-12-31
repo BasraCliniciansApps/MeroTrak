@@ -253,7 +253,7 @@ with sync_playwright() as p:
     dlf = dl.value; dlf.save_as('/tmp/e2e_supply.xlsx'); check(dlf.suggested_filename == 'Meropenem_01-2026.xlsx', 'export file is named like the workbook: ' + dlf.suggested_filename)
     import openpyxl
     wsx = openpyxl.load_workbook('/tmp/e2e_supply.xlsx').active; rows_x = list(wsx.iter_rows(values_only=True))
-    check(rows_x[0][0] == 'الشهر' and rows_x[0][12] == 'فحص الحساسية' and len(rows_x) == 2 and rows_x[1][3] == 'احمد علي حسن' and rows_x[1][9] == 7 and rows_x[1][10] == 16 and rows_x[1][11] is None and rows_x[1][12] == 'Yes' and wsx.sheet_view.rightToLeft, 'exported workbook has the same columns and the quantity in the 1 g column: ' + str(rows_x[1]))
+    check(rows_x[0][0] == 'الشهر' and rows_x[0][12] == 'فحص الحساسية' and len(rows_x) == 2 and rows_x[1][3] == 'احمد علي حسن' and rows_x[1][9] == 8 and rows_x[1][10] == 16 and rows_x[1][11] is None and rows_x[1][12] == 'Yes' and wsx.sheet_view.rightToLeft, 'exported workbook has the same columns and the quantity in the 1 g column: ' + str(rows_x[1]))
     page.once('dialog', lambda d: d.accept())
     page.locator('#spList .sp-period').first.locator('[data-act="del"]').click(); page.wait_for_timeout(400); page.click('#dlgOk'); page.wait_for_timeout(700)
     check(page.locator('#spList article').count() == 1 and page.locator('#spList .sp-period').count() == 1, 'deleting a period asks first and removes only that period')

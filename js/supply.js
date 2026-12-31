@@ -254,7 +254,7 @@ async function remove(id) {
 }
 function exportMonth() {
   const gs = groupsOf(monthEntries()); if (!gs.length) return;
-  const ym = $('sp_month').value; const rows = gs.map(g => { const e = g.last; return { month: e.month, circle: e.circle, hospital: e.hospital, name: e.patientName, sex: e.sex, age: e.ageYears, diagnosis: e.diagnosis, dose: e.dose, freq: e.freq, days: g.days, qty1g: e.vial === 1000 ? g.vials : null, qty500: e.vial === 500 ? g.vials : null, sens: g.periods.some(p => p.sens === 'No') ? 'No' : 'Yes' }; });
+  const ym = $('sp_month').value; const rows = gs.map(g => { const e = g.last; return { month: e.month, circle: e.circle, hospital: e.hospital, name: e.patientName, sex: e.sex, age: e.ageYears, diagnosis: e.diagnosis, dose: e.dose, freq: e.freq, days: g.periods.reduce((x, p) => x + p.effCounted, 0), qty1g: e.vial === 1000 ? g.vials : null, qty500: e.vial === 500 ? g.vials : null, sens: g.periods.some(p => p.sens === 'No') ? 'No' : 'Yes' }; });
   const bytes = buildSupplyXlsx(rows, Number(ym.slice(0, 4))); const url = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
   const a = document.createElement('a'); a.href = url; a.download = `Meropenem_${ym.slice(5)}-${ym.slice(0, 4)}.xlsx`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
   toast('Excel file exported.');
